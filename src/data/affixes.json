@@ -1,0 +1,50 @@
+[
+  {
+    "id": "blast",
+    "name": "爆裂",
+    "desc": "死亡后短暂延迟爆炸",
+    "color": 16747097,
+    "blastDelay": 0.35,
+    "blastRadius": 100,
+    "blastDmgMul": 2,
+    "splitCount": 0,
+    "splitHpMul": 0,
+    "speedMul": 1,
+    "dashCd": 0,
+    "dashWindup": 0,
+    "dashTime": 0,
+    "dashMul": 1
+  },
+  {
+    "id": "split",
+    "name": "分裂",
+    "desc": "死亡后分裂出两只疾行者",
+    "color": 6334955,
+    "blastDelay": 0,
+    "blastRadius": 0,
+    "blastDmgMul": 0,
+    "splitCount": 2,
+    "splitHpMul": 0.25,
+    "speedMul": 1,
+    "dashCd": 0,
+    "dashWindup": 0,
+    "dashTime": 0,
+    "dashMul": 1
+  },
+  {
+    "id": "swift",
+    "name": "迅捷",
+    "desc": "移速更快，周期性短距离冲锋",
+    "color": 6608767,
+    "blastDelay": 0,
+    "blastRadius": 0,
+    "blastDmgMul": 0,
+    "splitCount": 0,
+    "splitHpMul": 0,
+    "speedMul": 1.375,
+    "dashCd": 5,
+    "dashWindup": 0.45,
+    "dashTime": 0.4,
+    "dashMul": 2.3
+  }
+]

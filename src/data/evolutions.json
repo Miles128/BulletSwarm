@@ -1,0 +1,107 @@
+[
+  {
+    "weaponId": "dagger",
+    "name": "千刃风暴",
+    "desc": "飞刀 +1 枚、穿透 +2、伤害 ×1.25",
+    "effects": {
+      "countAdd": 1,
+      "pierceAdd": 2,
+      "dmgMul": 1.25
+    }
+  },
+  {
+    "weaponId": "spread",
+    "name": "弹幕风暴",
+    "desc": "飞镖 +2 枚、伤害 ×1.25",
+    "effects": {
+      "countAdd": 2,
+      "dmgMul": 1.25
+    }
+  },
+  {
+    "weaponId": "orbit",
+    "name": "剑刃风暴",
+    "desc": "刀刃 +2 片、伤害 ×1.2、范围 ×1.1",
+    "effects": {
+      "countAdd": 2,
+      "dmgMul": 1.2,
+      "rangeMul": 1.1
+    }
+  },
+  {
+    "weaponId": "chain",
+    "name": "天罚雷链",
+    "desc": "跳跃 +4 次、伤害 ×1.3",
+    "effects": {
+      "jumpsAdd": 4,
+      "dmgMul": 1.3
+    }
+  },
+  {
+    "weaponId": "fireball",
+    "name": "陨石雨",
+    "desc": "火球 +1 发、爆炸 ×1.15、伤害 ×1.15",
+    "effects": {
+      "countAdd": 1,
+      "aoeMul": 1.15,
+      "dmgMul": 1.15
+    }
+  },
+  {
+    "weaponId": "frost",
+    "name": "绝对零度",
+    "desc": "范围 ×1.25、伤害 ×1.3、减速 +10%",
+    "effects": {
+      "rangeMul": 1.25,
+      "dmgMul": 1.3,
+      "slowAdd": 0.1
+    }
+  },
+  {
+    "weaponId": "sword",
+    "name": "破军",
+    "desc": "伤害 ×1.5、范围 ×1.15、扇形 +30°",
+    "effects": {
+      "dmgMul": 1.5,
+      "rangeMul": 1.15,
+      "arcAdd": 30
+    }
+  },
+  {
+    "weaponId": "laser",
+    "name": "湮灭光束",
+    "desc": "光束 +1 道、宽度 ×1.3、伤害 ×1.2",
+    "effects": {
+      "countAdd": 1,
+      "widthMul": 1.3,
+      "dmgMul": 1.2
+    }
+  },
+  {
+    "weaponId": "boomerang",
+    "name": "刃轮回旋",
+    "desc": "回旋镖 +2 枚、伤害 ×1.2",
+    "effects": {
+      "countAdd": 2,
+      "dmgMul": 1.2
+    }
+  },
+  {
+    "weaponId": "mine",
+    "name": "地雷风暴",
+    "desc": "地雷 +1 颗、爆炸 ×1.15、伤害 ×1.15",
+    "effects": {
+      "countAdd": 1,
+      "aoeMul": 1.15,
+      "dmgMul": 1.15
+    }
+  },
+  {
+    "weaponId": "missile",
+    "name": "蜂群导弹",
+    "desc": "命中后分裂成 3 枚追踪子弹，各自小范围爆炸",
+    "effects": {
+      "dmgMul": 1.2
+    }
+  }
+]

@@ -1,0 +1,182 @@
+import {
+  ELITE_DROP_RATE,
+  ELITE_DROP_WEIGHTS,
+  LEVEL_DROP_RATE,
+  LEVEL_DROP_WEIGHTS,
+  TREASURE_DROP_WEIGHTS,
+} from './constants';
+import type { DropWeights } from './constants';
+
+export interface DropBody {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  t: number;
+}
+
+export interface AttractConfig {
+  /** 超过该时间自动磁吸（秒） */
+  magnetAfter: number;
+  /** 磁吸范围 */
+  radius: number;
+  /** 磁吸基础速度 */
+  baseSpeed: number;
+  /** 距离越近的加速系数 */
+  speedGain: number;
+  /** 拾取距离 */
+  pickRadius: number;
+  /** 磁吸速度倍率（金币与经验已合并为同一件掉落） */
+  speedMul?: number;
+}
+
+/**
+ * 推进一个掉落物的运动，返回是否进入拾取距离。
+ * 在 magnetAfter 秒内自由漂移并阻尼，之后或进入磁吸范围时飞向目标。
+ */
+export function stepDrop(
+  item: DropBody,
+  dt: number,
+  target: { x: number; y: number },
+  cfg: AttractConfig
+): boolean {
+  item.t += dt;
+  const dx = target.x - item.x;
+  const dy = target.y - item.y;
+  const d = Math.hypot(dx, dy) || 1;
+
+  if (item.t > cfg.magnetAfter || d < cfg.radius) {
+    const speed =
+      (cfg.baseSpeed + (cfg.radius - Math.min(cfg.radius, d)) * cfg.speedGain) * (cfg.speedMul ?? 1);
+    item.x += (dx / d) * speed * dt;
+    item.y += (dy / d) * speed * dt;
+  } else {
+    item.x += item.vx * dt;
+    item.y += item.vy * dt;
+    item.vx *= 1 - 3 * dt;
+    item.vy *= 1 - 3 * dt;
+  }
+
+  return d < cfg.pickRadius;
+}
+
+/** 怪物宝物类型：回血 / 属性宝石 / 额外金币 / 即时卡牌 / 额外抽卡机会 */
+export type PickupKind = 'heal' | 'gem' | 'coins' | 'card' | 'draw';
+
+export interface SpecialDrop {
+  kind: PickupKind;
+  /** 相对敌人位置的偏移 */
+  dx: number;
+  dy: number;
+}
+
+/** 普通怪掉落等级：基础生命与收益越大，等级越高、掉率越高 */
+export const ENEMY_DROP_LEVEL: Readonly<Record<string, number>> = {
+  runner: 1,
+  slime: 1,
+  bomber: 2,
+  charger: 2,
+  caster: 3,
+  mortar: 3,
+  tank: 3,
+  brute: 4,
+};
+
+/** 首领固定 6 件：3 宝石 + 1 大额金币 + 1 即时卡 + 1 抽卡机会 */
+const BOSS_DROPS: readonly PickupKind[] = ['gem', 'gem', 'gem', 'coins', 'card', 'draw'];
+
+const TAU = Math.PI * 2;
+
+/** 把一组掉落按圆形均匀散开，避免同一格叠在一起看不清 */
+function ringDrops(kinds: readonly PickupKind[], radius: number): SpecialDrop[] {
+  return kinds.map((kind, i) => {
+    const a = (i / kinds.length) * TAU;
+    return { kind, dx: Math.cos(a) * radius, dy: Math.sin(a) * radius };
+  });
+}
+
+/** 按权重抽一件掉落；权重表中的宝石已按 75% 折算 */
+export function pickDropKind(w: DropWeights, roll: () => number = Math.random): PickupKind {
+  const r = roll() * 100;
+  let acc = w.heal;
+  if (r < acc) return 'heal';
+  acc += w.gem;
+  if (r < acc) return 'gem';
+  acc += w.coin;
+  if (r < acc) return 'coins';
+  acc += w.card;
+  if (r < acc) return 'card';
+  return 'draw';
+}
+
+/**
+ * 掉落决策（不含普通金币 / 经验）：
+ * - 普通怪按掉落等级走总掉率与条件权重
+ * - 精英 30% 掉一件
+ * - 宝箱虫必掉 3 件：1 宝石 + 2 次额外抽取
+ * - 首领必掉 6 件固定组合
+ */
+export function specialDrops(kind: string, roll: () => number = Math.random): SpecialDrop[] {
+  if (kind === 'boss') return ringDrops(BOSS_DROPS, 34);
+  if (kind === 'treasure') {
+    return [
+      { kind: 'gem', dx: 0, dy: 0 },
+      ...ringDrops(
+        [pickDropKind(TREASURE_DROP_WEIGHTS, roll), pickDropKind(TREASURE_DROP_WEIGHTS, roll)],
+        18
+      ),
+    ];
+  }
+  if (kind === 'elite') {
+    if (roll() > ELITE_DROP_RATE) return [];
+    return [{ kind: pickDropKind(ELITE_DROP_WEIGHTS, roll), dx: 0, dy: 0 }];
+  }
+  const lv = ENEMY_DROP_LEVEL[kind];
+  if (!lv) return [];
+  if (roll() > LEVEL_DROP_RATE[lv - 1]) return [];
+  return [{ kind: pickDropKind(LEVEL_DROP_WEIGHTS[lv - 1], roll), dx: 0, dy: 0 }];
+}
+
+/**
+ * 额外金币面额：按怪物档次给基础值，并随局内时间成长。
+ * 最终进账还会乘诅咒金币倍率与连杀加成，由 GameScene 结算。
+ */
+export function coinPouchValue(kind: string, elapsed: number): number {
+  const minutes = Math.max(0, elapsed) / 60;
+  if (kind === 'boss') return Math.round(120 + 20 * minutes);
+  if (kind === 'elite') return Math.round(40 + 8 * minutes);
+  if (kind === 'treasure') return Math.round(30 + 6 * minutes);
+  const lv = ENEMY_DROP_LEVEL[kind] ?? 2;
+  return lv >= 3 ? Math.round(20 + 5 * minutes) : Math.round(12 + 3 * minutes);
+}
+
+/** 属性宝石可加成的单属性 */
+export type GemStat = 'dmg' | 'atkSpeed' | 'hp' | 'critDmg' | 'area' | 'crit';
+
+export interface GemStatDef {
+  id: GemStat;
+  name: string;
+  w: number;
+}
+
+/** 宝石属性权重：删掉与伤害同乘区的武攻、无意义的磁力后重新归一 */
+export const GEM_STATS: readonly GemStatDef[] = [
+  { id: 'dmg', name: '伤害', w: 25 },
+  { id: 'atkSpeed', name: '攻速', w: 25 },
+  { id: 'hp', name: '生命', w: 15 },
+  { id: 'critDmg', name: '暴伤', w: 13 },
+  { id: 'area', name: '射程', w: 12 },
+  { id: 'crit', name: '暴击率', w: 10 },
+];
+
+/** 抽一颗宝石的加成属性 */
+export function pickGemStat(roll: () => number = Math.random): GemStatDef {
+  let total = 0;
+  for (const g of GEM_STATS) total += g.w;
+  let r = roll() * total;
+  for (const g of GEM_STATS) {
+    r -= g.w;
+    if (r <= 0) return g;
+  }
+  return GEM_STATS[GEM_STATS.length - 1];
+}

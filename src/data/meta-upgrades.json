@@ -1,0 +1,90 @@
+[
+  {
+    "id": "vitality",
+    "name": "体质",
+    "icon": "体",
+    "desc": "每级生命上限 +2%",
+    "max": 30,
+    "baseCost": 250,
+    "growth": 1.1,
+    "stat": "hp",
+    "value": 0.02
+  },
+  {
+    "id": "edge",
+    "name": "锋刃",
+    "icon": "锋",
+    "desc": "每级全局伤害 +1%",
+    "max": 30,
+    "baseCost": 300,
+    "growth": 1.1,
+    "stat": "dmg",
+    "value": 0.01
+  },
+  {
+    "id": "swift",
+    "name": "疾行",
+    "icon": "疾",
+    "desc": "每级移动速度 +1%",
+    "max": 10,
+    "baseCost": 600,
+    "growth": 1.22,
+    "stat": "speed",
+    "value": 0.01
+  },
+  {
+    "id": "study",
+    "name": "学识",
+    "icon": "学",
+    "desc": "每级经验获取 +1%",
+    "max": 30,
+    "baseCost": 250,
+    "growth": 1.1,
+    "stat": "xp",
+    "value": 0.01
+  },
+  {
+    "id": "haste",
+    "name": "急速",
+    "icon": "急",
+    "desc": "每级所有武器攻击间隔 -1%",
+    "max": 20,
+    "baseCost": 360,
+    "growth": 1.1,
+    "stat": "cd",
+    "value": 0.01
+  },
+  {
+    "id": "legacy",
+    "name": "遗产",
+    "icon": "遗",
+    "desc": "每级开局随机获得一张属性卡",
+    "max": 5,
+    "baseCost": 3200,
+    "growth": 1.5,
+    "stat": "card",
+    "value": 1
+  },
+  {
+    "id": "headstart",
+    "name": "开局",
+    "icon": "开",
+    "desc": "每级 10% 概率开局抽卡（每 10 级必得 1 张）",
+    "max": 20,
+    "baseCost": 300,
+    "growth": 1.12,
+    "stat": "startCard",
+    "value": 1
+  },
+  {
+    "id": "undying",
+    "name": "不屈",
+    "icon": "屈",
+    "desc": "每级每局免死一次，回复 35% 生命",
+    "max": 2,
+    "baseCost": 8000,
+    "growth": 1.8,
+    "stat": "revive",
+    "value": 1
+  }
+]

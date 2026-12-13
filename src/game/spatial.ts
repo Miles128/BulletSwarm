@@ -1,0 +1,51 @@
+/**
+ * 简单空间哈希：每帧重建，用于怪物密度查询（武器命中、范围伤害）。
+ * 怪物数量在几百级，无需更复杂的索引结构。
+ */
+export interface HasPos {
+  x: number;
+  y: number;
+  radius: number;
+}
+
+export class SpatialHash<T extends HasPos> {
+  private cell: number;
+  private map = new Map<number, T[]>();
+
+  constructor(cell: number) {
+    this.cell = cell;
+  }
+
+  clear(): void {
+    this.map.clear();
+  }
+
+  private key(ix: number, iy: number): number {
+    return (ix * 73856093) ^ (iy * 19349663);
+  }
+
+  insert(item: T): void {
+    const k = this.key(Math.floor(item.x / this.cell), Math.floor(item.y / this.cell));
+    let arr = this.map.get(k);
+    if (!arr) {
+      arr = [];
+      this.map.set(k, arr);
+    }
+    arr.push(item);
+  }
+
+  forEachNear(x: number, y: number, r: number, cb: (item: T) => void): void {
+    const c = this.cell;
+    const x0 = Math.floor((x - r) / c);
+    const x1 = Math.floor((x + r) / c);
+    const y0 = Math.floor((y - r) / c);
+    const y1 = Math.floor((y + r) / c);
+    for (let ix = x0; ix <= x1; ix++) {
+      for (let iy = y0; iy <= y1; iy++) {
+        const arr = this.map.get(this.key(ix, iy));
+        if (!arr) continue;
+        for (let i = 0; i < arr.length; i++) cb(arr[i]);
+      }
+    }
+  }
+}

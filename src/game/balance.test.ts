@@ -1,0 +1,163 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  MAX_LOG_ENTRIES,
+  analyzeRun,
+  averageKillRate,
+  killRate,
+  killTimeline,
+  loadBalanceLog,
+  saveBalanceEntry,
+  weaponDpsList,
+} from './balance';
+import type { BalanceEntry, WeaponSample } from './balance';
+
+const weapon = (over: Partial<WeaponSample> = {}): WeaponSample => ({
+  id: 'dagger',
+  name: '飞刀',
+  icon: '刀',
+  dmg: 1000,
+  time: 100,
+  ...over,
+});
+
+const entry = (rate: number): BalanceEntry => ({
+  at: 0,
+  time: 60,
+  kills: rate,
+  killRate: rate,
+  killTimeline: [rate],
+  weapons: [],
+  advices: [],
+});
+
+describe('武器 DPS', () => {
+  it('伤害 ÷ 使用时间，使用时间为 0 时按 1 秒兜底', () => {
+    const list = weaponDpsList([weapon(), weapon({ id: 'laser', dmg: 500, time: 0 })]);
+    const laser = list.find((w) => w.id === 'laser');
+    expect(laser?.dps).toBe(500);
+    expect(list.find((w) => w.id === 'dagger')?.dps).toBe(10);
+  });
+
+  it('按总伤害从高到低排序，负伤害归零', () => {
+    const list = weaponDpsList([
+      weapon({ id: 'a', dmg: 100 }),
+      weapon({ id: 'b', dmg: 900 }),
+      weapon({ id: 'c', dmg: -5 }),
+    ]);
+    expect(list.map((w) => w.id)).toEqual(['b', 'a', 'c']);
+    expect(list[2].dmg).toBe(0);
+  });
+});
+
+describe('每分钟清怪速率', () => {
+  it('按存活时长折算每分钟击杀', () => {
+    expect(killRate(120, 60)).toBe(120);
+    expect(killRate(60, 120)).toBe(30);
+    expect(killRate(10, 0)).toBe(0);
+    expect(killRate(0, 60)).toBe(0);
+  });
+
+  it('补齐末尾没有击杀的分钟，缺失段按 0 展示', () => {
+    expect(killTimeline([10, 20], 180)).toEqual([10, 20, 0]);
+    expect(killTimeline([], 30)).toEqual([0]);
+    expect(killTimeline([5, 5, 5, 5], 130)).toEqual([5, 5, 5]);
+  });
+});
+
+describe('平衡性建议', () => {
+  it('DPS 显著高于 / 低于队伍平均时分别给出削弱与加强建议', () => {
+    const report = analyzeRun({
+      time: 120,
+      kills: 120,
+      killsByMinute: [60, 60],
+      weapons: [
+        weapon({ id: 'a', name: '火球', dmg: 30000, time: 100 }),
+        weapon({ id: 'b', name: '飞刀', dmg: 10000, time: 100 }),
+      ],
+    });
+    const nerf = report.advices.find((a) => a.tone === 'nerf');
+    const buff = report.advices.find((a) => a.tone === 'buff');
+    expect(nerf?.text).toContain('火球');
+    expect(buff?.text).toContain('飞刀');
+  });
+
+  it('输出均衡且没有历史记录时给出「无需调整」', () => {
+    const report = analyzeRun({
+      time: 120,
+      kills: 120,
+      killsByMinute: [60, 60],
+      weapons: [weapon({ id: 'a', dmg: 10000 }), weapon({ id: 'b', dmg: 10000 })],
+    });
+    expect(report.advices).toHaveLength(1);
+    expect(report.advices[0].tone).toBe('ok');
+  });
+
+  it('上场时间过短的武器提示样本不足', () => {
+    const report = analyzeRun({
+      time: 300,
+      kills: 100,
+      killsByMinute: [20, 20, 20, 20, 20],
+      weapons: [weapon({ id: 'a', dmg: 5000, time: 300 }), weapon({ id: 'b', dmg: 400, time: 30 })],
+    });
+    const info = report.advices.find((a) => a.tone === 'info');
+    expect(info?.text).toContain('上场 30 秒');
+  });
+
+  it('清怪速率明显高于历史均值时给出节奏建议', () => {
+    const report = analyzeRun({ time: 60, kills: 200, killsByMinute: [200], weapons: [weapon()] }, [
+      entry(100),
+      entry(100),
+    ]);
+    const pace = report.advices.find((a) => a.tone === 'pace');
+    expect(pace?.text).toContain('高于');
+    expect(pace?.text).toContain('200');
+  });
+
+  it('开局到收尾清怪速率明显下滑时提示后期压力', () => {
+    const report = analyzeRun({
+      time: 300,
+      kills: 220,
+      killsByMinute: [60, 60, 60, 20, 20],
+      weapons: [weapon({ time: 300 })],
+    });
+    expect(report.advices.some((a) => a.text.includes('后期压力偏高'))).toBe(true);
+  });
+});
+
+describe('平衡记录存档', () => {
+  const store = new Map<string, string>();
+
+  beforeEach(() => {
+    store.clear();
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (k: string): string | null => store.get(k) ?? null,
+        setItem: (k: string, v: string): void => void store.set(k, v),
+        removeItem: (k: string): void => void store.delete(k),
+      },
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, 'localStorage');
+  });
+
+  it('追加记录并计算历史平均速率', () => {
+    saveBalanceEntry(entry(60));
+    const log = saveBalanceEntry(entry(120));
+    expect(log).toHaveLength(2);
+    expect(loadBalanceLog()).toHaveLength(2);
+    expect(averageKillRate(log)).toBe(90);
+  });
+
+  it('只保留最近 20 局，损坏存档静默降级', () => {
+    for (let i = 0; i < MAX_LOG_ENTRIES + 5; i++) saveBalanceEntry(entry(10 + i));
+    const log = loadBalanceLog();
+    expect(log).toHaveLength(MAX_LOG_ENTRIES);
+    expect(log[log.length - 1].killRate).toBe(10 + MAX_LOG_ENTRIES + 4);
+
+    store.set('bulletswarm.balance.v1', '{oops');
+    expect(loadBalanceLog()).toEqual([]);
+  });
+});

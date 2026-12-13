@@ -1,0 +1,91 @@
+[
+  { "id": "slime", "name": "史莱姆", "hp": 30, "speed": 126, "dmg": 3, "radius": 13, "xp": 1, "coins": 1 },
+  { "id": "runner", "name": "疾行者", "hp": 40, "speed": 231, "dmg": 2, "radius": 10, "xp": 1, "coins": 1 },
+  { "id": "tank", "name": "重甲虫", "hp": 100, "speed": 108, "dmg": 6, "radius": 17, "xp": 4, "coins": 4 },
+  { "id": "bomber", "name": "自爆虫", "hp": 50, "speed": 186, "dmg": 10, "radius": 11, "xp": 3, "coins": 3 },
+  {
+    "id": "charger",
+    "name": "冲锋兽",
+    "hp": 60,
+    "speed": 199.5,
+    "dmg": 9,
+    "radius": 12,
+    "xp": 3,
+    "coins": 3,
+    "charge": {
+      "cd": 4,
+      "windup": 0.55,
+      "duration": 0.55,
+      "speedMul": 2.1,
+      "minRange": 500
+    }
+  },
+  {
+    "id": "caster",
+    "name": "法师兽",
+    "hp": 70,
+    "speed": 157.5,
+    "dmg": 6,
+    "radius": 12,
+    "xp": 4,
+    "coins": 4,
+    "ranged": {
+      "keepMin": 220,
+      "keepMax": 340,
+      "fireRange": 460,
+      "cd": 3.2,
+      "windup": 0.55,
+      "projSpeed": 367.5,
+      "projDmg": 8,
+      "projRadius": 9,
+      "maxCasters": 24
+    }
+  },
+  { "id": "brute", "name": "铁甲兽", "hp": 230, "speed": 126, "dmg": 12, "radius": 18, "xp": 8, "coins": 8 },
+  {
+    "id": "mortar",
+    "name": "投弹兽",
+    "hp": 90,
+    "speed": 147,
+    "dmg": 5,
+    "radius": 13,
+    "xp": 4,
+    "coins": 4,
+    "ranged": {
+      "keepMin": 300,
+      "keepMax": 420,
+      "fireRange": 520,
+      "cd": 4.2,
+      "windup": 0.5,
+      "projSpeed": 320,
+      "projDmg": 14,
+      "projRadius": 9,
+      "maxCasters": 3,
+      "lob": { "flight": 0.9, "blastRadius": 60, "lead": 0.6 }
+    }
+  },
+  {
+    "id": "spawner",
+    "name": "孢囊兽",
+    "hp": 320,
+    "speed": 84,
+    "dmg": 6,
+    "radius": 18,
+    "xp": 8,
+    "coins": 8,
+    "spawn": {
+      "interval": 7,
+      "count": 2,
+      "child": "slime",
+      "lateChild": "runner",
+      "lateAt": 360,
+      "maxOnScreen": 2,
+      "deathBurst": 4,
+      "deathKind": "slime",
+      "childSpeedMul": 1.05,
+      "childDmgMul": 0.25
+    }
+  },
+  { "id": "treasure", "name": "宝箱虫", "hp": 300, "speed": 84, "dmg": 0, "radius": 17, "xp": 8, "coins": 30 },
+  { "id": "boss", "name": "深渊领主", "hp": 3900, "speed": 102, "dmg": 30, "radius": 40, "xp": 200, "coins": 200 }
+]

@@ -1,0 +1,9 @@
+[
+  { "id": "dmg", "name": "力量", "desc": "所有伤害 ×1.10", "max": 8, "stat": "dmg", "value": 0.1 },
+  { "id": "atkSpeed", "name": "急速", "desc": "攻击速度 ×1.10", "max": 8, "stat": "atkSpeed", "value": 0.1 },
+  { "id": "area", "name": "远射", "desc": "射程 ×1.10（AOE 半径 ×1.025 / 环绕半径 ×1.05）", "max": 5, "stat": "area", "value": 0.1 },
+  { "id": "crit", "name": "精准", "desc": "暴击率 +10%", "max": 4, "stat": "crit", "value": 0.1 },
+  { "id": "critDmg", "name": "致命", "desc": "暴击伤害 +50%", "max": 5, "stat": "critDmg", "value": 0.5 },
+  { "id": "pierce", "name": "穿透", "desc": "投射物额外穿透 +1", "max": 3, "stat": "pierce", "value": 1 },
+  { "id": "hp", "name": "体质", "desc": "生命上限 ×1.10，并回复等量生命", "max": 6, "stat": "hp", "value": 0.1 }
+]

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "ranger",
+    "name": "游侠",
+    "icon": "弓",
+    "weapon": "dagger",
+    "desc": "身手轻盈，飞刀起手 · 移速 +5%、伤害 +5%、暴击 +5%",
+    "unlock": 0,
+    "hpMul": 1,
+    "speedMul": 1.05,
+    "dmgMul": 1.05,
+    "critAdd": 0.05,
+    "cdMul": 1,
+    "regen": 0
+  },
+  {
+    "id": "guardian",
+    "name": "铁卫",
+    "icon": "盾",
+    "weapon": "orbit",
+    "desc": "重甲旋刃 · 生命 +50%、移速 -8%、伤害 -10%、初始再生 1 层",
+    "unlock": 150,
+    "hpMul": 1.5,
+    "speedMul": 0.92,
+    "dmgMul": 0.9,
+    "critAdd": 0,
+    "cdMul": 1,
+    "regen": 1
+  },
+  {
+    "id": "warlock",
+    "name": "术士",
+    "icon": "杖",
+    "weapon": "chain",
+    "desc": "雷法连锁 · 生命 -20%、移速 +10%、攻速 +12%、伤害 +10%",
+    "unlock": 400,
+    "hpMul": 0.8,
+    "speedMul": 1.1,
+    "dmgMul": 1.1,
+    "critAdd": 0,
+    "cdMul": 0.89,
+    "regen": 0
+  }
+]

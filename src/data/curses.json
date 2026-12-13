@@ -1,0 +1,58 @@
+[
+  {
+    "id": "greed",
+    "name": "贪婪",
+    "icon": "贪",
+    "desc": "敌人生命 +25% · 金币收益 +40%",
+    "max": 2,
+    "enemyHp": 0.25,
+    "enemySpeed": 0,
+    "enemyDmg": 0,
+    "playerHp": 0,
+    "playerDmg": 0,
+    "coin": 0.4,
+    "xp": 0
+  },
+  {
+    "id": "frenzy",
+    "name": "狂乱",
+    "icon": "乱",
+    "desc": "敌人移速 +15% · 经验收益 +25%",
+    "max": 2,
+    "enemyHp": 0,
+    "enemySpeed": 0.15,
+    "enemyDmg": 0,
+    "playerHp": 0,
+    "playerDmg": 0,
+    "coin": 0,
+    "xp": 0.25
+  },
+  {
+    "id": "glass",
+    "name": "玻璃",
+    "icon": "璃",
+    "desc": "生命上限 -15% · 伤害 +25%",
+    "max": 2,
+    "enemyHp": 0,
+    "enemySpeed": 0,
+    "enemyDmg": 0,
+    "playerHp": 0.15,
+    "playerDmg": 0.25,
+    "coin": 0,
+    "xp": 0
+  },
+  {
+    "id": "bloodlust",
+    "name": "嗜血",
+    "icon": "血",
+    "desc": "敌人伤害 +20% · 玩家伤害 +20%",
+    "max": 2,
+    "enemyHp": 0,
+    "enemySpeed": 0,
+    "enemyDmg": 0.2,
+    "playerHp": 0,
+    "playerDmg": 0.2,
+    "coin": 0,
+    "xp": 0
+  }
+]

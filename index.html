@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>BulletSwarm · 弹幕幸存者</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="game"></div>
+
+      <div id="hud" class="hidden">
+        <div id="lowhp"></div>
+        <div class="hud-tc"><div id="combo" class="combo"></div></div>
+        <div id="bossbar" class="bossbar hidden">
+          <div class="bossname" id="bossname">首领</div>
+          <div class="bar boss"><i id="bossfill"></i></div>
+        </div>
+        <div id="eventbar" class="eventbar hidden">
+          <span class="event-icon" id="event-icon">!</span>
+          <div class="event-text">
+            <b id="event-title"></b>
+            <span id="event-sub"></span>
+          </div>
+          <div class="event-timer"><i id="event-fill"></i></div>
+        </div>
+        <div id="danger" class="danger"></div>
+        <div id="boss-danger" class="boss-danger"></div>
+        <div id="banner" class="banner">
+          <div class="banner-t" id="banner-t"></div>
+          <div class="banner-s" id="banner-s"></div>
+        </div>
+        <div id="toasts" class="toasts"></div>
+        <button id="sfx-btn" class="sfx-btn">音效 · 开</button>
+        <button id="theme-btn" class="sfx-btn theme-btn">皮肤 · 糖果</button>
+        <button id="pause-btn" class="sfx-btn pause-btn">暂停</button>
+        <div class="hud-tl">
+          <div class="lv-row">
+            <span class="lvl" id="lvl">Lv.1</span>
+            <div class="bar xp"><i id="xpfill"></i></div>
+          </div>
+          <div class="bar hp"><i id="hpfill"></i><span id="hptext">100 / 100</span></div>
+          <div class="hud-buffs" id="buffs"></div>
+        </div>
+        <div class="hud-tr">
+          <div class="stat"><span class="k">时间</span><b id="timer">00:00</b></div>
+          <div class="stat"><span class="k">击杀</span><b id="kills">0</b></div>
+          <div class="stat"><span class="k">金币</span><b id="coins">0</b></div>
+        </div>
+        <div class="hud-bl" id="weapons"></div>
+        <div class="hud-bc"><span id="dash">冲刺 就绪</span></div>
+      </div>
+
+      <div id="overlay"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
