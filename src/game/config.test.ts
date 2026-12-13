@@ -131,7 +131,7 @@ describe('数据配置', () => {
     ).toThrow(/enemies\[0\]\.ranged\.keepMax/);
   });
 
-  it('投弹兽抛射参数与孢囊兽产仔参数必须自洽', () => {
+  it('投弹兽抛射参数必须自洽', () => {
     expect(() =>
       parseEnemies([
         {
@@ -158,56 +158,6 @@ describe('数据配置', () => {
         },
       ])
     ).toThrow(/enemies\[0\]\.ranged\.lob\.lead/);
-
-    expect(() =>
-      parseEnemies([
-        {
-          id: 'spawner',
-          name: 'x',
-          hp: 1,
-          speed: 1,
-          dmg: 1,
-          radius: 1,
-          xp: 1,
-          coins: 1,
-          spawn: {
-            interval: 7,
-            count: 2,
-            child: 'slime',
-            maxOnScreen: 2,
-            deathBurst: 4,
-            deathKind: 'nope',
-            childSpeedMul: 1.05,
-            childDmgMul: 0.25,
-          },
-        },
-      ])
-    ).toThrow(/enemies\[0\]\.spawn\.deathKind/);
-
-    expect(() =>
-      parseEnemies([
-        {
-          id: 'spawner',
-          name: 'x',
-          hp: 1,
-          speed: 1,
-          dmg: 1,
-          radius: 1,
-          xp: 1,
-          coins: 1,
-          spawn: {
-            interval: 7,
-            count: 2,
-            child: 'slime',
-            maxOnScreen: 2,
-            deathBurst: 4,
-            deathKind: 'slime',
-            childSpeedMul: 0,
-            childDmgMul: 0.25,
-          },
-        },
-      ])
-    ).toThrow(/enemies\[0\]\.spawn\.childSpeedMul/);
   });
 });
 

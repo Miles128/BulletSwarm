@@ -64,28 +64,6 @@
       "lob": { "flight": 0.9, "blastRadius": 60, "lead": 0.6 }
     }
   },
-  {
-    "id": "spawner",
-    "name": "孢囊兽",
-    "hp": 320,
-    "speed": 84,
-    "dmg": 6,
-    "radius": 18,
-    "xp": 8,
-    "coins": 8,
-    "spawn": {
-      "interval": 7,
-      "count": 2,
-      "child": "slime",
-      "lateChild": "runner",
-      "lateAt": 360,
-      "maxOnScreen": 2,
-      "deathBurst": 4,
-      "deathKind": "slime",
-      "childSpeedMul": 1.05,
-      "childDmgMul": 0.25
-    }
-  },
   { "id": "treasure", "name": "宝箱虫", "hp": 300, "speed": 84, "dmg": 0, "radius": 17, "xp": 8, "coins": 30 },
-  { "id": "boss", "name": "深渊领主", "hp": 3900, "speed": 102, "dmg": 30, "radius": 40, "xp": 200, "coins": 200 }
+  { "id": "boss", "name": "深渊领主", "hp": 3900, "speed": 102, "dmg": 30, "radius": 40, "xp": 300, "coins": 400 }
 ]

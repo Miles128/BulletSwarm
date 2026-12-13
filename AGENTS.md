@@ -60,7 +60,7 @@ npm run preview    # 预览 dist/，http://127.0.0.1:4173
 - 武器：`weapons.json` 共 12 条定义，10 把可用；`sword`（巨剑 / 破军）与 `laser`（穿刺激光）保留数据与代码，但被 `DISABLED_WEAPONS` 关闭。
 - 每把武器：`base` 基础数值 + 固定 **3 条升级轨 × 每条 4 级**；进化效果由 `evolutions.json` 提供。
 - 进化：`evolutions.json` 共 11 条定义，实际可用 9 条（`laser` / `sword` 的进化随武器一起关闭）；任意两条升级轨满级时自动生效，不占卡牌位。
-- 属性升级 7 条，诅咒 4 条，角色 3 名，敌人 11 种（含宝箱虫与首领，精英为运行时变体），精英词缀 3 种，局外升级 8 项。
+- 属性升级 7 条，诅咒 4 条，角色 3 名，敌人 10 种（含宝箱虫与首领，精英为运行时变体），精英词缀 3 种，局外升级 8 项。
 
 ## 硬性约定
 
@@ -108,10 +108,10 @@ npm run preview    # 预览 dist/，http://127.0.0.1:4173
 
 ### 新增敌人
 
-1. `src/data/enemies.json` 增加 `id` / 数值；`EnemyKindId` 由 `src/game/types.ts` 的 `ENEMY_KINDS` 派生，需同步扩展。远程怪补 `ranged`，冲锋怪补 `charge`，产仔怪补 `spawn`，字段约束由 `config.ts` 校验。
+1. `src/data/enemies.json` 增加 `id` / 数值；`EnemyKindId` 由 `src/game/types.ts` 的 `ENEMY_KINDS` 派生，需同步扩展。远程怪补 `ranged`，冲锋怪补 `charge`，字段约束由 `config.ts` 校验。
 2. `BootScene` 生成贴图，key 与 `id` 一致；`theme.ts` 补调色板，贴纸主题需要厚边则加入 `STICKER_HALO`。
 3. `src/game/rules.ts` 的 `ENEMY_UNLOCKS` 加入解锁时间与权重。
-4. 特殊行为写在 `src/game/enemies.ts`：远程在 `updateCaster()`、抛射落点在 `updateMortar()`、产仔在 `updateSpawner()`、冲锋在 `updateCharger()`，Boss 技能在 `updateBossAbility()` / `startBossSkill()`，通用移动在 `updateEnemies()`。
+4. 特殊行为写在 `src/game/enemies.ts`：远程在 `updateCaster()`、抛射落点在 `updateMortar()`、冲锋在 `updateCharger()`，Boss 技能在 `updateBossAbility()` / `startBossSkill()`，通用移动在 `updateEnemies()`。
 5. 周期事件波在 `updateEvents()` / `triggerEvent()` / `EVENT_INFO` 中扩展；事件先预警 `EVENT_WARN` 秒再刷怪。
 6. 死亡结算与掉落挂在 `GameScene.killEnemy()`；特殊掉落规则改 `src/game/drops.ts` 的 `specialDrops()`。
 
