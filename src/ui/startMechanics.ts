@@ -1,0 +1,191 @@
+import { THREAT_EVENTS, WEAPONS } from '../game/config';
+import { threatScaling } from '../game/rules';
+import {
+  BOSS_ENDLESS_INTERVAL,
+  BOSS_EVENT_RESUME_GAP,
+  BOSS_TIMES,
+  COMBO_COIN_GAIN,
+  COMBO_COIN_MAX,
+  COMBO_COIN_STEP,
+  COMBO_WINDOW,
+  COMBO_XP_GAIN,
+  COMBO_XP_MAX,
+  COMBO_XP_STEP,
+  ELITE_AFFIX_BASE,
+  ELITE_AFFIX_RAMP,
+  ELITE_AFFIX_RAMP_SECONDS,
+  ENDGAME_CAP,
+  ENEMY_CAP_BASE,
+  EVO_LEVELS_REQUIRED,
+  EVENT_SUPPLY_AT,
+  GEM_BONUS,
+  REROLL_COST,
+  REROLL_MAX,
+  REROLL_STEP,
+  REROLL_STEP_LEVELS,
+  REVIVE_BASE_COST,
+  REVIVE_COST_GROWTH,
+  REVIVE_COST_PER_MIN,
+  REVIVE_HEAL,
+  REVIVE_IFRAME,
+  REVIVE_MAX,
+  TERRAIN_THREAT_COUNT,
+  TERRAIN_THREAT_DMG,
+  TERRAIN_THREAT_DMG_MAX,
+  TERRAIN_THREAT_SIZE,
+  THREAT_DROP_RATE,
+  THREAT_MIN_SECONDS,
+  THREAT_SPAWN_CAP_MAX,
+  THREAT_XP_PER_POINT,
+} from '../game/constants';
+import { BOSS_DROPS } from '../game/drops';
+import type { PickupKind } from '../game/drops';
+import { EVENT_TUNING } from '../game/eventTuning';
+import { WALLET_CARRY_RATE } from '../game/meta';
+import { RARE_CARD_CHANCE } from '../game/rareCards';
+import { OPTION_COUNT } from '../game/upgrades';
+
+/** 掉落物中文名：机制页的首领掉落文案按 BOSS_DROPS 动态拼装 */
+const PICKUP_LABELS: Record<PickupKind, string> = {
+  heal: '回血',
+  gem: '宝石',
+  coins: '金币',
+  card: '即时卡',
+  draw: '抽卡券',
+};
+
+/** 相邻同名掉落合并成「3 宝石」 */
+function describeDrops(kinds: readonly PickupKind[]): string {
+  const parts: string[] = [];
+  for (const kind of kinds) {
+    const last = parts[parts.length - 1];
+    const name = PICKUP_LABELS[kind];
+    if (last?.endsWith(name)) {
+      const n = Number(last.slice(0, -name.length).trim() || 1) + 1;
+      parts[parts.length - 1] = `${n} ${name}`;
+    } else {
+      parts.push(name);
+    }
+  }
+  return parts.join(' + ');
+}
+
+/** 机制页：只讲规则；怪物 / 首领 / 卡牌 / 大招等数据统一放图鉴页 */
+export function mechanicsPane(threat: number): string {
+  const ts = threatScaling(threat);
+  const pct = (mul: number): number => Math.round((mul - 1) * 100);
+  const p = (ratio: number): number => Math.round(ratio * 100);
+  const mins = (sec: number): string => {
+    const m = sec / 60;
+    return Number.isInteger(m) ? String(m) : m.toFixed(1);
+  };
+  const row = (name: string, desc: string): string =>
+    `<div class="mech-row"><b>${name}</b><span>${desc}</span></div>`;
+  const tracks = WEAPONS[0]?.tracks.length ?? 3;
+  const levelsPerTrack = WEAPONS[0]?.tracks[0]?.levels.length ?? 4;
+  const gapMin = EVENT_TUNING.gapMin;
+  const gapMax = gapMin + EVENT_TUNING.gapRange;
+  return `
+    <div class="mech-sec">
+      <h3 class="mup-title">基础玩法</h3>
+      <p class="mech-p">在怪潮中生存并不断变强。击杀掉落的金币同时提供经验，经验满后暂停并 ${OPTION_COUNT} 选一升级；首只首领在 ${mins(
+        BOSS_TIMES[0]
+      )} 分钟出现。</p>
+      <div class="mech-list">
+        ${row('操作', 'WASD / 方向键移动，空格或 Shift 冲刺，R 释放大招；触屏按住屏幕朝该点移动，独立按钮冲刺。升级面板内 R 为重抽，T 换皮肤、M 静音、Esc 暂停。')}
+        ${row(
+          '升级',
+          `升级时从 ${OPTION_COUNT} 张卡中选一张（局外「多选」有概率变 ${OPTION_COUNT + 1} 选一）；武器卡每条 ${levelsPerTrack} 级，属性卡提升伤害、攻速、射程、暴击、生命等。`
+        )}
+        ${row(
+          '连杀',
+          `${COMBO_WINDOW} 秒内连续击杀累计连杀：每 ${COMBO_COIN_STEP} 连金币加成 +${p(COMBO_COIN_GAIN)}%（上限 +${p(
+            COMBO_COIN_MAX
+          )}%），每 ${COMBO_XP_STEP} 连经验加成 +${p(COMBO_XP_GAIN)}%（上限 +${p(COMBO_XP_MAX)}%）。`
+        )}
+        ${row(
+          '进化',
+          `有进化条目的武器在 ${tracks} 条轨合计投入 ${EVO_LEVELS_REQUIRED} 级后自动进化，不占卡牌位。`
+        )}
+        ${row(
+          '稀有卡',
+          `混在普通卡池，单张 ${(RARE_CARD_CHANCE * 100).toFixed(1)}%；不可叠的卡抽到后永久移出卡池，部分需要威胁等级解锁。`
+        )}
+        ${row(
+          '重抽',
+          `升级 / 首领奖励面板可花金币刷新一次：${REROLL_COST} 金币起，每 ${REROLL_STEP_LEVELS} 级 +${REROLL_STEP}，封顶 ${REROLL_MAX}。`
+        )}
+        ${row(
+          '复活',
+          `阵亡后可花本局金币复活，最多 ${REVIVE_MAX} 次；${REVIVE_BASE_COST} 金币起，每存活 1 分钟 +${REVIVE_COST_PER_MIN}，每次再 ×${REVIVE_COST_GROWTH}，回复 ${p(
+            REVIVE_HEAL
+          )}% 生命并无敌 ${REVIVE_IFRAME} 秒。`
+        )}
+        ${row(
+          '局外',
+          `结算时本局剩余金币的 ${p(WALLET_CARRY_RATE)}% 进入钱包，用于局外强化、解锁角色与领取成就奖励。`
+        )}
+      </div>
+    </div>
+    <div class="mech-sec">
+      <h3 class="mup-title">威胁等级 · 当前 Lv.${threat}</h3>
+      <div class="mech-list">
+        ${row('敌人强化', `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；刷怪速度 +${pct(ts.spawn)}%。`)}
+        ${row(
+          '同屏上限',
+          `常规 ${ENEMY_CAP_BASE}，终局潮 ${ENDGAME_CAP}，威胁等级会把硬顶逐步抬到 ${THREAT_SPAWN_CAP_MAX}。`
+        )}
+        ${row('金币', '威胁不提供金币或经验收益加成。')}
+        ${row(
+          '宝物掉落',
+          `非首领怪物的非金币掉落每级 ×${(1 - THREAT_DROP_RATE).toFixed(2)} 累乘下降；首领固定掉落不受影响。`
+        )}
+        ${row(
+          '威胁点',
+          `每 ${THREAT_XP_PER_POINT} 点本局原始经验记 1 点，单局不封顶；存活满 ${mins(
+            THREAT_MIN_SECONDS
+          )} 分钟保底 1 点。`
+        )}
+      </div>
+    </div>
+    <div class="mech-sec">
+      <h3 class="mup-title">事件池 · 每 ${gapMin}–${gapMax} 秒一次</h3>
+      <p class="mech-p">普通事件与已解锁地形事件共用一个池子，每个条目概率完全相同，不区分地形 / 非地形，也不按权重倾斜。</p>
+      <div class="mech-list">
+        ${row('普通事件', `合围、宝箱虫、多精英开局即可出现；空投补给在 ${mins(EVENT_SUPPLY_AT)} 分钟后加入。`)}
+        ${row('地形事件', `共 ${THREAT_EVENTS.length} 种，按跨局威胁等级逐个解锁；具体形态与预警见「图鉴」页。`)}
+        ${row(
+          '威胁成长',
+          `地形事件数量与尺寸从解锁等级起每级 +${p(TERRAIN_THREAT_SIZE)}%（数量 +${p(
+            TERRAIN_THREAT_COUNT
+          )}%），地形伤害每级 +${p(TERRAIN_THREAT_DMG)}%（最高 +${p(TERRAIN_THREAT_DMG_MAX)}%）。`
+        )}
+        ${row('首领压制', `首领存活期间暂停地形事件，首领死亡 ${BOSS_EVENT_RESUME_GAP} 秒后恢复抽取。`)}
+      </div>
+    </div>
+    <div class="mech-sec">
+      <h3 class="mup-title">精英与掉落</h3>
+      <div class="mech-list">
+        ${row(
+          '精英',
+          `精英拥有更高血量与伤害；词缀概率随时间从 ${p(ELITE_AFFIX_BASE)}% 升到 ${p(
+            ELITE_AFFIX_BASE + ELITE_AFFIX_RAMP
+          )}%（${mins(ELITE_AFFIX_RAMP_SECONDS)} 分钟），始终可能刷出白板精英。`
+        )}
+        ${row(
+          '普通掉落',
+          `金币必掉；另有回血、属性宝石（一次免费随机属性卡，+${p(GEM_BONUS)}%）、即时升级卡与抽卡券等稀有掉落。`
+        )}
+        ${row('首领掉落', `首领固定掉落 ${describeDrops(BOSS_DROPS)}，不受威胁掉率衰减影响。`)}
+      </div>
+    </div>
+    <div class="mech-sec">
+      <h3 class="mup-title">首领节奏</h3>
+      <div class="mech-list">
+        ${row(
+          '出现时间',
+          `首只 ${mins(BOSS_TIMES[0])} 分钟出现，之后每 ${mins(BOSS_ENDLESS_INTERVAL)} 分钟再出一只；第 3 只后询问是否结算。`
+        )}
+      </div>
+    </div>`;
+}

@@ -1,0 +1,961 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BulletSwarm · 开始页重排模拟</title>
+<style>
+  :root {
+    /* 与 src/style.css 的 :root 调色板保持一致，模拟器直接沿用游戏配色 */
+    --bg: #0c151d;
+    --panel: #132230;
+    --panel-2: #0f1b26;
+    --border: #24384a;
+    --text: #e8f2f8;
+    --muted: #93a9b8;
+    --accent: #4fd1c5;
+    --hp: #ef6b6b;
+    --xp: #5eead4;
+    --coin: #ffd166;
+    --hud-panel: rgba(19, 34, 48, 0.86);
+    --hud-panel-soft: rgba(19, 34, 48, 0.8);
+    --chip-bg: #0c1a24;
+    --bar-bg: #0a121a;
+    --btn-ink: #06212a;
+    /* 提案标注专用色，只出现在模拟器里，不进入游戏 */
+    --mark: #ff5fa2;
+    /* 字号统一四档 */
+    --fs-title: 28px;
+    --fs-head: 17px;
+    --fs-body: 14.5px;
+    --fs-tiny: 12.5px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #f2f5f7;
+    color: #22323d;
+    font-family: "PingFang SC", "SF Pro Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .doc { max-width: 1240px; margin: 0 auto; padding: 34px 20px 80px; }
+  .doc > header h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: .5px; }
+  .doc > header h1 em {
+    font-style: normal;
+    background: linear-gradient(90deg, #ff5fa2, #ff8a00 48%, #2ee6ff);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .doc > header p { margin: 0; max-width: 860px; font-size: 13.5px; line-height: 1.85; color: #4c5f6b; }
+  .doc-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .doc-actions button {
+    font: 700 12.5px/1 inherit; padding: 8px 14px; border-radius: 999px;
+    border: 2px solid #22323d; background: #fff; color: #22323d; cursor: pointer;
+  }
+  .doc-actions button.on { background: #ffe3ef; border-color: var(--mark); color: #b3275e; }
+  .doc-actions span { font-size: 12.5px; color: #6b7f8c; }
+
+  /* ---------- 模拟器外框 ---------- */
+  .stage {
+    margin-top: 18px;
+    padding: 14px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #1a2a38, #0c151d 60%);
+    box-shadow: 0 18px 44px -18px rgba(12, 21, 29, .55);
+  }
+  .stage-cap {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 0 4px 10px; font-size: 12px; color: #8fa6b5;
+  }
+  .stage-cap b { color: #cfe0ec; }
+
+  /* ---------- 开始页本体（按提案重排） ---------- */
+  .start-panel {
+    display: flex; flex-direction: column;
+    height: min(820px, 86vh);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    color: var(--text);
+    text-align: left;
+  }
+
+  .start-head {
+    flex: 0 0 auto;
+    padding: 12px 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand-row {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 10px;
+  }
+  .brand-row h1 { margin: 0; font-size: var(--fs-title); letter-spacing: 1px; }
+  .top-stats {
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 6px 14px; font-size: var(--fs-body); color: var(--muted);
+  }
+  .top-stats .dot { color: #3c5568; }
+  .top-stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .top-stats .threat { color: #ff8a5c; font-weight: 700; }
+  .top-stats .ach-link {
+    color: var(--accent); cursor: pointer; text-decoration: underline dotted;
+    text-underline-offset: 3px; background: none; border: 0; font: inherit; padding: 0;
+  }
+  .top-stats .ach-link:hover { color: var(--text); }
+
+  .start-tabs { display: flex; gap: 4px; margin: 12px 0 0; }
+  .start-tab {
+    padding: 9px 24px 10px; font: 700 var(--fs-head)/1 inherit;
+    color: var(--muted); background: none; border: 0; border-bottom: 2px solid transparent;
+    cursor: pointer;
+  }
+  .start-tab.sel { color: var(--accent); border-bottom-color: var(--accent); }
+  .start-tab:hover:not(.sel) { color: var(--text); }
+
+  .start-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 14px 16px 16px; }
+  .start-pane { display: none; }
+  .start-pane.active { display: block; }
+
+  .sec-title {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 8px; font-size: var(--fs-head); font-weight: 600; color: var(--muted);
+  }
+  .sec-title .cnt { font-size: var(--fs-tiny); color: #6f8798; font-weight: 500; }
+  .sec-title .spacer { flex: 1; }
+  .sec-title .go {
+    font: 600 var(--fs-tiny)/1 inherit; color: var(--accent);
+    background: none; border: 0; cursor: pointer; padding: 2px 0;
+  }
+  .sec-title .go:hover { color: var(--text); }
+
+  /* ---------- 出战页 ---------- */
+  .play-grid { display: grid; grid-template-columns: minmax(0, 1fr) 274px; gap: 16px; align-items: start; }
+
+  .chars { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 18px; }
+  .char {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center; gap: 10px;
+    padding: 10px 12px; text-align: left; font: inherit; color: var(--text);
+    background: var(--panel); border: 2px solid var(--border); border-radius: 12px;
+    cursor: pointer; transition: border-color .1s, transform .1s;
+  }
+  .char:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+  .char.sel { border-color: var(--accent); box-shadow: inset 0 0 0 2px rgba(79, 209, 197, .18); }
+  .char:disabled { opacity: .5; cursor: not-allowed; }
+  .char .cicon {
+    display: grid; place-items: center; width: 38px; height: 38px;
+    border-radius: 9px; background: var(--chip-bg); color: var(--accent);
+    font-size: 18px; font-weight: 800;
+  }
+  .char .cmain b { display: block; font-size: var(--fs-head); }
+  .char .cmain i { display: block; margin-top: 3px; font-style: normal; font-size: var(--fs-tiny); color: var(--muted); line-height: 1.5; }
+  .char .ctag { font-size: var(--fs-tiny); color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .char:disabled .ctag { color: var(--coin); }
+
+  .ult-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .uchip {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 12px 7px 7px; font: 600 var(--fs-body)/1 inherit; color: var(--text);
+    background: var(--panel); border: 2px solid var(--border); border-radius: 999px; cursor: pointer;
+  }
+  .uchip .ui {
+    display: grid; place-items: center; width: 25px; height: 25px; border-radius: 8px;
+    background: var(--chip-bg); color: var(--accent); font-size: 13px; font-weight: 800;
+  }
+  .uchip i { font-style: normal; font-size: var(--fs-tiny); color: var(--muted); font-weight: 500; }
+  .uchip.sel { border-color: var(--accent); background: rgba(79, 209, 197, .1); }
+  .uchip:hover:not(.sel) { border-color: var(--accent); }
+
+  .run-summary {
+    position: sticky; top: 0;
+    padding: 12px 13px 13px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  }
+  .run-summary h4 { margin: 0 0 10px; font-size: var(--fs-tiny); color: var(--muted); font-weight: 600; letter-spacing: 1px; }
+  .sum-row {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+    padding: 6px 0; border-bottom: 1px dashed #22384a; font-size: var(--fs-body);
+  }
+  .sum-row:last-of-type { border-bottom: 0; }
+  .sum-row span { color: var(--muted); font-size: var(--fs-tiny); }
+  .sum-row b { font-variant-numeric: tabular-nums; text-align: right; }
+  .sum-row b.cy { color: var(--accent); }
+  .sum-row b.orange { color: #ff8a5c; }
+  .sum-note { margin: 8px 0 12px; font-size: var(--fs-tiny); color: var(--muted); line-height: 1.65; }
+  .btn-start {
+    width: 100%; padding: 13px 18px; font: 800 19px/1 inherit;
+    color: var(--btn-ink); background: var(--accent); border: 0; border-radius: 11px; cursor: pointer;
+  }
+  .btn-start:active { transform: scale(.985); }
+  .sum-hint { margin-top: 7px; text-align: center; font-size: var(--fs-tiny); color: #6f8798; }
+
+  /* ---------- 强化页 ---------- */
+  .threat-card {
+    padding: 12px 14px; margin-bottom: 16px;
+    background: var(--panel); border: 1px solid rgba(255, 138, 92, .45); border-radius: 12px;
+  }
+  .threat-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  .threat-head b { font-size: var(--fs-head); color: #ff8a5c; }
+  .threat-head span { font-size: var(--fs-tiny); color: var(--muted); }
+  .tbar { height: 8px; overflow: hidden; background: var(--bar-bg); border-radius: 999px; }
+  .tbar i { display: block; height: 100%; background: linear-gradient(90deg, #ff8a5c, #ffd166); border-radius: 999px; }
+  .tbadges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+  .tbadge {
+    padding: 3px 9px; font-size: var(--fs-tiny); font-weight: 700; color: #ffb089;
+    background: rgba(255, 138, 92, .1); border: 1px solid rgba(255, 138, 92, .35); border-radius: 999px;
+  }
+  .tbadge.neutral { color: var(--muted); background: var(--chip-bg); border-color: var(--border); font-weight: 500; }
+
+  .mup-group { margin-bottom: 16px; }
+  .mup-group > h4 {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 7px; font-size: var(--fs-tiny); font-weight: 600; color: #7f97a7; letter-spacing: 1px;
+  }
+  .mup-group > h4::after { content: ""; flex: 1; height: 1px; background: #1d3040; }
+  .mup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .mup {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
+    padding: 8px 11px; text-align: left; font: inherit; color: var(--text);
+    background: var(--panel); border: 1px solid var(--border); border-radius: 10px; cursor: pointer;
+    transition: border-color .1s, transform .1s;
+  }
+  .mup:hover:not(:disabled) { border-color: var(--accent); transform: translateY(-1px); }
+  .mup:disabled { opacity: .45; cursor: not-allowed; }
+  .mup .mi {
+    display: grid; place-items: center; width: 27px; height: 27px; border-radius: 8px;
+    background: var(--chip-bg); color: var(--accent); font-size: 13px; font-weight: 800;
+  }
+  .mup .mm b { display: block; font-size: var(--fs-body); }
+  .mup .mm b i { font-style: normal; margin-left: 5px; font-size: var(--fs-tiny); color: var(--accent); }
+  .mup .mm i { display: block; margin-top: 2px; font-style: normal; font-size: var(--fs-tiny); color: var(--muted); }
+  .mup .mc { font-size: var(--fs-tiny); font-weight: 700; color: var(--coin); white-space: nowrap; }
+  .mup.maxed { border-color: rgba(79, 209, 197, .5); opacity: .72; }
+  .mup.maxed .mc { color: var(--muted); }
+
+  /* ---------- 资料页 ---------- */
+  .codex-layout { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; align-items: start; }
+  .codex-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 2px; }
+  .codex-nav button {
+    padding: 7px 10px; text-align: left; font: 600 var(--fs-tiny)/1.35 inherit;
+    color: var(--muted); background: none; border: 0; border-left: 2px solid #1d3040; cursor: pointer;
+  }
+  .codex-nav button:hover { color: var(--text); }
+  .codex-nav button.sel { color: var(--accent); border-left-color: var(--accent); background: rgba(79, 209, 197, .07); }
+
+  .codex-content { min-width: 0; }
+  .cdx-sec { padding-bottom: 18px; }
+  .cdx-sec > h3 {
+    display: flex; align-items: center; gap: 8px;
+    margin: 0 0 4px; font-size: var(--fs-head); color: var(--text);
+  }
+  .cdx-sec > h3 .cnt { font-size: var(--fs-tiny); color: #6f8798; font-weight: 500; }
+  .cdx-sec > p { margin: 0 0 9px; font-size: var(--fs-tiny); line-height: 1.7; color: var(--muted); }
+
+  .rows { display: flex; flex-direction: column; gap: 5px; }
+  .row { display: flex; gap: 9px; padding: 6px 9px; background: var(--panel); border-radius: 8px; font-size: var(--fs-tiny); line-height: 1.65; }
+  .row b { flex: 0 0 68px; color: var(--text); }
+  .row span { flex: 1; color: var(--muted); }
+
+  .cdx-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .cdx-grid.wide { grid-template-columns: 1fr; }
+
+  details.fold {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 9px;
+    padding: 7px 10px;
+  }
+  details.fold > summary {
+    display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
+    font-size: var(--fs-body); font-weight: 700;
+  }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::after {
+    content: "▾"; margin-left: auto; font-size: 11px; color: var(--muted); transition: transform .12s;
+  }
+  details.fold[open] > summary::after { transform: rotate(180deg); }
+  details.fold .fi {
+    display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 auto;
+    border-radius: 6px; background: var(--chip-bg); color: var(--accent); font-size: 12px;
+  }
+  details.fold .ftag { margin-left: 2px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  details.fold .fbody { margin-top: 7px; padding-top: 7px; border-top: 1px dashed #1f3446; font-size: var(--fs-tiny); line-height: 1.65; color: var(--muted); }
+  details.fold .fstats { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 5px; }
+  details.fold .fstats b { color: var(--text); font-variant-numeric: tabular-nums; }
+
+  /* ---------- 成就页 ---------- */
+  .ach-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 9px; font-size: var(--fs-body); color: var(--muted); }
+  .ach-top b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .ach-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .ach-chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px;
+    font: 600 var(--fs-tiny)/1 inherit; color: var(--muted);
+    background: var(--hud-panel-soft); border: 1px solid var(--border); border-radius: 999px; cursor: pointer;
+  }
+  .ach-chip b { font-size: 11px; color: var(--text); opacity: .7; }
+  .ach-chip.sel { color: var(--btn-ink); background: var(--accent); border-color: transparent; }
+  .ach-chip.sel b { color: var(--btn-ink); }
+  .ach-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .ach {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 9px;
+    padding: 8px 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+  }
+  .ach.off { opacity: .62; }
+  .ach.on { border-color: rgba(255, 209, 102, .5); }
+  .ach .aicon { display: grid; place-items: center; width: 36px; height: 36px; font-size: 18px; border-radius: 9px; background: var(--chip-bg); }
+  .ach.gold .aicon { color: #ffd166; }
+  .ach.bronze .aicon { color: #d99a6c; }
+  .ach .aname { display: flex; align-items: center; gap: 6px; font-size: var(--fs-body); font-weight: 700; }
+  .ach .aok { padding: 2px 6px; font-size: 11px; font-style: normal; font-weight: 700; color: var(--btn-ink); background: var(--accent); border-radius: 999px; }
+  .ach .adesc { margin-top: 3px; font-size: var(--fs-tiny); color: var(--muted); line-height: 1.5; }
+  .abar { height: 4px; margin-top: 5px; overflow: hidden; background: var(--chip-bg); border-radius: 999px; }
+  .abar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+  .anum { margin-top: 3px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .areward { text-align: right; font-size: var(--fs-tiny); font-weight: 700; color: var(--coin); white-space: nowrap; }
+  .areward span { display: block; font-size: 11px; font-weight: 500; color: var(--muted); }
+  .ach.off .areward { color: var(--muted); }
+
+  /* ---------- 提案标注 ---------- */
+  .mark {
+    display: none; place-items: center;
+    width: 19px; height: 19px; flex: 0 0 auto;
+    border-radius: 999px; background: var(--mark); color: #2a0a17;
+    font: 800 11px/1 inherit; font-style: normal;
+    box-shadow: 0 0 0 3px rgba(255, 95, 162, .18);
+  }
+  body.marks .mark { display: inline-grid; }
+
+  /* ---------- 页脚改动对照 ---------- */
+  .notes { margin-top: 26px; }
+  .notes h2 { font-size: 18px; margin: 0 0 4px; }
+  .notes > p { margin: 0 0 14px; font-size: 13px; color: #6b7f8c; }
+  .notes table { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; border-radius: 12px; overflow: hidden; }
+  .notes th, .notes td { padding: 9px 12px; text-align: left; border-bottom: 1px solid #e4ebf0; vertical-align: top; }
+  .notes th { background: #eef3f6; font-size: 12px; color: #4c5f6b; }
+  .notes td b { color: #0f5f7a; }
+  .notes td code { font-size: 12px; background: #f2f5f7; padding: 1px 5px; border-radius: 5px; }
+  .notes tr:last-child td { border-bottom: 0; }
+
+  /* 模拟器内的轻提示 */
+  .toast {
+    position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(8px);
+    padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 600;
+    background: rgba(19, 34, 48, .96); color: var(--accent); border: 1px solid var(--border);
+    opacity: 0; pointer-events: none; transition: opacity .16s, transform .16s;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .stage-inner { position: relative; }
+
+  /* ---------- 窄屏：摘要卡改为底部固定条 ---------- */
+  @media (max-width: 860px) {
+    .play-grid { grid-template-columns: 1fr; }
+    .run-summary { position: static; }
+    .mup-grid, .ach-grid, .cdx-grid { grid-template-columns: 1fr; }
+    .codex-layout { grid-template-columns: 1fr; }
+    .codex-nav { position: static; flex-direction: row; overflow-x: auto; gap: 6px; padding-bottom: 8px; }
+    .codex-nav button { flex: 0 0 auto; border-left: 0; border: 1px solid var(--border); border-radius: 999px; padding: 6px 11px; }
+    .codex-nav button.sel { border-color: var(--accent); }
+    .start-tabs { overflow-x: auto; }
+    .chars { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="doc">
+  <header>
+    <h1>BulletSwarm · <em>开始页重排模拟</em></h1>
+    <p>
+      这是把「5 分栏 → 3 分栏 + 配置摘要」方案做出来的静态模拟：出战页只选不买、强化页集中所有花钱入口、
+      资料页把机制与图鉴合并为左侧锚点导航。标签页、角色 / 大招选择、资料页锚点与折叠卡都能点。
+      配色与字号沿用 <code>src/style.css</code> 的 :root 变量，仅字号统一为 28 / 17 / 14.5 / 12.5 四档。
+    </p>
+    <div class="doc-actions">
+      <button id="mark-btn" class="on">显示提案标注</button>
+      <span>标注数字对应页面底部的改动对照表</span>
+    </div>
+  </header>
+
+  <div class="stage">
+    <div class="stage-cap">
+      <span><b>模拟：开始页（新版）</b> · 视口宽度 1160px 时的排布</span>
+      <span>威胁 Lv.3 · 已解锁 3/7 大招 · 11 项局外强化</span>
+    </div>
+
+    <div class="stage-inner">
+      <div class="start-panel">
+        <!-- 头部：标题 + 单行状态 + 三栏导航 -->
+        <div class="start-head">
+          <div class="brand-row">
+            <h1>弹幕幸存者 <em class="mark">1</em></h1>
+            <div class="top-stats">
+              <span class="threat">威胁 Lv.3</span>
+              <span class="dot">·</span>
+              <span>钱包 <b>128,450</b></span>
+              <span class="dot">·</span>
+              <span>最佳 <b>08:12</b></span>
+              <span class="dot">·</span>
+              <button class="ach-link" data-goto-ach>成就 <b>12/28</b></button>
+            </div>
+          </div>
+          <nav class="start-tabs">
+            <button class="start-tab sel" data-tab="play">出战 <em class="mark">2</em></button>
+            <button class="start-tab" data-tab="upgrade">强化</button>
+            <button class="start-tab" data-tab="codex">资料</button>
+          </nav>
+        </div>
+
+        <div class="start-body">
+          <!-- ================= 出战 ================= -->
+          <section class="start-pane active" data-pane="play">
+            <div class="play-grid">
+              <div>
+                <h3 class="sec-title">角色 <span class="cnt">2 / 4 已解锁</span> <em class="mark">3</em></h3>
+                <div class="chars">
+                  <button class="char sel" data-char="游侠" data-weapon="飞刀">
+                    <span class="cicon">弓</span>
+                    <span class="cmain"><b>游侠</b><i>飞刀起手 · 无被动加成</i></span>
+                    <span class="ctag">已选</span>
+                  </button>
+                  <button class="char" data-char="铁卫" data-weapon="旋刃">
+                    <span class="cicon">盾</span>
+                    <span class="cmain"><b>铁卫</b><i>受到伤害 −50% · 移速 −5%</i></span>
+                    <span class="ctag">可选</span>
+                  </button>
+                  <button class="char" disabled>
+                    <span class="cicon">杖</span>
+                    <span class="cmain"><b>术士</b><i>雷法连锁 · 生命 −25%</i></span>
+                    <span class="ctag">累计 400 解锁</span>
+                  </button>
+                  <button class="char" disabled>
+                    <span class="cicon">镖</span>
+                    <span class="cmain"><b>镖客</b><i>回旋走位 · 攻速 +10%</i></span>
+                    <span class="ctag">累计 1,500 解锁</span>
+                  </button>
+                </div>
+
+                <h3 class="sec-title">
+                  大招 <span class="cnt">已解锁 3 / 7</span>
+                  <span class="spacer"></span>
+                  <button class="go" data-tab-jump="upgrade">解锁更多 →</button>
+                  <em class="mark">4</em>
+                </h3>
+                <div class="ult-chips">
+                  <button class="uchip" data-ult="狂暴" data-cd="60s"><span class="ui">狂</span>狂暴<i>60s</i></button>
+                  <button class="uchip" data-ult="疾行" data-cd="45s"><span class="ui">疾</span>疾行<i>45s</i></button>
+                  <button class="uchip sel" data-ult="天罚" data-cd="75s"><span class="ui">罚</span>天罚<i>75s</i></button>
+                </div>
+              </div>
+
+              <!-- 本局配置摘要：开始按钮与选择结果相邻 -->
+              <aside class="run-summary">
+                <h4>本局配置 <em class="mark">5</em></h4>
+                <div class="sum-row"><span>角色</span><b class="cy" id="sum-char">游侠</b></div>
+                <div class="sum-row"><span>起手武器</span><b id="sum-weapon">飞刀</b></div>
+                <div class="sum-row"><span>大招</span><b class="cy" id="sum-ult">天罚</b></div>
+                <div class="sum-row"><span>冷却</span><b id="sum-cd">75s</b></div>
+                <div class="sum-row"><span>威胁</span><b class="orange">Lv.3</b></div>
+                <p class="sum-note">敌人生命 / 伤害 +30%，刷怪 +30%；升级页可查看完整口径。</p>
+                <button class="btn-start" id="btn-start">开始游戏</button>
+                <div class="sum-hint">Enter 直接开始</div>
+              </aside>
+            </div>
+          </section>
+
+          <!-- ================= 强化 ================= -->
+          <section class="start-pane" data-pane="upgrade">
+            <div class="threat-card">
+              <div class="threat-head">
+                <b>威胁 Lv.3 <em class="mark">6</em></b>
+                <span>进度 62% · 还差 1.4 局升级</span>
+              </div>
+              <div class="tbar"><i style="width:62%"></i></div>
+              <div class="tbadges">
+                <span class="tbadge">敌人生命 +30%</span>
+                <span class="tbadge">敌人伤害 +30%</span>
+                <span class="tbadge">刷怪速度 +30%</span>
+                <span class="tbadge neutral">移速不变 · 无金币加成</span>
+              </div>
+            </div>
+
+            <div class="mup-group">
+              <h4>生存 <em class="mark">7</em></h4>
+              <div class="mup-grid">
+                <button class="mup">
+                  <span class="mi">体</span>
+                  <span class="mm"><b>体质<i>Lv.4</i></b><i>生命上限 +8%</i></span>
+                  <span class="mc">366</span>
+                </button>
+                <button class="mup">
+                  <span class="mi">屈</span>
+                  <span class="mm"><b>不屈<i>Lv.0</i></b><i>每局免死一次 · 回复 35%</i></span>
+                  <span class="mc">50,000</span>
+                </button>
+                <button class="mup">
+                  <span class="mi">生</span>
+                  <span class="mm"><b>再生<i>Lv.1</i></b><i>每 4 秒回复 0.15 生命</i></span>
+                  <span class="mc">275</span>
+                </button>
+                <button class="mup">
+                  <span class="mi">韧</span>
+                  <span class="mm"><b>坚韧<i>Lv.6</i></b><i>受到伤害 −6%</i></span>
+                  <span class="mc">709</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mup-group">
+              <h4>输出</h4>
+              <div class="mup-grid">
+                <button class="mup">
+                  <span class="mi">锋</span>
+                  <span class="mm"><b>锋刃<i>Lv.2</i></b><i>全局伤害 +2%</i></span>
+                  <span class="mc">363</span>
+                </button>
+                <button class="mup">
+                  <span class="mi">急</span>
+                  <span class="mm"><b>急速<i>Lv.3</i></b><i>攻击间隔 −3%</i></span>
+                  <span class="mc">479</span>
+                </button>
+                <button class="mup">
+                  <span class="mi">选</span>
+                  <span class="mm"><b>多选<i>Lv.1</i></b><i>10% 概率五选一</i></span>
+                  <span class="mc">675</span>
+                </button>
+                <button class="mup maxed" disabled>
+                  <span class="mi">速</span>
+                  <span class="mm"><b>疾行<i>Lv.10</i></b><i>移动速度 +10%</i></span>
+                  <span class="mc">已满级</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="mup-group">
+              <h4>经济与成长</h4>
+              <div class="mup-grid">
+                <button class="mup">
+                  <span class="mi">学</span>
+                  <span class="mm"><b>学识<i>Lv.2</i></b><i>经验获取 +2%</i></span>
+                  <span class="mc">303</span>
+                </button>
+                <button class="mup">
+                  <span class="mi">开</span>
+                  <span class="mm"><b>开局<i>Lv.5</i></b><i>50% 概率开局抽卡</i></span>
+                  <span class="mc">529</span>
+                </button>
+                <button class="mup">
+                  <span class="mi">遗</span>
+                  <span class="mm"><b>遗产<i>Lv.0</i></b><i>开局随机获得一张属性卡</i></span>
+                  <span class="mc">3,200</span>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ================= 资料 ================= -->
+          <section class="start-pane" data-pane="codex">
+            <div class="codex-layout">
+              <nav class="codex-nav">
+                <button class="sel" data-sec="sec-basic">基础玩法 <em class="mark">9</em></button>
+                <button data-sec="sec-threat">威胁</button>
+                <button data-sec="sec-event">事件池</button>
+                <button data-sec="sec-elite">精英与掉落</button>
+                <button data-sec="sec-boss">首领</button>
+                <button data-sec="sec-enemy">怪物</button>
+                <button data-sec="sec-weapon">武器</button>
+                <button data-sec="sec-evo">进化</button>
+                <button data-sec="sec-card">卡牌</button>
+                <button data-sec="sec-ult">大招</button>
+                <button data-sec="sec-affix">词缀与诅咒</button>
+              </nav>
+
+              <div class="codex-content">
+                <div class="cdx-sec" id="sec-basic">
+                  <h3>基础玩法</h3>
+                  <p>机制文案与图鉴合并：规则写在对应对象旁边，不再单独占一栏。</p>
+                  <div class="rows">
+                    <div class="row"><b>操作</b><span>WASD / 方向键移动，空格或 Shift 冲刺，R 释放大招；触屏按住屏幕朝该点移动。</span></div>
+                    <div class="row"><b>升级</b><span>经验满后暂停并四选一（局外「多选」有概率变五选一），武器卡强化三条轨。</span></div>
+                    <div class="row"><b>连杀</b><span>2 秒内连续击杀累计连杀：每 10 连金币 +10%，每 20 连经验 +5%。</span></div>
+                    <div class="row"><b>复活</b><span>阵亡后可花本局金币复活，最多 3 次；100 起，每存活 1 分钟 +90。</span></div>
+                    <div class="row"><b>局外</b><span>结算时剩余金币的 50% 进入钱包，用于强化、解锁角色与领取成就奖励。</span></div>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-threat">
+                  <h3>威胁 <span class="cnt">当前 Lv.3</span></h3>
+                  <div class="rows">
+                    <div class="row"><b>敌人强化</b><span>生命 +30% · 伤害 +30% · 移速不变；刷怪速度 +30%。</span></div>
+                    <div class="row"><b>同屏上限</b><span>常规 340，终局潮 380，威胁等级会把硬顶逐步抬到 500。</span></div>
+                    <div class="row"><b>宝物掉落</b><span>非首领怪物的非金币掉落每级 ×0.96 累乘下降。</span></div>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-event">
+                  <h3>事件池 <span class="cnt">每 30–50 秒一次 · 6 种地形事件</span> <em class="mark">10</em></h3>
+                  <p>普通事件与已解锁地形事件共用一个池子，条目概率完全相同。</p>
+                  <div class="cdx-grid">
+                    <details class="fold">
+                      <summary><span class="fi">陨</span>陨石雨<span class="ftag">威胁 ≥ 2</span></summary>
+                      <div class="fbody">预警后落点多段轰炸，落点以玩家为中心随机撒点。<div class="fstats"><span>单事件冷却 <b>18s</b></span><span>预警 <b>1.2s</b></span></div></div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">雷</span>天罚落雷<span class="ftag">威胁 ≥ 3</span></summary>
+                      <div class="fbody">数道落雷依次劈下，落点间隔不小于 2R。<div class="fstats"><span>单事件冷却 <b>16s</b></span><span>预警 <b>0.9s</b></span></div></div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">火</span>熔岩火墙<span class="ftag">威胁 ≥ 4</span></summary>
+                      <div class="fbody">围绕玩家生成多段独立火墙，随时间扩张并漂移。<div class="fstats"><span>持续 <b>4s</b></span><span>每 0.5s <b>12 伤害</b></span></div></div>
+                    </details>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-elite">
+                  <h3>精英与掉落</h3>
+                  <div class="rows">
+                    <div class="row"><b>精英</b><span>词缀概率随时间从 30% 升到 85%，始终可能刷出白板精英。</span></div>
+                    <div class="row"><b>普通掉落</b><span>金币必掉；另有回血、属性宝石、即时升级卡与抽卡券。</span></div>
+                    <div class="row"><b>首领掉落</b><span>固定 3 宝石 + 金币 + 即时卡 + 抽卡券，不受威胁掉率衰减。</span></div>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-boss">
+                  <h3>首领 <span class="cnt">每 3 分钟一只</span></h3>
+                  <p>默认折叠，展开才看招式与分层解锁。</p>
+                  <div class="cdx-grid">
+                    <details class="fold">
+                      <summary><span class="fi">王</span>首领<span class="ftag">常驻 5 招</span></summary>
+                      <div class="fbody">
+                        冲锋 · 环爆弹幕 · 扇形瞄准 · 深渊裂隙 · 狂暴<br />
+                        第 2 只起解锁陨石·天降 / 旋光扫射，威胁每 +1 级再解锁 1 种。
+                        <div class="fstats"><span>生命 <b>12,800</b></span><span>伤害 <b>34</b></span><span>移速 <b>52</b></span></div>
+                      </div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">怒</span>狂暴<span class="ftag">存活 45 / 75 秒</span></summary>
+                      <div class="fbody">两段狂暴：提升移速并压缩技能冷却。</div>
+                    </details>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-enemy">
+                  <h3>怪物 <span class="cnt">15 种</span></h3>
+                  <div class="cdx-grid">
+                    <details class="fold">
+                      <summary><span class="fi">史</span>史莱姆</summary>
+                      <div class="fbody">基础近战，移动慢、数量多。<div class="fstats"><span>生命 <b>30</b></span><span>伤害 <b>8</b></span><span>移速 <b>40</b></span></div></div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">跑</span>疾行者</summary>
+                      <div class="fbody">高速近战，血量低。<div class="fstats"><span>生命 <b>18</b></span><span>伤害 <b>6</b></span><span>移速 <b>82</b></span></div></div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">法</span>法师兽<span class="ftag">同屏 ≤ 24</span></summary>
+                      <div class="fbody">保持中距离发射法术弹。<div class="fstats"><span>生命 <b>45</b></span><span>伤害 <b>10</b></span><span>移速 <b>46</b></span></div></div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">雷</span>雷电兽<span class="ftag">威胁 ≥ 3</span></summary>
+                      <div class="fbody">保持中距离，预警后瞬发雷击。<div class="fstats"><span>生命 <b>70</b></span><span>伤害 <b>14</b></span><span>移速 <b>44</b></span></div></div>
+                    </details>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-weapon">
+                  <h3>武器 <span class="cnt">11 可用 · 共 12</span></h3>
+                  <p>基础数值为 1 级状态；每条轨 4 级，展开可查看逐级效果。</p>
+                  <div class="cdx-grid">
+                    <details class="fold">
+                      <summary><span class="fi">刀</span>飞刀<span class="ftag">初始武器</span></summary>
+                      <div class="fbody">开火预瞄后直线飞行。<div class="fstats"><span>伤害 <b>120</b></span><span>冷却 <b>0.9s</b></span><span>数量 <b>1</b></span></div></div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">环</span>环形刀刃<span class="ftag">持续型</span></summary>
+                      <div class="fbody">围绕玩家旋转的刀刃环。<div class="fstats"><span>半径 <b>125</b></span><span>伤害 <b>90</b></span></div></div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">火</span>火球<span class="ftag">爆炸半径 95</span></summary>
+                      <div class="fbody">命中后小范围爆炸。<div class="fstats"><span>伤害 <b>180</b></span><span>爆炸 <b>95</b></span></div></div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">冰</span>冰霜新星<span class="ftag">半径 200</span></summary>
+                      <div class="fbody">以玩家为中心的脉冲 AOE。<div class="fstats"><span>伤害 <b>80</b></span><span>间隔 <b>6s</b></span></div></div>
+                    </details>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-evo">
+                  <h3>进化超武 <span class="cnt">三条轨合计 8 级自动进化</span></h3>
+                  <div class="cdx-grid">
+                    <details class="fold">
+                      <summary><span class="fi">超</span>千刃风暴<span class="ftag">源自 飞刀</span></summary>
+                      <div class="fbody">环绕飞刀转化为全向刀刃风暴。</div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">狱</span>狱火核心<span class="ftag">源自 火球</span></summary>
+                      <div class="fbody">火球爆炸附带持续燃烧地带。</div>
+                    </details>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-card">
+                  <h3>卡牌 <span class="cnt">属性 7 · 稀有 11</span></h3>
+                  <div class="cdx-grid">
+                    <details class="fold">
+                      <summary><span class="fi">伤</span>伤害强化<span class="ftag">最多 8 层</span></summary>
+                      <div class="fbody">全局伤害提升，可与局外「锋刃」叠乘。</div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">金</span>黄金律<span class="ftag">稀有 · 0.1%</span></summary>
+                      <div class="fbody">金币拾取范围与金币收益同时提升。</div>
+                    </details>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-ult">
+                  <h3>大招 <span class="cnt">7 种 · 每局 1 个</span></h3>
+                  <div class="cdx-grid">
+                    <details class="fold">
+                      <summary><span class="fi">狂</span>狂暴<span class="ftag">持续 20s</span></summary>
+                      <div class="fbody">攻击速度 +150%。</div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">罚</span>天罚<span class="ftag">瞬发</span></summary>
+                      <div class="fbody">全屏轰击 300 基础伤害，随时间成长，首领只承受 50%。</div>
+                    </details>
+                  </div>
+                </div>
+
+                <div class="cdx-sec" id="sec-affix">
+                  <h3>精英词缀与诅咒</h3>
+                  <div class="cdx-grid">
+                    <details class="fold">
+                      <summary><span class="fi">韧</span>坚韧<span class="ftag">词缀</span></summary>
+                      <div class="fbody">精英受到伤害降低。</div>
+                    </details>
+                    <details class="fold">
+                      <summary><span class="fi">咒</span>贪欲<span class="ftag">诅咒 · 最多 3 层</span></summary>
+                      <div class="fbody">金币收益提升，但敌人生命同步提高。</div>
+                    </details>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ================= 成就 ================= -->
+          <section class="start-pane" data-pane="ach">
+            <div class="ach-top">
+              <span>已满级 <b>12 / 28</b></span>
+              <span>成就奖励 <b>96,000</b> / 268,000 金币</span>
+            </div>
+            <div class="ach-chips">
+              <button class="ach-chip sel">全部<b>28</b></button>
+              <button class="ach-chip">生存<b>6</b></button>
+              <button class="ach-chip">战斗<b>5</b></button>
+              <button class="ach-chip">构筑<b>4</b></button>
+              <button class="ach-chip">挑战<b>5</b></button>
+              <button class="ach-chip">收藏<b>5</b></button>
+              <button class="ach-chip">超武<b>3</b></button>
+            </div>
+            <div class="ach-grid">
+              <div class="ach gold on">
+                <div class="aicon">币</div>
+                <div class="amain">
+                  <div class="aname">金币大亨<i class="aok">Lv.3/6</i></div>
+                  <div class="adesc">累计拾取金币 · 下一层「富商」</div>
+                  <div class="abar"><i style="width:68%"></i></div>
+                  <div class="anum">680,000 / 1,000,000</div>
+                </div>
+                <div class="areward">+8,000<span>金币</span></div>
+              </div>
+              <div class="ach bronze off">
+                <div class="aicon">时</div>
+                <div class="amain">
+                  <div class="aname">生存专家</div>
+                  <div class="adesc">单局存活 5 分钟</div>
+                  <div class="abar"><i style="width:34%"></i></div>
+                  <div class="anum">1:42 / 5:00</div>
+                </div>
+                <div class="areward">+2,000<span>金币</span></div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+  </div>
+
+  <section class="notes">
+    <h2>改动对照</h2>
+    <p>编号对应模拟器里的粉色标记，按批次顺序落地，每批可独立验收。</p>
+    <table>
+      <thead>
+        <tr><th style="width:38px">#</th><th style="width:190px">改动</th><th>说明</th><th style="width:250px">落地文件</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>1</td>
+          <td>顶栏合并</td>
+          <td>5 个独立胶囊压成一行「威胁 · 钱包 · 最佳 · 成就」，用分隔点取代每个标签的描边。</td>
+          <td><code>style.css</code> 的 <code>.start-stats</code>、<code>start.ts</code> 顶栏模板</td>
+        </tr>
+        <tr>
+          <td>2</td>
+          <td>分栏 5 → 3</td>
+          <td>出战 / 强化 / 资料；成就从标签页移到顶栏入口，不再与每局决策并列。</td>
+          <td><code>start.ts</code> 的 <code>StartTab</code> 与 <code>switchTab</code></td>
+        </tr>
+        <tr>
+          <td>3</td>
+          <td>角色卡横排 2×2</td>
+          <td>图标在左、名称与一句描述在右，4 个正好两行，消除 3 列布局下第 4 张卡落单。</td>
+          <td><code>style.css</code> 的 <code>.chars</code> / <code>.char</code></td>
+        </tr>
+        <tr>
+          <td>4</td>
+          <td>大招降级为 chips</td>
+          <td>主页面只保留已解锁项，一行横排；解锁与冷却强化统一进强化页，出战页高度约减 40%。</td>
+          <td><code>start.ts</code> 的 <code>ultCard</code>、<code>style.css</code> 的 <code>.ult-grid</code></td>
+        </tr>
+        <tr>
+          <td>5</td>
+          <td>本局配置摘要卡</td>
+          <td>角色 / 起手武器 / 大招 / 冷却 / 威胁一屏可读，开始按钮紧贴选择结果。</td>
+          <td><code>start.ts</code> 出战分栏模板</td>
+        </tr>
+        <tr>
+          <td>6</td>
+          <td>威胁行改进度条</td>
+          <td>长句拆成「进度条 + 三枚数值徽章 + 还差 N 局」，与环境文案分离。</td>
+          <td><code>startUpgrades.ts</code> 的 <code>threatLine</code></td>
+        </tr>
+        <tr>
+          <td>7</td>
+          <td>强化卡压两行</td>
+          <td>图标与名称同行、累计加成一行为副标题、价格右对齐；卡片高度约减一半。</td>
+          <td><code>startUpgrades.ts</code> 的 <code>metaCard</code></td>
+        </tr>
+        <tr>
+          <td>8</td>
+          <td>按用途分组</td>
+          <td>生存 / 输出 / 经济与成长三组，用细分隔线代替 11 个等权边框。</td>
+          <td><code>startUpgrades.ts</code>、<code>style.css</code> 的 <code>.mup-grid</code></td>
+        </tr>
+        <tr>
+          <td>9</td>
+          <td>资料页左导航</td>
+          <td>机制与图鉴合并，左侧竖排锚点 + 滚动高亮，替代 80+ 卡片的长滚动。</td>
+          <td><code>startMechanics.ts</code>、<code>startCodex.ts</code></td>
+        </tr>
+        <tr>
+          <td>10</td>
+          <td>卡片默认折叠</td>
+          <td>首屏只显示图标 / 名称 / 一句话，点开才看数值与逐级效果。</td>
+          <td><code>startCodex.ts</code> 的卡片模板</td>
+        </tr>
+        <tr>
+          <td>11</td>
+          <td>成就走顶栏入口</td>
+          <td>复用已有的 <code>.stat-link</code> 快捷跳转，成就页布局不变，只换入口。</td>
+          <td><code>start.ts</code> 的 <code>stat-link</code> 回调</td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<script>
+  // 分栏切换
+  const tabs = [...document.querySelectorAll('.start-tab')];
+  const panes = [...document.querySelectorAll('.start-pane')];
+  function switchTab(name) {
+    tabs.forEach((b) => b.classList.toggle('sel', b.dataset.tab === name));
+    panes.forEach((p) => p.classList.toggle('active', p.dataset.pane === name));
+    document.querySelector('.start-body').scrollTop = 0;
+  }
+  tabs.forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  document.querySelectorAll('[data-tab-jump]').forEach((b) =>
+    b.addEventListener('click', () => switchTab(b.dataset.tabJump))
+  );
+  document.querySelectorAll('[data-goto-ach]').forEach((b) =>
+    b.addEventListener('click', () => switchTab('ach'))
+  );
+
+  // 角色与大招选择 → 摘要卡
+  const sumChar = document.getElementById('sum-char');
+  const sumWeapon = document.getElementById('sum-weapon');
+  const sumUlt = document.getElementById('sum-ult');
+  const sumCd = document.getElementById('sum-cd');
+  document.querySelectorAll('.char[data-char]').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.char').forEach((c) => {
+        if (c.dataset.char) {
+          c.classList.toggle('sel', c === b);
+          c.querySelector('.ctag').textContent = c === b ? '已选' : '可选';
+        }
+      });
+      sumChar.textContent = b.dataset.char;
+      sumWeapon.textContent = b.dataset.weapon;
+    });
+  });
+  document.querySelectorAll('.uchip').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.uchip').forEach((c) => c.classList.toggle('sel', c === b));
+      sumUlt.textContent = b.dataset.ult;
+      sumCd.textContent = b.dataset.cd;
+    });
+  });
+
+  // 资料页锚点导航
+  const navBtns = [...document.querySelectorAll('.codex-nav button')];
+  const body = document.querySelector('.start-body');
+  navBtns.forEach((b) => {
+    b.addEventListener('click', () => {
+      const sec = document.getElementById(b.dataset.sec);
+      if (!sec) return;
+      const top = sec.offsetTop - document.querySelector('.codex-content').offsetTop;
+      body.scrollTo({ top: top - 4, behavior: 'smooth' });
+    });
+  });
+  const secs = [...document.querySelectorAll('.cdx-sec')];
+  function spy() {
+    const pane = document.querySelector('.start-pane[data-pane="codex"]');
+    if (!pane || !pane.classList.contains('active')) return;
+    const base = body.getBoundingClientRect().top + 60;
+    let current = secs[0];
+    secs.forEach((s) => { if (s.getBoundingClientRect().top <= base) current = s; });
+    navBtns.forEach((b) => b.classList.toggle('sel', b.dataset.sec === current.id));
+  }
+  body.addEventListener('scroll', spy);
+
+  // 成就分类（仅视觉）
+  document.querySelectorAll('.ach-chip').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.ach-chip').forEach((c) => c.classList.toggle('sel', c === b));
+    });
+  });
+
+  // 提案标注开关
+  const markBtn = document.getElementById('mark-btn');
+  document.body.classList.add('marks');
+  markBtn.addEventListener('click', () => {
+    const on = document.body.classList.toggle('marks');
+    markBtn.classList.toggle('on', on);
+    markBtn.textContent = on ? '显示提案标注' : '隐藏提案标注';
+  });
+
+  // 模拟开始
+  const toast = document.getElementById('toast');
+  let toastTimer = 0;
+  document.getElementById('btn-start').addEventListener('click', () => {
+    toast.textContent = '模拟：以 ' + sumChar.textContent + ' + ' + sumUlt.textContent + ' 进入游戏';
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 1600);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') document.getElementById('btn-start').click();
+  });
+</script>
+</body>
+</html>

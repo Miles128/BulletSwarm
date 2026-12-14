@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { THEMES, WEAPON_FX, stickerShadow } from '../game/theme';
+import { THEME_BY_ID, WEAPON_FX, loadTheme, stickerShadow } from '../game/theme';
 import type { ThemeDef, ThemeId } from '../game/theme';
 
 /** 贴纸主题里需要补白色厚边 + 撞色投影的贴图 */
@@ -14,7 +14,9 @@ const STICKER_HALO = [
   'bullet',
   'shuriken',
   'drone',
+  'droneevo',
   'droneshot',
+  'droneevoshot',
   'missile',
   'fireball',
   'blade',
@@ -24,6 +26,11 @@ const STICKER_HALO = [
   'brute',
   'caster',
   'mortar',
+  'pouncer',
+  'thunder',
+  'bulwark',
+  'stalker',
+  'flame',
   'ebullet',
   'treasure',
   'boss',
@@ -41,22 +48,42 @@ const COIN_GOLD = 0xffcf3f;
 const COIN_DARK = 0xb06a00;
 const COIN_HI = 0xfff6c9;
 
+/** 进化无人机：固定淡金机身，与普通蓝色无人机一眼区分 */
+const DRONE_EVO = 0xffdf9e;
+const DRONE_EVO_DARK = 0xb8862f;
+const DRONE_EVO_HI = 0xfff8e0;
+
 /**
  * 所有美术都在运行时用 Graphics 生成，不依赖外部图片资源。
  * 每个主题各生成一套同名贴图（键前缀 candy_ / neon_ / sticker_），切换皮肤只需换键。
  */
 export default class BootScene extends Phaser.Scene {
+  /** 已生成贴图的主题，切回旧皮肤时不再重复绘制 */
+  private static painted = new Set<ThemeId>();
+
   constructor() {
     super('Boot');
   }
 
   create(): void {
-    for (const theme of THEMES) this.drawTheme(theme);
+    BootScene.ensureTheme(this, loadTheme());
     this.scene.start('Game');
   }
 
-  private drawTheme(theme: ThemeDef): void {
-    const g = this.add.graphics();
+  /**
+   * 按需生成主题贴图：首屏只画当前皮肤，切换时再补，
+   * 避免启动阶段一次性生成预设 + 随机共 5 套纹理。
+   */
+  static ensureTheme(scene: Phaser.Scene, id: ThemeId): void {
+    if (BootScene.painted.has(id)) return;
+    const theme = THEME_BY_ID[id];
+    if (!theme) return;
+    BootScene.drawTheme(scene, theme);
+    BootScene.painted.add(id);
+  }
+
+  private static drawTheme(scene: Phaser.Scene, theme: ThemeDef): void {
+    const g = scene.add.graphics();
     const p = theme.palette;
     // 武器攻击特效统一使用固定配色，不随主题调色板漂移
     const w = WEAPON_FX;
@@ -75,6 +102,54 @@ export default class BootScene extends Phaser.Scene {
     };
     const points = (list: [number, number][]): Phaser.Geom.Point[] =>
       list.map(([x, y]) => new Phaser.Geom.Point(x, y));
+    /** 采样二次贝塞尔（SVG 的 Q 指令），返回除起点外的点序列，把曲线转成 Graphics 多边形点 */
+    const quad = (
+      x0: number,
+      y0: number,
+      cx: number,
+      cy: number,
+      x1: number,
+      y1: number,
+      steps = 10
+    ): [number, number][] => {
+      const out: [number, number][] = [];
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const mt = 1 - t;
+        out.push([
+          mt * mt * x0 + 2 * mt * t * cx + t * t * x1,
+          mt * mt * y0 + 2 * mt * t * cy + t * t * y1,
+        ]);
+      }
+      return out;
+    };
+    /** 采样三次贝塞尔（SVG 的 C 指令），返回除起点外的点序列 */
+    const cubic = (
+      x0: number,
+      y0: number,
+      c1x: number,
+      c1y: number,
+      c2x: number,
+      c2y: number,
+      x1: number,
+      y1: number,
+      steps = 12
+    ): [number, number][] => {
+      const out: [number, number][] = [];
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const mt = 1 - t;
+        const a = mt * mt * mt;
+        const b = 3 * mt * mt * t;
+        const c = 3 * mt * t * t;
+        const d = t * t * t;
+        out.push([
+          a * x0 + b * c1x + c * c2x + d * x1,
+          a * y0 + b * c1y + c * c2y + d * y1,
+        ]);
+      }
+      return out;
+    };
 
     // 贴纸主题：玩家身后加一圈白色星芒，增强手作拼贴感
     if (theme.sticker) {
@@ -111,14 +186,17 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(p.eye, 1).fillCircle(20, 20, 2.2);
     make('runner', 40, 40);
 
-    // 冲锋兽：楔形头部 + 速度尾迹，冲锋时按方向旋转
-    g.fillStyle(p.charger, 0.22).fillTriangle(3, 20, 15, 13, 15, 27);
-    g.fillStyle(p.charger, 1).fillCircle(17, 20, 11);
-    g.lineStyle(3, p.outline, 1).strokeCircle(17, 20, 11);
-    g.fillStyle(p.charger, 1).fillTriangle(36, 20, 21, 9, 21, 31);
-    g.lineStyle(3, p.outline, 1).strokeTriangle(36, 20, 21, 9, 21, 31);
-    g.fillStyle(0xffffff, 0.5).fillEllipse(13, 16, 8, 5);
-    g.fillStyle(p.eye, 1).fillCircle(20, 17, 2.2).fillCircle(26, 19, 2.2);
+    // 冲锋兽：楔形箭头体 + 两只竖眼 + 小高光，无剪刀嘴（造型自 enemy-looks 定稿）
+    const chargerBody: [number, number][] = [
+      [36, 20],
+      [11, 5],
+      [16, 20],
+      [11, 35],
+    ];
+    g.fillStyle(p.charger, 1).fillPoints(points(chargerBody), true, true);
+    g.lineStyle(2.8, p.outline, 1).strokePoints(points(chargerBody), true, true);
+    g.fillStyle(0xffffff, 0.4).fillEllipse(23.5, 14.5, 7.2, 4);
+    g.fillStyle(p.eye, 1).fillCircle(18, 15.4, 2.2).fillCircle(18, 24.6, 2.2);
     make('charger', 40, 40);
 
     // 重甲虫：圆角方块
@@ -179,6 +257,14 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(w.droneHi, 0.95).fillCircle(14, 14, 3);
     make('drone', 28, 28);
 
+    // 进化无人机：淡金机身 + 旋翼（固定配色，不随主题漂移）
+    g.fillStyle(DRONE_EVO, 0.22).fillCircle(14, 14, 13);
+    g.fillStyle(DRONE_EVO, 1).fillRoundedRect(6, 9, 16, 11, 4);
+    g.lineStyle(2, DRONE_EVO_DARK, 1).strokeRoundedRect(6, 9, 16, 11, 4);
+    g.lineStyle(2, DRONE_EVO_HI, 0.9).lineBetween(4, 7, 10, 7).lineBetween(18, 7, 24, 7);
+    g.fillStyle(DRONE_EVO_HI, 0.95).fillCircle(14, 14, 3);
+    make('droneevo', 28, 28);
+
     // 无人机弹：薄荷绿菱形
     const droneShotPts = points([
       [6, 1],
@@ -189,6 +275,11 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(w.droneHi, 1).fillPoints(droneShotPts, true, true);
     g.lineStyle(1.5, w.outline, 1).strokePoints(droneShotPts, true, true);
     make('droneshot', 12, 12);
+
+    // 进化无人机弹：淡金菱形
+    g.fillStyle(DRONE_EVO_HI, 1).fillPoints(droneShotPts, true, true);
+    g.lineStyle(1.5, DRONE_EVO_DARK, 1).strokePoints(droneShotPts, true, true);
+    make('droneevoshot', 12, 12);
 
     // 追踪导弹：钢灰弹体 + 琥珀尾焰，朝右生成，按飞行方向旋转
     g.fillStyle(w.missileHi, 0.2).fillRoundedRect(1, 2, 24, 10, 5);
@@ -244,39 +335,221 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(w.mineCore, 1).fillCircle(16, 16, 3.4);
     make('mine', 32, 32);
 
-    // 自爆虫：红色带引信
-    g.fillStyle(p.bomber, 1).fillCircle(16, 17, 11);
-    g.lineStyle(2.5, p.outline, 1).strokeCircle(16, 17, 11);
-    g.fillStyle(p.coin, 1).fillCircle(16, 7, 3.2);
+    // 自爆虫：圆身地雷 + 脸 + 顶部引线火花（造型自 enemy-looks 定稿）
+    g.fillStyle(p.bomber, 1).fillCircle(16, 18, 11);
+    g.lineStyle(2.5, p.outline, 1).strokeCircle(16, 18, 11);
+    g.fillStyle(p.outline, 0.28).fillEllipse(16, 8, 10, 4.8);
+    const bomberFuse: [number, number][] = [[16, 7], ...quad(16, 7, 19, 3.6, 22.6, 3.2)];
+    g.lineStyle(2, p.outline, 1).strokePoints(points(bomberFuse), false, false);
+    g.fillStyle(p.coin, 1).fillCircle(23.4, 3, 1.9);
+    g.lineStyle(1.2, p.outline, 1).strokeCircle(23.4, 3, 1.9);
+    g.fillStyle(p.eye, 1).fillCircle(12.4, 16.4, 2.1).fillCircle(19.6, 16.4, 2.1);
+    g.fillStyle(p.outline, 1).fillCircle(16, 22.4, 2.2);
+    g.lineStyle(1.8, p.outline, 0.45);
+    g.lineBetween(8.6, 19, 6.6, 19);
+    g.lineBetween(23.4, 19, 25.4, 19);
     make('bomber', 32, 32);
 
-    // 铁甲兽：装甲圆盘
-    g.fillStyle(p.brute, 1).fillCircle(24, 24, 18);
-    g.lineStyle(3, p.outline, 1).strokeCircle(24, 24, 18);
-    g.fillStyle(p.brutePlate, 0.55).fillRoundedRect(12, 19, 24, 8, 4);
-    g.fillStyle(p.coin, 1).fillCircle(24, 23, 3);
+    // 铁甲兽：大圆身 + 胸口装甲板 + 铆钉 + 横排獠牙 + 怒眉（造型自 enemy-looks 定稿）
+    g.fillStyle(p.brute, 1).fillCircle(24, 25, 17);
+    g.lineStyle(3.2, p.outline, 1).strokeCircle(24, 25, 17);
+    g.fillStyle(p.brutePlate, 0.28).fillRoundedRect(13, 16, 22, 8, 4);
+    g.fillStyle(p.outline, 0.5).fillCircle(17, 20, 1.4).fillCircle(24, 20, 1.4).fillCircle(31, 20, 1.4);
+    g.fillStyle(p.outline, 1).fillRoundedRect(15, 30.5, 18, 5, 2.5);
+    g.fillStyle(0xffffff, 1).fillTriangle(19, 30.9, 21, 35.1, 23, 30.9);
+    g.fillStyle(0xffffff, 1).fillTriangle(26, 30.9, 28, 35.1, 30, 30.9);
+    g.fillStyle(p.eye, 1).fillCircle(18.5, 26.2, 2.5).fillCircle(29.5, 26.2, 2.5);
+    g.lineStyle(1.8, p.outline, 1);
+    g.lineBetween(14, 22.8, 20, 24.4);
+    g.lineBetween(34, 22.8, 28, 24.4);
     make('brute', 48, 48);
 
-    // 法师兽：兜帽法袍 + 蓄力核心，一眼能读出远程单位
-    g.fillStyle(p.caster, 0.18).fillCircle(22, 26, 19);
-    g.fillStyle(p.caster, 1).fillTriangle(22, 6, 8, 26, 36, 26);
-    g.lineStyle(3, p.outline, 1).strokeTriangle(22, 6, 8, 26, 36, 26);
+    // 法师兽：兜帽 + 圆身 + 正面炮口当嘴（外深内亮），无头顶装饰（造型自 enemy-looks 定稿）
+    g.fillStyle(p.caster, 1).fillTriangle(22, 5, 7, 27, 37, 27);
+    g.lineStyle(2.8, p.outline, 1).strokeTriangle(22, 5, 7, 27, 37, 27);
     g.fillStyle(p.caster, 1).fillCircle(22, 29, 12);
-    g.lineStyle(3, p.outline, 1).strokeCircle(22, 29, 12);
-    g.fillStyle(p.enemyBulletHi, 1).fillCircle(22, 29, 4);
-    g.fillStyle(p.outline, 1).fillCircle(17, 25, 2).fillCircle(27, 25, 2);
+    g.lineStyle(2.8, p.outline, 1).strokeCircle(22, 29, 12);
+    g.fillStyle(p.outline, 1).fillCircle(22, 31, 5);
+    g.fillStyle(p.enemyBulletHi, 1).fillCircle(22, 31, 2.8);
+    g.fillStyle(p.eye, 1).fillCircle(16.5, 25, 2.1).fillCircle(27.5, 25, 2.1);
     make('caster', 44, 44);
 
-    // 投弹兽：短粗炮管 + 圆底座 + 炮口亮环，和直线射击的法师兽一眼区分
-    g.fillStyle(p.mortar, 0.18).fillCircle(22, 26, 20);
-    g.fillStyle(p.outline, 1).fillRoundedRect(15, 4, 14, 26, 7);
-    g.fillStyle(p.mortar, 1).fillRoundedRect(17, 7, 10, 21, 5);
-    g.fillStyle(p.coin, 1).fillCircle(22, 11, 5);
-    g.lineStyle(2.5, p.outline, 1).strokeCircle(22, 11, 5);
-    g.fillStyle(p.mortar, 1).fillCircle(22, 31, 13);
-    g.lineStyle(3, p.outline, 1).strokeCircle(22, 31, 13);
-    g.fillStyle(p.eye, 1).fillCircle(17, 31, 2.2).fillCircle(27, 31, 2.2);
+    // 投弹兽：上仰炮管 + 金色炮口环 + 圆底座，和直线射击的法师兽一眼区分（造型自 enemy-looks 定稿）
+    const mortarBarrel: [number, number][] = [
+      [20, 26],
+      [26, 28],
+      [35, 11],
+      [29, 8],
+    ];
+    g.fillStyle(p.mortar, 1).fillPoints(points(mortarBarrel), true, true);
+    g.lineStyle(2.8, p.outline, 1).strokePoints(points(mortarBarrel), true, true);
+    g.fillStyle(p.coin, 1).fillEllipse(32.5, 9.5, 8.8, 6.4);
+    g.lineStyle(2.4, p.outline, 1).strokeEllipse(32.5, 9.5, 8.8, 6.4);
+    g.fillStyle(p.mortar, 1).fillCircle(20, 31, 11.5);
+    g.lineStyle(2.8, p.outline, 1).strokeCircle(20, 31, 11.5);
+    g.fillStyle(p.eye, 1).fillCircle(16, 30, 2.1).fillCircle(24, 30, 2.1);
+    const mortarMouth: [number, number][] = [[14.5, 35], ...quad(14.5, 35, 20, 37.6, 25.5, 35)];
+    g.lineStyle(1.8, p.outline, 0.6).strokePoints(points(mortarMouth), false, false);
     make('mortar', 44, 44);
+
+    // 裂空跃蛛：四长足蜘蛛 + 四眼 + 锯齿口器，蓄力后会瞬移贴脸（造型自 enemy-looks 定稿）
+    g.lineStyle(3.2, p.outline, 1);
+    g.lineBetween(13, 25, 6, 30);
+    g.lineBetween(6, 30, 3, 36);
+    g.lineBetween(16, 29, 12, 34);
+    g.lineBetween(12, 34, 11.5, 38);
+    g.lineBetween(27, 25, 34, 30);
+    g.lineBetween(34, 30, 37, 36);
+    g.lineBetween(24, 29, 28, 34);
+    g.lineBetween(28, 34, 28.5, 38);
+    g.fillStyle(p.pouncer, 1).fillCircle(20, 19, 11);
+    g.lineStyle(2.8, p.outline, 1).strokeCircle(20, 19, 11);
+    g.fillStyle(p.eye, 1).fillCircle(15.5, 15.5, 2.3).fillCircle(24.5, 15.5, 2.3);
+    g.fillStyle(p.eye, 1).fillCircle(13, 20.6, 1.4).fillCircle(27, 20.6, 1.4);
+    g.lineStyle(1.8, 0xffffff, 1);
+    g.lineBetween(16.6, 27.6, 18.2, 24.4);
+    g.lineBetween(18.2, 24.4, 19.4, 27.6);
+    g.lineBetween(19.4, 27.6, 20.6, 24.4);
+    g.lineBetween(20.6, 24.4, 22.2, 27.6);
+    make('pouncer', 40, 40);
+
+    // 雷电兽：云团身体 + 头顶闪电 + 锯齿嘴，表示瞬发雷击（造型自 enemy-looks 定稿）
+    const thunderCloud: [number, number][] = [
+      [9, 31],
+      ...quad(9, 31, 4, 31, 4, 26),
+      ...quad(4, 26, 4, 21, 9.5, 21),
+      ...quad(9.5, 21, 10, 14, 17, 14),
+      ...quad(17, 14, 22, 14, 24.5, 18),
+      ...quad(24.5, 18, 28, 16, 31, 19),
+      ...quad(31, 19, 35, 20, 35, 25.5),
+      ...quad(35, 25.5, 35, 31, 30, 31),
+    ];
+    g.fillStyle(p.thunder, 1).fillPoints(points(thunderCloud), true, true);
+    g.lineStyle(2.6, p.outline, 1).strokePoints(points(thunderCloud), true, true);
+    const thunderBolt: [number, number][] = [
+      [20, 4],
+      [15, 14],
+      [18.6, 14],
+      [17, 21],
+      [25, 10],
+      [21, 10],
+    ];
+    g.fillStyle(0xffffff, 1).fillPoints(points(thunderBolt), true, true);
+    g.lineStyle(1.4, p.outline, 1).strokePoints(points(thunderBolt), true, true);
+    g.lineStyle(2, p.outline, 1);
+    g.lineBetween(14, 28, 17.5, 25.6);
+    g.lineBetween(17.5, 25.6, 20, 28);
+    g.lineBetween(20, 28, 22.5, 25.6);
+    g.lineBetween(22.5, 25.6, 26, 28);
+    g.fillStyle(p.eye, 1).fillCircle(15.6, 24, 2).fillCircle(24.4, 24, 2);
+    make('thunder', 40, 40);
+
+    // 盾牌兽：正面大盾 + 内板 + 铆钉 + 露齿嘴，血量极高的冲锋单位（造型自 enemy-looks 定稿）
+    const bulwarkShield: [number, number][] = [
+      [11, 8],
+      [37, 8],
+      ...quad(37, 8, 40, 8, 40, 12),
+      [40, 28],
+      ...quad(40, 28, 40, 37, 24, 42),
+      ...quad(24, 42, 8, 37, 8, 28),
+      [8, 12],
+      ...quad(8, 12, 8, 8, 11, 8),
+    ];
+    g.fillStyle(p.bulwark, 1).fillPoints(points(bulwarkShield), true, true);
+    g.lineStyle(3.2, p.outline, 1).strokePoints(points(bulwarkShield), true, true);
+    const bulwarkInner: [number, number][] = [
+      [13, 16],
+      [35, 16],
+      [35, 29],
+      ...quad(35, 29, 35, 33.5, 24, 37),
+      ...quad(24, 37, 13, 33.5, 13, 29),
+    ];
+    g.fillStyle(p.outline, 0.16).fillPoints(points(bulwarkInner), true, true);
+    g.fillStyle(p.outline, 0.45).fillCircle(16, 19, 1.9).fillCircle(32, 19, 1.9);
+    const bulwarkMouth: [number, number][] = [[17.5, 29.5], ...quad(17.5, 29.5, 24, 36.6, 30.5, 29.5)];
+    g.fillStyle(p.outline, 1).fillPoints(points(bulwarkMouth), true, true);
+    g.fillStyle(0xffffff, 1).fillTriangle(19.8, 30.2, 21.2, 33.1, 22.6, 30.2);
+    g.fillStyle(0xffffff, 1).fillTriangle(25.4, 30.2, 26.8, 33.1, 28.2, 30.2);
+    g.fillStyle(p.eye, 1).fillCircle(18, 12, 1.9).fillCircle(30, 12, 1.9);
+    make('bulwark', 48, 48);
+
+    // 追击兽：尖耳 + 怒眉 + 大嘴 + 舌头，追得越久跑得越快（造型自 enemy-looks 定稿）
+    const stalkerEarL: [number, number][] = [[9, 17], [8, 2], [19, 12]];
+    const stalkerEarR: [number, number][] = [[31, 17], [32, 2], [21, 12]];
+    g.fillStyle(p.stalker, 1).fillPoints(points(stalkerEarL), true, true);
+    g.lineStyle(2.4, p.outline, 1).strokePoints(points(stalkerEarL), true, true);
+    g.fillStyle(p.stalker, 1).fillPoints(points(stalkerEarR), true, true);
+    g.lineStyle(2.4, p.outline, 1).strokePoints(points(stalkerEarR), true, true);
+    g.fillStyle(p.stalker, 1).fillCircle(20, 23, 12);
+    g.lineStyle(2.8, p.outline, 1).strokeCircle(20, 23, 12);
+    const stalkerMouth: [number, number][] = [[13, 24], ...quad(13, 24, 20, 32, 27, 24)];
+    g.fillStyle(p.outline, 1).fillPoints(points(stalkerMouth), true, true);
+    const stalkerTongue: [number, number][] = [
+      [18.2, 27.8],
+      [22.2, 27.8],
+      ...quad(22.2, 27.8, 22.6, 31.8, 20.2, 32),
+      ...quad(20.2, 32, 17.8, 31.8, 18.2, 27.8),
+    ];
+    g.fillStyle(p.cheek !== 0 ? p.cheek : 0xff8fb0, 1).fillPoints(points(stalkerTongue), true, true);
+    g.lineStyle(1.2, p.outline, 1).strokePoints(points(stalkerTongue), true, true);
+    g.fillStyle(p.eye, 1).fillCircle(15.5, 20, 2.3).fillCircle(24.5, 20, 2.3);
+    g.lineStyle(1.8, p.outline, 1);
+    g.lineBetween(11.4, 16.6, 16, 18.6);
+    g.lineBetween(28.6, 16.6, 24, 18.6);
+    g.lineStyle(1.6, p.outline, 0.4);
+    g.lineBetween(1.5, 18, 5.5, 18);
+    g.lineBetween(0.5, 24, 4.5, 24);
+    g.lineBetween(2.5, 30, 5.5, 30);
+    make('stalker', 40, 40);
+
+    // 火焰兽：火苗本体 + 内焰 + 四周火舌，贴身会持续烫伤（造型自 enemy-looks 定稿，无圆形光晕）
+    const flameTongueR: [number, number][] = [
+      [29.5, 17],
+      ...quad(29.5, 17, 35.5, 13.5, 34.8, 20),
+      ...quad(34.8, 20, 34.2, 25, 29.8, 26),
+    ];
+    const flameTongueL: [number, number][] = [
+      [10.5, 21],
+      ...quad(10.5, 21, 4.6, 22.8, 5.2, 16.4),
+      ...quad(5.2, 16.4, 5.8, 12, 10.4, 15.6),
+    ];
+    const flameTongueBL: [number, number][] = [
+      [14.4, 33.4],
+      ...quad(14.4, 33.4, 12, 38.6, 16.6, 37.8),
+      ...quad(16.6, 37.8, 19.4, 37.2, 19.8, 33.8),
+    ];
+    const flameTongueBR: [number, number][] = [
+      [25.6, 33.4],
+      ...quad(25.6, 33.4, 28, 38.6, 23.4, 37.8),
+      ...quad(23.4, 37.8, 20.6, 37.2, 20.2, 33.8),
+    ];
+    for (const tongue of [flameTongueR, flameTongueL, flameTongueBL, flameTongueBR]) {
+      g.fillStyle(p.flame, 1).fillPoints(points(tongue), true, true);
+      g.lineStyle(2.2, p.outline, 1).strokePoints(points(tongue), true, true);
+    }
+    const flameBody: [number, number][] = [
+      [20, 2],
+      ...cubic(20, 2, 24.6, 8.6, 30.6, 11.6, 29.8, 19.4),
+      ...cubic(29.8, 19.4, 29.2, 23.6, 26.8, 25.6, 27.2, 29.2),
+      ...cubic(27.2, 29.2, 27.6, 33.4, 24.6, 35.8, 20, 35.8),
+      ...cubic(20, 35.8, 15.4, 35.8, 12.4, 33.4, 12.8, 29.2),
+      ...cubic(12.8, 29.2, 13.2, 25.6, 10.8, 23.6, 10.2, 19.4),
+      ...cubic(10.2, 19.4, 9.4, 11.6, 15.4, 8.6, 20, 2),
+    ];
+    g.fillStyle(p.flame, 1).fillPoints(points(flameBody), true, true);
+    g.lineStyle(2.8, p.outline, 1).strokePoints(points(flameBody), true, true);
+    const flameInner: [number, number][] = [
+      [20, 12],
+      ...cubic(20, 12, 23.4, 17.6, 25.6, 20.8, 24.4, 26),
+      ...cubic(24.4, 26, 23.6, 29.6, 20.6, 31, 18.4, 29.4),
+      ...cubic(18.4, 29.4, 16.2, 27.8, 16.6, 24.6, 18, 21.6),
+      ...cubic(18, 21.6, 18.8, 19.6, 19.4, 16, 20, 12),
+    ];
+    g.fillStyle(0xffd166, 0.95).fillPoints(points(flameInner), true, true);
+    g.fillStyle(p.eye, 1).fillCircle(16.4, 25, 2).fillCircle(23.6, 25, 2);
+    const flameMouth: [number, number][] = [[16.6, 29.2], ...quad(16.6, 29.2, 20, 32, 23.4, 29.2)];
+    g.lineStyle(2, p.outline, 1).strokePoints(points(flameMouth), false, false);
+    make('flame', 40, 40);
 
     // 敌方慢速弹：紫色光球，深色描边保证浅色主题也清晰
     g.fillStyle(p.enemyBullet, 0.25).fillCircle(10, 10, 10);
@@ -505,18 +778,18 @@ export default class BootScene extends Phaser.Scene {
     g.destroy();
 
     if (theme.sticker) {
-      for (const base of STICKER_HALO) this.applyStickerHalo(theme, base);
-      this.makeStickerBackdrop(theme);
+      for (const base of STICKER_HALO) BootScene.applyStickerHalo(scene, theme, base);
+      BootScene.makeStickerBackdrop(scene, theme);
     } else if (theme.pixel) {
-      for (const base of bases) this.pixelate(theme.id, base);
+      for (const base of bases) BootScene.pixelate(scene, theme.id, base);
     }
   }
 
   /** 像素主题：先降采样再最近邻放大，得到硬边像素块，并关闭纹理平滑 */
-  private pixelate(themeId: ThemeId, base: string): void {
+  private static pixelate(scene: Phaser.Scene, themeId: ThemeId, base: string): void {
     const srcKey = `build_${themeId}_${base}`;
-    if (!this.textures.exists(srcKey)) return;
-    const src = this.textures.get(srcKey).getSourceImage() as HTMLCanvasElement;
+    if (!scene.textures.exists(srcKey)) return;
+    const src = scene.textures.get(srcKey).getSourceImage() as HTMLCanvasElement;
     const w = src.width;
     const h = src.height;
     const factor = Math.max(2, Math.round(Math.max(w, h) / 21));
@@ -529,25 +802,25 @@ export default class BootScene extends Phaser.Scene {
     if (!sctx) return;
     sctx.imageSmoothingEnabled = false;
     sctx.drawImage(src, 0, 0, sw, sh);
-    const tex = this.textures.createCanvas(`${themeId}_${base}`, w, h);
+    const tex = scene.textures.createCanvas(`${themeId}_${base}`, w, h);
     if (!tex) return;
     const ctx = tex.getContext();
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(small, 0, 0, sw, sh, 0, 0, w, h);
     tex.refresh();
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
-    this.textures.remove(srcKey);
+    scene.textures.remove(srcKey);
   }
 
   /** 给贴纸主题的贴图补白色厚边 + 撞色偏移投影，模拟手剪贴纸 */
-  private applyStickerHalo(theme: ThemeDef, base: string): void {
+  private static applyStickerHalo(scene: Phaser.Scene, theme: ThemeDef, base: string): void {
     const srcKey = `build_${theme.id}_${base}`;
-    if (!this.textures.exists(srcKey)) return;
-    const src = this.textures.get(srcKey).getSourceImage() as HTMLCanvasElement;
+    if (!scene.textures.exists(srcKey)) return;
+    const src = scene.textures.get(srcKey).getSourceImage() as HTMLCanvasElement;
     const w = src.width;
     const h = src.height;
     const pad = 6;
-    const tex = this.textures.createCanvas(`${theme.id}_${base}`, w + pad * 2, h + pad * 2);
+    const tex = scene.textures.createCanvas(`${theme.id}_${base}`, w + pad * 2, h + pad * 2);
     if (!tex) return;
     const ctx = tex.getContext();
 
@@ -581,16 +854,16 @@ export default class BootScene extends Phaser.Scene {
     for (const [dx, dy] of offsets) ctx.drawImage(white, pad + dx, pad + dy);
     ctx.drawImage(src, pad, pad);
     tex.refresh();
-    this.textures.remove(srcKey);
+    scene.textures.remove(srcKey);
   }
 
   /** 贴纸背景：暖色渐变 + 半调网点，无缝平铺；取主题调色板，随机皮肤也能匹配 */
-  private makeStickerBackdrop(theme: ThemeDef): void {
+  private static makeStickerBackdrop(scene: Phaser.Scene, theme: ThemeDef): void {
     const size = 512;
     const p = theme.palette;
     const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
     const rgb = (c: number): string => `${(c >> 16) & 255},${(c >> 8) & 255},${c & 255}`;
-    const tex = this.textures.createCanvas(`${theme.id}_grid`, size, size);
+    const tex = scene.textures.createCanvas(`${theme.id}_grid`, size, size);
     if (!tex) return;
     const ctx = tex.getContext();
     ctx.fillStyle = hex(p.fire);

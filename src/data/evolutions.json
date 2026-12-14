@@ -2,59 +2,53 @@
   {
     "weaponId": "dagger",
     "name": "千刃风暴",
-    "desc": "飞刀 +1 枚、穿透 +2、伤害 ×1.25",
+    "desc": "飞刀贯穿整条直线，打满射程，攻击间隔 −20%",
     "effects": {
-      "countAdd": 1,
-      "pierceAdd": 2,
-      "dmgMul": 1.25
+      "pierceAll": 1,
+      "cdMul": 0.8
     }
   },
   {
     "weaponId": "spread",
     "name": "弹幕风暴",
-    "desc": "飞镖 +2 枚、伤害 ×1.25",
+    "desc": "飞镖伤害 +50%，散射角扩大 25%",
     "effects": {
-      "countAdd": 2,
-      "dmgMul": 1.25
+      "dmgMul": 1.5,
+      "spreadMul": 1.25
     }
   },
   {
     "weaponId": "orbit",
     "name": "剑刃风暴",
-    "desc": "刀刃 +2 片、伤害 ×1.2、范围 ×1.1",
+    "desc": "旋转速度 +50%",
     "effects": {
-      "countAdd": 2,
-      "dmgMul": 1.2,
-      "rangeMul": 1.1
+      "spinMul": 1.5
     }
   },
   {
     "weaponId": "chain",
     "name": "天罚雷链",
-    "desc": "跳跃 +4 次、伤害 ×1.3",
+    "desc": "连锁不再逐跳衰减，链尾分叉 3 道全额闪电",
     "effects": {
-      "jumpsAdd": 4,
-      "dmgMul": 1.3
+      "forkAdd": 3,
+      "chainNoFalloff": 1
     }
   },
   {
     "weaponId": "fireball",
     "name": "陨石雨",
-    "desc": "火球 +1 发、爆炸 ×1.15、伤害 ×1.15",
+    "desc": "火球自引导追踪目标，爆炸半径 +20%",
     "effects": {
-      "countAdd": 1,
-      "aoeMul": 1.15,
-      "dmgMul": 1.15
+      "aoeMul": 1.2,
+      "homing": 1
     }
   },
   {
     "weaponId": "frost",
     "name": "绝对零度",
-    "desc": "范围 ×1.25、伤害 ×1.3、减速 +10%",
+    "desc": "2 秒后再追加一次 50% 伤害的回响",
     "effects": {
-      "rangeMul": 1.25,
-      "dmgMul": 1.3,
-      "slowAdd": 0.1
+      "echoExtraAdd": 0.5
     }
   },
   {
@@ -80,28 +74,36 @@
   {
     "weaponId": "boomerang",
     "name": "刃轮回旋",
-    "desc": "回旋镖 +2 枚、伤害 ×1.2",
+    "desc": "一次飞出 2 枚回旋镖，冷却 +25%",
     "effects": {
-      "countAdd": 2,
-      "dmgMul": 1.2
+      "countAdd": 1,
+      "cdMul": 1.25
     }
   },
   {
     "weaponId": "mine",
     "name": "地雷风暴",
-    "desc": "地雷 +1 颗、爆炸 ×1.15、伤害 ×1.15",
+    "desc": "布雷距离 +50%、爆炸半径 +20%",
     "effects": {
-      "countAdd": 1,
-      "aoeMul": 1.15,
-      "dmgMul": 1.15
+      "rangeMul": 1.5,
+      "aoeMul": 1.2
+    }
+  },
+  {
+    "weaponId": "drone",
+    "name": "蜂群矩阵",
+    "desc": "弹体自动追踪目标，穿透 +1",
+    "effects": {
+      "pierceAdd": 1
     }
   },
   {
     "weaponId": "missile",
     "name": "蜂群导弹",
-    "desc": "命中后分裂成 3 枚追踪子弹，各自小范围爆炸",
+    "desc": "首个目标伤害 ×2，飞行速度 +100%",
     "effects": {
-      "dmgMul": 1.2
+      "firstHitMul": 2,
+      "speedMul": 2
     }
   }
 ]

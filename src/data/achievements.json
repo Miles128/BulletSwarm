@@ -1,0 +1,529 @@
+[
+  {
+    "id": "veteran_path",
+    "name": "征战之路",
+    "desc": "累计局数与通关次数交替进阶",
+    "icon": "战",
+    "category": "survival",
+    "tier": "legend",
+    "metric": "runs",
+    "goal": 10,
+    "reward": 2000,
+    "levels": [
+      { "name": "十战老兵", "goal": 10, "reward": 2000 },
+      { "name": "常胜将军", "goal": 5, "reward": 4000, "metric": "wins" },
+      { "name": "百战余生", "goal": 100, "reward": 6000 },
+      { "name": "无敌舰队", "goal": 30, "reward": 8000, "metric": "wins" },
+      { "name": "身经百战", "goal": 200, "reward": 10000 },
+      { "name": "常胜战神", "goal": 200, "reward": 12000, "metric": "wins" }
+    ]
+  },
+  {
+    "id": "kills_chain",
+    "name": "尸山血海",
+    "desc": "累计击杀逐级翻倍",
+    "icon": "骨",
+    "category": "combat",
+    "tier": "legend",
+    "metric": "totalKills",
+    "goal": 10000,
+    "reward": 2000,
+    "levels": [
+      { "name": "清道夫", "goal": 10000, "reward": 2000 },
+      { "name": "除草工", "goal": 20000, "reward": 4000 },
+      { "name": "刈草机", "goal": 40000, "reward": 6000 },
+      { "name": "尸山血海", "goal": 150000, "reward": 8000 },
+      { "name": "白骨露野", "goal": 300000, "reward": 10000 },
+      { "name": "万骨之丘", "goal": 500000, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "combo_chain",
+    "name": "连杀之路",
+    "desc": "单局连杀从两千一路推到九千",
+    "icon": "连",
+    "category": "combat",
+    "tier": "legend",
+    "metric": "maxCombo",
+    "goal": 2000,
+    "reward": 2000,
+    "levels": [
+      { "name": "初露锋芒", "goal": 2000, "reward": 2000 },
+      { "name": "连杀大师", "goal": 3000, "reward": 4000 },
+      { "name": "连杀狂人", "goal": 4500, "reward": 6000 },
+      { "name": "血染长空", "goal": 5500, "reward": 8000 },
+      { "name": "杀意如潮", "goal": 7000, "reward": 10000 },
+      { "name": "万军取首", "goal": 9000, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "build_chain",
+    "name": "构筑巅峰",
+    "desc": "单局等级与超武进阶交替推进",
+    "icon": "装",
+    "category": "build",
+    "tier": "legend",
+    "metric": "bestLevel",
+    "goal": 30,
+    "reward": 2000,
+    "levels": [
+      { "name": "小有所成", "goal": 30, "reward": 2000 },
+      { "name": "三重觉醒", "goal": 3, "reward": 4000, "metric": "bestEvolutions" },
+      { "name": "满身神装", "goal": 35, "reward": 6000 },
+      { "name": "五重奏", "goal": 5, "reward": 8000, "metric": "bestEvolutions" },
+      { "name": "超越极限", "goal": 45, "reward": 10000 },
+      { "name": "七重进化", "goal": 7, "reward": 12000, "metric": "bestEvolutions" }
+    ]
+  },
+  {
+    "id": "curse_chain",
+    "name": "诅咒之路",
+    "desc": "单局叠加诅咒层数",
+    "icon": "咒",
+    "category": "build",
+    "tier": "legend",
+    "metric": "bestCurses",
+    "goal": 2,
+    "reward": 2000,
+    "levels": [
+      { "name": "初染诅咒", "goal": 2, "reward": 2000 },
+      { "name": "诅咒缠身", "goal": 5, "reward": 4000 },
+      { "name": "深渊低语", "goal": 8, "reward": 6000 },
+      { "name": "深渊之友", "goal": 10, "reward": 8000 },
+      { "name": "与魔共舞", "goal": 12, "reward": 10000 },
+      { "name": "堕落深渊", "goal": 15, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "threat_chain",
+    "name": "威胁之路",
+    "desc": "跨局威胁等级持续攀升",
+    "icon": "威",
+    "category": "challenge",
+    "tier": "legend",
+    "metric": "threatLevel",
+    "goal": 3,
+    "reward": 2000,
+    "levels": [
+      { "name": "威胁初现", "goal": 3, "reward": 2000 },
+      { "name": "威胁觉醒", "goal": 5, "reward": 4000 },
+      { "name": "越战越强", "goal": 10, "reward": 6000 },
+      { "name": "威胁征服者", "goal": 15, "reward": 8000 },
+      { "name": "威胁主宰", "goal": 20, "reward": 10000 },
+      { "name": "威胁支配者", "goal": 25, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "nohit_chain",
+    "name": "无伤之道",
+    "desc": "单局连续不受伤时长",
+    "icon": "壁",
+    "category": "challenge",
+    "tier": "legend",
+    "metric": "bestNoHitTime",
+    "goal": 180,
+    "reward": 2000,
+    "levels": [
+      { "name": "轻盈步法", "goal": 180, "reward": 2000 },
+      { "name": "铁壁无伤", "goal": 300, "reward": 4000 },
+      { "name": "万法不沾", "goal": 360, "reward": 6000 },
+      { "name": "不动如山", "goal": 480, "reward": 8000 },
+      { "name": "金身不坏", "goal": 600, "reward": 10000 },
+      { "name": "万劫不侵", "goal": 720, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "flawless_chain",
+    "name": "完美之路",
+    "desc": "累计无伤通关次数",
+    "icon": "命",
+    "category": "challenge",
+    "tier": "legend",
+    "metric": "flawlessWins",
+    "goal": 1,
+    "reward": 2000,
+    "levels": [
+      { "name": "一命通关", "goal": 1, "reward": 2000 },
+      { "name": "不败传说", "goal": 3, "reward": 4000 },
+      { "name": "毫发无伤", "goal": 5, "reward": 6000 },
+      { "name": "金身罗汉", "goal": 10, "reward": 8000 },
+      { "name": "超凡入圣", "goal": 15, "reward": 10000 },
+      { "name": "完美主义", "goal": 25, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "revive_chain",
+    "name": "轮回之路",
+    "desc": "累计复活次数",
+    "icon": "轮",
+    "category": "challenge",
+    "tier": "legend",
+    "metric": "totalRevives",
+    "goal": 5,
+    "reward": 2000,
+    "levels": [
+      { "name": "初次复活", "goal": 5, "reward": 2000 },
+      { "name": "九命猫", "goal": 10, "reward": 4000 },
+      { "name": "生死边缘", "goal": 20, "reward": 6000 },
+      { "name": "浴火重生", "goal": 30, "reward": 8000 },
+      { "name": "不死之身", "goal": 45, "reward": 10000 },
+      { "name": "轮回不止", "goal": 60, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "ult_chain",
+    "name": "大招之路",
+    "desc": "累计释放大招次数",
+    "icon": "灾",
+    "category": "challenge",
+    "tier": "legend",
+    "metric": "totalUltUses",
+    "goal": 20,
+    "reward": 2000,
+    "levels": [
+      { "name": "初试锋芒", "goal": 20, "reward": 2000 },
+      { "name": "大招盛宴", "goal": 50, "reward": 4000 },
+      { "name": "大招如雨", "goal": 100, "reward": 6000 },
+      { "name": "大招狂潮", "goal": 200, "reward": 8000 },
+      { "name": "灾厄降临", "goal": 350, "reward": 10000 },
+      { "name": "天灾化身", "goal": 500, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "ult_all",
+    "name": "全知全能",
+    "desc": "解锁全部 6 个大招",
+    "icon": "全",
+    "category": "collection",
+    "tier": "gold",
+    "metric": "ultimateUnlocks",
+    "goal": 6,
+    "reward": 14000
+  },
+  {
+    "id": "weapon_evo_chain",
+    "name": "兵器精通",
+    "desc": "同一把武器跨局累计进化次数",
+    "icon": "兵",
+    "category": "evolution",
+    "tier": "legend",
+    "metric": "weaponEvolveMax",
+    "goal": 2,
+    "reward": 2000,
+    "levels": [
+      { "name": "初识超武", "goal": 2, "reward": 2000 },
+      { "name": "得心应手", "goal": 3, "reward": 4000 },
+      { "name": "人兵合一", "goal": 5, "reward": 6000 },
+      { "name": "百炼成钢", "goal": 7, "reward": 8000 },
+      { "name": "兵之极意", "goal": 10, "reward": 10000 },
+      { "name": "万器之尊", "goal": 15, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "weapon_dmg_chain",
+    "name": "单武专精",
+    "desc": "单把武器跨局累计伤害",
+    "icon": "刃",
+    "category": "evolution",
+    "tier": "legend",
+    "metric": "weaponDamageMax",
+    "goal": 200000,
+    "reward": 2000,
+    "levels": [
+      { "name": "称手兵器", "goal": 200000, "reward": 2000 },
+      { "name": "千锤百炼", "goal": 500000, "reward": 4000 },
+      { "name": "单武专精", "goal": 1000000, "reward": 6000 },
+      { "name": "神兵利器", "goal": 2000000, "reward": 8000 },
+      { "name": "毁天灭地", "goal": 4000000, "reward": 10000 },
+      { "name": "万军辟易", "goal": 8000000, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "heal_chain",
+    "name": "妙手回春",
+    "desc": "累计回复的生命总量",
+    "icon": "愈",
+    "category": "survival",
+    "tier": "legend",
+    "metric": "totalHeal",
+    "goal": 20000,
+    "reward": 2000,
+    "levels": [
+      { "name": "微光治愈", "goal": 20000, "reward": 2000 },
+      { "name": "妙手回春", "goal": 50000, "reward": 4000 },
+      { "name": "生生不息", "goal": 100000, "reward": 6000 },
+      { "name": "生命洪流", "goal": 250000, "reward": 8000 },
+      { "name": "起死回生", "goal": 500000, "reward": 10000 },
+      { "name": "不朽之躯", "goal": 1000000, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "coins_wealth",
+    "name": "财富积累",
+    "desc": "累计获得金币，逐级解锁 6 层财富称号",
+    "icon": "财",
+    "category": "collection",
+    "tier": "legend",
+    "metric": "lifetimeCoins",
+    "goal": 100000,
+    "reward": 2000,
+    "levels": [
+      { "name": "金币大亨", "goal": 100000, "reward": 2000 },
+      { "name": "富甲一方", "goal": 200000, "reward": 4000 },
+      { "name": "黄金帝国", "goal": 400000, "reward": 6000 },
+      { "name": "富可敌国", "goal": 800000, "reward": 8000 },
+      { "name": "富甲天下", "goal": 1600000, "reward": 10000 },
+      { "name": "富可通神", "goal": 3200000, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "meta_chain",
+    "name": "百年积淀",
+    "desc": "局外强化总等级",
+    "icon": "淀",
+    "category": "collection",
+    "tier": "legend",
+    "metric": "metaLevelSum",
+    "goal": 50,
+    "reward": 2000,
+    "levels": [
+      { "name": "初具规模", "goal": 50, "reward": 2000 },
+      { "name": "百年积淀", "goal": 100, "reward": 4000 },
+      { "name": "渐入佳境", "goal": 150, "reward": 6000 },
+      { "name": "登峰造极", "goal": 200, "reward": 8000 },
+      { "name": "炉火纯青", "goal": 250, "reward": 10000 },
+      { "name": "万法归一", "goal": 300, "reward": 12000 }
+    ]
+  },
+  {
+    "id": "super_dagger",
+    "name": "千刃风暴",
+    "desc": "跨局累计将飞刀进阶为超级版",
+    "icon": "刀",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "dagger",
+    "levels": [
+      { "name": "飞刀初成", "goal": 1, "reward": 1000 },
+      { "name": "飞刀精通", "goal": 5, "reward": 2000 },
+      { "name": "飞刀大成", "goal": 15, "reward": 3000 },
+      { "name": "飞刀宗师", "goal": 30, "reward": 4000 },
+      { "name": "飞刀化境", "goal": 50, "reward": 5000 },
+      { "name": "飞刀神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_spread",
+    "name": "弹幕风暴",
+    "desc": "跨局累计将散射飞镖进阶为超级版",
+    "icon": "镖",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "spread",
+    "levels": [
+      { "name": "飞镖初成", "goal": 1, "reward": 1000 },
+      { "name": "飞镖精通", "goal": 5, "reward": 2000 },
+      { "name": "飞镖大成", "goal": 15, "reward": 3000 },
+      { "name": "飞镖宗师", "goal": 30, "reward": 4000 },
+      { "name": "飞镖化境", "goal": 50, "reward": 5000 },
+      { "name": "飞镖神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_orbit",
+    "name": "剑刃风暴",
+    "desc": "跨局累计将环形刀刃进阶为超级版",
+    "icon": "环",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "orbit",
+    "levels": [
+      { "name": "环刃初成", "goal": 1, "reward": 1000 },
+      { "name": "环刃精通", "goal": 5, "reward": 2000 },
+      { "name": "环刃大成", "goal": 15, "reward": 3000 },
+      { "name": "环刃宗师", "goal": 30, "reward": 4000 },
+      { "name": "环刃化境", "goal": 50, "reward": 5000 },
+      { "name": "环刃神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_chain",
+    "name": "天罚雷链",
+    "desc": "跨局累计将连锁闪电进阶为超级版",
+    "icon": "雷",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "chain",
+    "levels": [
+      { "name": "雷链初成", "goal": 1, "reward": 1000 },
+      { "name": "雷链精通", "goal": 5, "reward": 2000 },
+      { "name": "雷链大成", "goal": 15, "reward": 3000 },
+      { "name": "雷链宗师", "goal": 30, "reward": 4000 },
+      { "name": "雷链化境", "goal": 50, "reward": 5000 },
+      { "name": "雷链神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_fireball",
+    "name": "陨石雨",
+    "desc": "跨局累计将火球进阶为超级版",
+    "icon": "陨",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "fireball",
+    "levels": [
+      { "name": "火球初成", "goal": 1, "reward": 1000 },
+      { "name": "火球精通", "goal": 5, "reward": 2000 },
+      { "name": "火球大成", "goal": 15, "reward": 3000 },
+      { "name": "火球宗师", "goal": 30, "reward": 4000 },
+      { "name": "火球化境", "goal": 50, "reward": 5000 },
+      { "name": "火球神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_frost",
+    "name": "绝对零度",
+    "desc": "跨局累计将冰霜新星进阶为超级版",
+    "icon": "零",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "frost",
+    "levels": [
+      { "name": "冰霜初成", "goal": 1, "reward": 1000 },
+      { "name": "冰霜精通", "goal": 5, "reward": 2000 },
+      { "name": "冰霜大成", "goal": 15, "reward": 3000 },
+      { "name": "冰霜宗师", "goal": 30, "reward": 4000 },
+      { "name": "冰霜化境", "goal": 50, "reward": 5000 },
+      { "name": "冰霜神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_sword",
+    "name": "破军",
+    "desc": "跨局累计将巨剑进阶为超级版",
+    "icon": "破",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "sword",
+    "levels": [
+      { "name": "巨剑初成", "goal": 1, "reward": 1000 },
+      { "name": "巨剑精通", "goal": 5, "reward": 2000 },
+      { "name": "巨剑大成", "goal": 15, "reward": 3000 },
+      { "name": "巨剑宗师", "goal": 30, "reward": 4000 },
+      { "name": "巨剑化境", "goal": 50, "reward": 5000 },
+      { "name": "巨剑神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_laser",
+    "name": "湮灭光束",
+    "desc": "跨局累计将穿刺激光进阶为超级版",
+    "icon": "湮",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "laser",
+    "levels": [
+      { "name": "激光初成", "goal": 1, "reward": 1000 },
+      { "name": "激光精通", "goal": 5, "reward": 2000 },
+      { "name": "激光大成", "goal": 15, "reward": 3000 },
+      { "name": "激光宗师", "goal": 30, "reward": 4000 },
+      { "name": "激光化境", "goal": 50, "reward": 5000 },
+      { "name": "激光神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_boomerang",
+    "name": "刃轮回旋",
+    "desc": "跨局累计将回旋镖进阶为超级版",
+    "icon": "旋",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "boomerang",
+    "levels": [
+      { "name": "回旋初成", "goal": 1, "reward": 1000 },
+      { "name": "回旋精通", "goal": 5, "reward": 2000 },
+      { "name": "回旋大成", "goal": 15, "reward": 3000 },
+      { "name": "回旋宗师", "goal": 30, "reward": 4000 },
+      { "name": "回旋化境", "goal": 50, "reward": 5000 },
+      { "name": "回旋神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_mine",
+    "name": "地雷风暴",
+    "desc": "跨局累计将地雷进阶为超级版",
+    "icon": "地",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "mine",
+    "levels": [
+      { "name": "地雷初成", "goal": 1, "reward": 1000 },
+      { "name": "地雷精通", "goal": 5, "reward": 2000 },
+      { "name": "地雷大成", "goal": 15, "reward": 3000 },
+      { "name": "地雷宗师", "goal": 30, "reward": 4000 },
+      { "name": "地雷化境", "goal": 50, "reward": 5000 },
+      { "name": "地雷神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "super_missile",
+    "name": "蜂群导弹",
+    "desc": "跨局累计将追踪导弹进阶为超级版",
+    "icon": "蜂",
+    "category": "evolution",
+    "tier": "bronze",
+    "metric": "weaponEvolveCount",
+    "goal": 1,
+    "reward": 1000,
+    "weaponId": "missile",
+    "levels": [
+      { "name": "导弹初成", "goal": 1, "reward": 1000 },
+      { "name": "导弹精通", "goal": 5, "reward": 2000 },
+      { "name": "导弹大成", "goal": 15, "reward": 3000 },
+      { "name": "导弹宗师", "goal": 30, "reward": 4000 },
+      { "name": "导弹化境", "goal": 50, "reward": 5000 },
+      { "name": "导弹神话", "goal": 80, "reward": 6000 }
+    ]
+  },
+  {
+    "id": "evo_all",
+    "name": "全武超凡",
+    "desc": "全部 11 把武器都进阶过超级版",
+    "icon": "武",
+    "category": "evolution",
+    "tier": "legend",
+    "metric": "evolvedWeaponCount",
+    "goal": 11,
+    "reward": 20000
+  }
+]

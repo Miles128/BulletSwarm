@@ -2,7 +2,11 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0c151d" />
     <title>BulletSwarm · 弹幕幸存者</title>
   </head>
   <body>
@@ -44,11 +48,15 @@
         </div>
         <div class="hud-tr">
           <div class="stat"><span class="k">时间</span><b id="timer">00:00</b></div>
+          <div class="stat"><span class="k">DPS</span><b id="dps">0</b></div>
+          <div class="stat"><span class="k">HPS</span><b id="hps">0</b></div>
           <div class="stat"><span class="k">击杀</span><b id="kills">0</b></div>
           <div class="stat"><span class="k">金币</span><b id="coins">0</b></div>
         </div>
         <div class="hud-bl" id="weapons"></div>
         <div class="hud-bc"><span id="dash">冲刺 就绪</span></div>
+        <button id="ult-btn" class="ult-btn hidden">大招</button>
+        <button id="dash-btn" class="dash-btn">冲刺</button>
       </div>
 
       <div id="overlay"></div>

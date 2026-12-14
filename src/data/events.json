@@ -1,0 +1,22 @@
+{
+  "warn": 2.2,
+  "gap": { "min": 30, "range": 20 },
+  "growth": { "countPeriod": 600, "hpPeriod": 1200, "dmgPeriod": 180, "threatCount": 0.05 },
+  "elite": {
+    "base": 3,
+    "max": 6,
+    "growPeriod": 180,
+    "threatRate": 0.05,
+    "maxThreat": 10,
+    "guaranteed": 1,
+    "guaranteedLate": 2,
+    "guaranteedLateAt": 300
+  },
+  "surround": { "chargerStartAt": 120, "chargerFullAt": 600, "chargerMaxRatio": 0.4 },
+  "banners": {
+    "treasure": { "title": "财富 · 宝箱虫", "sub": "击杀可获得大量金币", "color": 16765286 },
+    "elite": { "title": "威胁 · 多精英", "sub": "多只精英压上，优先处理带词缀的", "color": 11561983 },
+    "supply": { "title": "补给 · 空投", "sub": "落地即得回血、宝石与抽卡机会", "color": 8116367 },
+    "surround": { "title": "怪潮 · 合围", "sub": "四面同时压上，找准方向突围", "color": 16735631 }
+  }
+}

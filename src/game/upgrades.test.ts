@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { CURSES, UPGRADES, WEAPON_BY_ID, WEAPONS } from './config';
+import { CURSE_PARTS, UPGRADES, WEAPON_BY_ID, WEAPONS } from './config';
 import type { UpgradeState, WeaponView } from './upgrades';
 import {
+  COMPOSED_CURSES,
   DISABLED_WEAPONS,
   availableCurses,
   buildUpgradePool,
+  composeCurses,
   drawSingleOption,
   drawUpgradeOptions,
+  findCurse,
 } from './upgrades';
 
 function state(overrides: Partial<UpgradeState> = {}): UpgradeState {
@@ -14,9 +17,10 @@ function state(overrides: Partial<UpgradeState> = {}): UpgradeState {
     weapons: [],
     statStacks: new Map<string, number>(),
     curseStacks: new Map<string, number>(),
-    regenStacks: 0,
     leechStacks: 0,
     elapsed: 0,
+    threat: 0,
+    rareStacks: new Map<string, number>(),
     ...overrides,
   };
 }
@@ -25,24 +29,24 @@ const maxed = (id: string): number[] => WEAPON_BY_ID.get(id)!.tracks.map((t) => 
 const weapon = (id: string, tracks: number[]): WeaponView => ({ id, tracks });
 
 describe('升级卡池', () => {
-  it('初始状态包含所有未持有武器、属性与再生', () => {
+  it('初始状态包含所有未持有武器、属性与吸血', () => {
     const pool = buildUpgradePool(state());
     const kinds = pool.map((p) => p.opt.kind);
     expect(kinds.filter((k) => k === 'new')).toHaveLength(
       WEAPONS.filter((w) => !DISABLED_WEAPONS.has(w.id)).length
     );
     expect(kinds.filter((k) => k === 'stat')).toHaveLength(UPGRADES.length);
-    expect(kinds).toContain('regen');
     expect(kinds).toContain('leech');
-    expect(kinds.every((k) => k === 'new' || k === 'stat' || k === 'regen' || k === 'leech')).toBe(
+    expect(kinds).toContain('rare');
+    expect(kinds.every((k) => k === 'new' || k === 'stat' || k === 'leech' || k === 'rare')).toBe(
       true
     );
   });
 
-  it('吸血 8 层封顶后不再出现，卡面显示下一层的转化比例', () => {
+  it('吸血 8 层封顶后不再出现，卡面显示下一层的击杀回血比例', () => {
     const first = buildUpgradePool(state()).filter((p) => p.opt.kind === 'leech');
     expect(first).toHaveLength(1);
-    expect(first[0].opt.desc).toContain('0.2%');
+    expect(first[0].opt.desc).toContain('击杀回复 0.25%');
     expect(first[0].opt.total).toBe(8);
     expect(buildUpgradePool(state({ leechStacks: 8 })).some((p) => p.opt.kind === 'leech')).toBe(
       false
@@ -74,7 +78,7 @@ describe('升级卡池', () => {
     expect(newIds.some((id) => weapons.some((w) => w.id === id))).toBe(false);
   });
 
-  it('新武器卡开局占总权重 25%，按 2 次方衰减到 1%，前快后慢', () => {
+  it('新武器卡开局占总权重 25%，按指数（半衰期 50 秒）衰减到 3% 下限', () => {
     const shareAt = (elapsed: number): number => {
       const pool = buildUpgradePool(state({ elapsed }));
       const total = pool.reduce((n, p) => n + p.w, 0);
@@ -82,11 +86,15 @@ describe('升级卡池', () => {
       return newW / total;
     };
     expect(shareAt(0)).toBeCloseTo(0.25);
-    expect(shareAt(600)).toBeCloseTo(0.01);
-    expect(shareAt(120)).toBeLessThan(shareAt(0));
-    expect(shareAt(300)).toBeGreaterThan(shareAt(600));
-    // 2 次方曲线：开局 60 秒的跌幅应明显大于最后 60 秒
-    expect(shareAt(0) - shareAt(60)).toBeGreaterThan(shareAt(540) - shareAt(600));
+    // 每过一个半衰期，超出下限的部分减半
+    expect(shareAt(50)).toBeCloseTo(0.14);
+    expect(shareAt(100)).toBeCloseTo(0.085);
+    // 第 10 分钟收敛到 3% 下限
+    expect(shareAt(600)).toBeCloseTo(0.03, 3);
+    // 中段衰减快于同起点的 2 次方幂曲线；末段因 3% 下限会高于 2 次方的 1% 尾巴
+    for (const t of [120, 180]) {
+      expect(shareAt(t)).toBeLessThan(0.25 / Math.pow(1 + (4 * t) / 600, 2));
+    }
   });
 
   it('即时卡牌单抽不会再给出新武器', () => {
@@ -100,14 +108,16 @@ describe('升级卡池', () => {
     expect(pool.some((p) => p.opt.kind === 'stat' && p.opt.id === up.id)).toBe(false);
   });
 
-  it('两条升级轨满级后只剩最后一条轨的卡，特效卡不再进入池子', () => {
+  it('两条升级轨满级后只剩其余轨道的卡，特效卡不再进入池子', () => {
     const def = WEAPONS[0];
     const [a, b] = maxed(def.id);
-    const pool = buildUpgradePool(state({ weapons: [weapon(def.id, [a, b, 0])] }));
+    const pool = buildUpgradePool(state({ weapons: [weapon(def.id, [a, b])] }));
     const cards = pool.filter((p) => p.opt.kind === 'weapon');
-    expect(cards.map((c) => c.opt.id)).toEqual([`${def.id}:${def.tracks[2].id}`]);
+    expect(cards.map((c) => c.opt.id)).toEqual(
+      def.tracks.slice(2).map((t) => `${def.id}:${t.id}`)
+    );
     const kinds = new Set(pool.map((p) => p.opt.kind));
-    expect(kinds).toEqual(new Set(['weapon', 'new', 'stat', 'regen', 'leech']));
+    expect(kinds).toEqual(new Set(['weapon', 'new', 'stat', 'leech', 'rare']));
   });
 
   it('池为空时用恢复卡补足 4 张', () => {
@@ -115,8 +125,10 @@ describe('升级卡池', () => {
       weapon(w.id, maxed(w.id))
     );
     const statStacks = new Map(UPGRADES.map((u) => [u.id, u.max]));
+    // 威胁 0 唯一解锁的稀有卡已拿满，卡池才是真正的空池
+    const rareStacks = new Map<string, number>([['scavenger', 1]]);
     const picks = drawUpgradeOptions(
-      state({ weapons, statStacks, regenStacks: 5, leechStacks: 8 }),
+      state({ weapons, statStacks, rareStacks, leechStacks: 8 }),
       () => 0.5
     );
     expect(picks).toHaveLength(4);
@@ -129,6 +141,12 @@ describe('升级抽卡', () => {
     const picks = drawUpgradeOptions(state(), () => 0.5);
     expect(picks).toHaveLength(4);
     expect(new Set(picks.map((p) => p.id)).size).toBe(4);
+  });
+
+  it('局外「多选」把单次抽卡扩到 5 张且不重复', () => {
+    const picks = drawUpgradeOptions(state(), () => 0.5, 5);
+    expect(picks).toHaveLength(5);
+    expect(new Set(picks.map((p) => p.id)).size).toBe(5);
   });
 
   it('四张卡里没有武器相关卡时，用剩余武器卡保底替换一张', () => {
@@ -151,14 +169,14 @@ describe('升级抽卡', () => {
   });
 
   it('诅咒达到层数上限后不再出现在候选里', () => {
-    const curse = CURSES[0];
-    const full = new Map(CURSES.map((c) => [c.id, c.max]));
+    const curse = COMPOSED_CURSES[0];
+    const full = new Map(COMPOSED_CURSES.map((c) => [c.id, c.max]));
     expect(availableCurses(full)).toHaveLength(0);
 
     const partial = new Map([[curse.id, curse.max]]);
     const rest = availableCurses(partial);
     expect(rest.some((c) => c.id === curse.id)).toBe(false);
-    expect(rest).toHaveLength(CURSES.length - 1);
+    expect(rest).toHaveLength(COMPOSED_CURSES.length - 1);
   });
 });
 
@@ -178,8 +196,66 @@ describe('掉落卡牌单抽', () => {
   });
 
   it('诅咒全部满层时退回普通卡池', () => {
-    const full = new Map(CURSES.map((c) => [c.id, c.max]));
+    const full = new Map(COMPOSED_CURSES.map((c) => [c.id, c.max]));
     expect(drawSingleOption(state({ curseStacks: full }), seq([0.01, 0.5])).kind).not.toBe('curse');
+  });
+});
+
+describe('诅咒组合', () => {
+  it('6 代价 × 6 收益交叉后得到 27 张合法组合', () => {
+    expect(CURSE_PARTS.costs).toHaveLength(6);
+    expect(CURSE_PARTS.gains).toHaveLength(6);
+    expect(composeCurses()).toHaveLength(27);
+  });
+
+  it('攻击、速度、血量三类内部互相冲突，其他分组不冲突', () => {
+    for (const cost of CURSE_PARTS.costs) {
+      for (const gain of CURSE_PARTS.gains) {
+        const conflict = cost.type !== 'other' && cost.type === gain.type;
+        const got = COMPOSED_CURSES.some((c) => c.id === `${cost.id}.${gain.id}`);
+        expect(got).toBe(!conflict);
+      }
+    }
+    // 敌方加血 × 我方回血按血量类关闭
+    expect(COMPOSED_CURSES.some((c) => c.id === 'heavy.spring')).toBe(false);
+  });
+
+  it('其他类的代价与收益不算效果接近，全部保留', () => {
+    const others = new Set(['other']);
+    const costs = CURSE_PARTS.costs.filter((c) => others.has(c.type));
+    const gains = CURSE_PARTS.gains.filter((g) => others.has(g.type));
+    expect(costs.length).toBeGreaterThan(0);
+    expect(gains.length).toBeGreaterThan(0);
+    for (const cost of costs) {
+      for (const gain of gains) {
+        const got = COMPOSED_CURSES.some((c) => c.id === `${cost.id}.${gain.id}`);
+        expect(got).toBe(true);
+      }
+    }
+  });
+
+  it('每条词条至少能配到 2 个搭档', () => {
+    const count = (parts: readonly { id: string }[], prefix: 'cost' | 'gain'): void => {
+      for (const p of parts) {
+        const n = COMPOSED_CURSES.filter((c) => {
+          const [costId, gainId] = c.id.split('.');
+          return prefix === 'cost' ? costId === p.id : gainId === p.id;
+        }).length;
+        expect(n).toBeGreaterThanOrEqual(2);
+      }
+    };
+    count(CURSE_PARTS.costs, 'cost');
+    count(CURSE_PARTS.gains, 'gain');
+  });
+
+  it('组合描述同时包含代价与收益，且可按 id 找回', () => {
+    const curse = COMPOSED_CURSES.find((c) => c.id === 'heavy.crit');
+    expect(curse).toBeDefined();
+    expect(curse!.name).toBe('贪婪的锐眼');
+    expect(curse!.desc).toContain('敌人生命');
+    expect(curse!.desc).toContain('暴击率');
+    expect(findCurse('heavy.crit')).toEqual(curse);
+    expect(findCurse('missing')).toBeUndefined();
   });
 });
 

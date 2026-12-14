@@ -11,6 +11,8 @@ export interface HasPos {
 export class SpatialHash<T extends HasPos> {
   private cell: number;
   private map = new Map<number, T[]>();
+  /** 本次查询已访问的桶：哈希存在碰撞，同一数组可能被查到多次 */
+  private visited = new Set<number>();
 
   constructor(cell: number) {
     this.cell = cell;
@@ -40,9 +42,14 @@ export class SpatialHash<T extends HasPos> {
     const x1 = Math.floor((x + r) / c);
     const y0 = Math.floor((y - r) / c);
     const y1 = Math.floor((y + r) / c);
+    this.visited.clear();
     for (let ix = x0; ix <= x1; ix++) {
       for (let iy = y0; iy <= y1; iy++) {
-        const arr = this.map.get(this.key(ix, iy));
+        const k = this.key(ix, iy);
+        // 不同坐标可能哈希到同一个桶，只遍历一次，避免范围伤害重复结算
+        if (this.visited.has(k)) continue;
+        this.visited.add(k);
+        const arr = this.map.get(k);
         if (!arr) continue;
         for (let i = 0; i < arr.length; i++) cb(arr[i]);
       }

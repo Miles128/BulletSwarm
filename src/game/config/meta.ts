@@ -1,0 +1,176 @@
+import {
+  ACHIEVEMENT_CATEGORIES,
+  ACHIEVEMENT_METRICS,
+  ACHIEVEMENT_TIERS,
+  META_STATS,
+  ULTIMATE_KINDS,
+} from '../types';
+import type {
+  AchievementCategory,
+  AchievementDef,
+  AchievementLevelDef,
+  AchievementMetric,
+  AchievementTier,
+  CharacterDef,
+  MetaStat,
+  MetaUpgradeDef,
+  UltimateDef,
+  UltimateKindId,
+} from '../types';
+import { fail, intOf, listOf, numOf, objOf, strOf } from '../dataUtils';
+import type { Obj } from './effects';
+
+const META_STAT_SET = new Set<string>(META_STATS);
+const ULTIMATE_SET = new Set<string>(ULTIMATE_KINDS);
+
+export function parseCharacters(raw: unknown): CharacterDef[] {
+  return listOf(raw, 'characters', (item, path) => {
+    const o = objOf(item, path);
+    const def: CharacterDef = {
+      id: strOf(o, 'id', path),
+      name: strOf(o, 'name', path),
+      icon: strOf(o, 'icon', path),
+      weapon: strOf(o, 'weapon', path),
+      desc: strOf(o, 'desc', path),
+      unlock: intOf(o, 'unlock', path),
+      hpMul: numOf(o, 'hpMul', path),
+      speedMul: numOf(o, 'speedMul', path),
+      dmgTakenMul: numOf(o, 'dmgTakenMul', path),
+      dmgMul: numOf(o, 'dmgMul', path),
+      critAdd: numOf(o, 'critAdd', path),
+      cdMul: numOf(o, 'cdMul', path),
+      regen: numOf(o, 'regen', path),
+    };
+    if (def.hpMul <= 0 || def.speedMul <= 0 || def.dmgMul <= 0) {
+      fail(path, '生命 / 移速 / 伤害倍率必须大于 0');
+    }
+    if (def.dmgTakenMul <= 0) fail(`${path}.dmgTakenMul`, '必须大于 0');
+    if (def.cdMul <= 0) fail(`${path}.cdMul`, '必须大于 0');
+    if (def.regen < 0) fail(`${path}.regen`, '不能为负数');
+    return def;
+  });
+}
+
+function metaStatOf(o: Obj, path: string): MetaStat {
+  const v = strOf(o, 'stat', path);
+  if (!META_STAT_SET.has(v)) fail(`${path}.stat`, `必须是 ${META_STATS.join(' / ')} 之一`);
+  return v as MetaStat;
+}
+
+export function parseMetaUpgrades(raw: unknown): MetaUpgradeDef[] {
+  return listOf(raw, 'metaUpgrades', (item, path) => {
+    const o = objOf(item, path);
+    const baseCost = intOf(o, 'baseCost', path);
+    if (baseCost <= 0) fail(`${path}.baseCost`, '必须大于 0');
+    const def: MetaUpgradeDef = {
+      id: strOf(o, 'id', path),
+      name: strOf(o, 'name', path),
+      icon: strOf(o, 'icon', path),
+      desc: strOf(o, 'desc', path),
+      // 省略 max 表示无上限：价格按 growth 持续增长，用于「多选」这类可一直买的强化
+      max: o.max === undefined ? Infinity : intOf(o, 'max', path),
+      baseCost,
+      growth: numOf(o, 'growth', path),
+      stat: metaStatOf(o, path),
+      value: numOf(o, 'value', path),
+    };
+    if (def.max <= 0) fail(`${path}.max`, '必须大于 0');
+    if (def.growth < 1) fail(`${path}.growth`, '必须不小于 1');
+    // costStep 优先：线性价格曲线 = baseCost + costStep × 当前等级
+    if (o.costStep !== undefined) {
+      const step = intOf(o, 'costStep', path);
+      if (step <= 0) fail(`${path}.costStep`, '必须大于 0');
+      def.costStep = step;
+    }
+    return def;
+  });
+}
+
+export function parseUltimates(raw: unknown): UltimateDef[] {
+  return listOf(raw, 'ultimates', (item, path) => {
+    const o = objOf(item, path);
+    const id = strOf(o, 'id', path);
+    if (!ULTIMATE_SET.has(id)) fail(`${path}.id`, `必须是 ${ULTIMATE_KINDS.join(' / ')} 之一`);
+    const def: UltimateDef = {
+      id: id as UltimateKindId,
+      name: strOf(o, 'name', path),
+      icon: strOf(o, 'icon', path),
+      desc: strOf(o, 'desc', path),
+      color: intOf(o, 'color', path),
+      duration: numOf(o, 'duration', path),
+      value: numOf(o, 'value', path),
+    };
+    if (def.color < 0 || def.color > 0xffffff) fail(`${path}.color`, '必须是 0x000000 - 0xffffff');
+    if (def.duration < 0) fail(`${path}.duration`, '不能为负数');
+    if (def.value <= 0) fail(`${path}.value`, '必须大于 0');
+    return def;
+  });
+}
+
+/** 成就：口径必须在白名单内，superWeapon 必须绑定武器 id，其余口径不允许带 weaponId */
+export function parseAchievements(raw: unknown): AchievementDef[] {
+  return listOf(raw, 'achievements', (item, path) => {
+    const o = objOf(item, path);
+    const category = strOf(o, 'category', path);
+    if (!(ACHIEVEMENT_CATEGORIES as readonly string[]).includes(category)) {
+      fail(`${path}.category`, `必须是 ${ACHIEVEMENT_CATEGORIES.join(' / ')} 之一`);
+    }
+    const tier = strOf(o, 'tier', path);
+    if (!(ACHIEVEMENT_TIERS as readonly string[]).includes(tier)) {
+      fail(`${path}.tier`, `必须是 ${ACHIEVEMENT_TIERS.join(' / ')} 之一`);
+    }
+    const metric = strOf(o, 'metric', path);
+    if (!(ACHIEVEMENT_METRICS as readonly string[]).includes(metric)) {
+      fail(`${path}.metric`, `必须是 ${ACHIEVEMENT_METRICS.join(' / ')} 之一`);
+    }
+    const def: AchievementDef = {
+      id: strOf(o, 'id', path),
+      name: strOf(o, 'name', path),
+      desc: strOf(o, 'desc', path),
+      icon: strOf(o, 'icon', path),
+      category: category as AchievementCategory,
+      tier: tier as AchievementTier,
+      metric: metric as AchievementMetric,
+      goal: numOf(o, 'goal', path),
+      reward: intOf(o, 'reward', path),
+    };
+    if (def.goal <= 0) fail(`${path}.goal`, '必须大于 0');
+    if (o.levels !== undefined) {
+      const levels = listOf(o.levels, `${path}.levels`, (item, p) => {
+        const lo = objOf(item, p);
+        const level: AchievementLevelDef = {
+          name: strOf(lo, 'name', p),
+          goal: numOf(lo, 'goal', p),
+          reward: intOf(lo, 'reward', p),
+        };
+        if (level.goal <= 0) fail(`${p}.goal`, '必须大于 0');
+        if (lo.metric !== undefined) {
+          const levelMetric = strOf(lo, 'metric', p);
+          if (!(ACHIEVEMENT_METRICS as readonly string[]).includes(levelMetric)) {
+            fail(`${p}.metric`, `必须是 ${ACHIEVEMENT_METRICS.join(' / ')} 之一`);
+          }
+          level.metric = levelMetric as AchievementMetric;
+        }
+        return level;
+      });
+      if (levels.length < 2) fail(`${path}.levels`, '多级成就至少需要 2 层');
+      for (let i = 1; i < levels.length; i++) {
+        // 同一口径下的目标必须递增；混合口径（局数 / 胜场等）不做跨口径比较
+        const prevMetric = levels[i - 1].metric ?? metric;
+        const curMetric = levels[i].metric ?? metric;
+        if (curMetric === prevMetric && levels[i].goal <= levels[i - 1].goal) {
+          fail(`${path}.levels[${i}].goal`, '同口径下必须高于上一级');
+        }
+      }
+      def.levels = levels;
+      def.goal = levels[0].goal;
+      def.reward = levels[0].reward;
+    }
+    if (metric === 'superWeapon' || metric === 'weaponEvolveCount') {
+      def.weaponId = strOf(o, 'weaponId', path);
+    } else if (o.weaponId !== undefined) {
+      fail(`${path}.weaponId`, '只允许 superWeapon / weaponEvolveCount 口径使用');
+    }
+    return def;
+  });
+}

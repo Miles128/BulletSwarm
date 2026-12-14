@@ -1,0 +1,121 @@
+[
+  {
+    "id": "flame_vent",
+    "label": "地火 · 喷口",
+    "sub": "火柱方向已标出，侧移离开",
+    "icon": "火",
+    "color": 16747069,
+    "unlockThreat": 2,
+    "weight": 1,
+    "cooldown": 150,
+    "pattern": "flame_vent",
+    "params": {
+      "count": 11,
+      "length": 140,
+      "width": 32,
+      "warn": 0.75,
+      "duration": 2.5,
+      "tickDmg": 7,
+      "tickInterval": 0.5
+    }
+  },
+  {
+    "id": "lightning_storm",
+    "label": "天雷 · 落雷",
+    "sub": "雷圈锁定后立刻离开",
+    "icon": "电",
+    "color": 9425919,
+    "unlockThreat": 3,
+    "weight": 1,
+    "cooldown": 140,
+    "pattern": "lightning",
+    "params": {
+      "waves": 3,
+      "count": 6,
+      "radius": 64,
+      "warn": 0.55,
+      "interval": 1,
+      "tickDmg": 12
+    }
+  },
+  {
+    "id": "lava_wall",
+    "label": "熔岩 · 火墙",
+    "sub": "火墙横贯战场，侧移离开",
+    "icon": "墙",
+    "color": 16734766,
+    "unlockThreat": 4,
+    "weight": 1,
+    "cooldown": 170,
+    "pattern": "lava_wall",
+    "params": {
+      "length": 320,
+      "width": 120,
+      "widthMax": 200,
+      "warn": 0.65,
+      "duration": 4.5,
+      "tickDmg": 12,
+      "tickInterval": 0.5,
+      "drift": 140,
+      "count": 4
+    }
+  },
+  {
+    "id": "poison_fog",
+    "label": "毒雾 · 扩散",
+    "sub": "绿色雾区持续掉血，尽快离开",
+    "icon": "毒",
+    "color": 10213455,
+    "unlockThreat": 5,
+    "weight": 1,
+    "cooldown": 180,
+    "pattern": "poison_fog",
+    "params": {
+      "count": 6,
+      "radius": 120,
+      "radiusMax": 240,
+      "warn": 0.55,
+      "duration": 6,
+      "tickDmg": 8,
+      "tickInterval": 0.5
+    }
+  },
+  {
+    "id": "boulder",
+    "label": "滚石 · 碾过",
+    "sub": "看准路径侧移躲避",
+    "icon": "岩",
+    "color": 11569512,
+    "unlockThreat": 6,
+    "weight": 1,
+    "cooldown": 190,
+    "pattern": "boulder",
+    "params": {
+      "count": 6,
+      "radius": 56,
+      "speed": 305,
+      "warn": 0.45,
+      "tickDmg": 16,
+      "tickInterval": 0.5
+    }
+  },
+  {
+    "id": "meteor_rain",
+    "label": "陨石 · 天降",
+    "sub": "连续三波落点，保持移动",
+    "icon": "陨",
+    "color": 16747100,
+    "unlockThreat": 6,
+    "weight": 1,
+    "cooldown": 210,
+    "pattern": "meteor_rain",
+    "params": {
+      "waves": 3,
+      "count": 6,
+      "radius": 68,
+      "warn": 0.65,
+      "waveGap": 1,
+      "tickDmg": 18
+    }
+  }
+]

@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { DropBody } from './drops';
-import { coinPouchValue, pickDropKind, pickGemStat, specialDrops, stepDrop } from './drops';
-import { LEVEL_DROP_WEIGHTS } from './constants';
+import {
+  COIN_SPLIT_THRESHOLD,
+  coinDropPlan,
+  dropChanceMul,
+  specialDrops,
+  stepDrop,
+} from './drops';
 
 const body = (overrides: Partial<DropBody> = {}): DropBody => ({
   x: 100,
@@ -55,44 +60,7 @@ describe('掉落物运动', () => {
   });
 });
 
-describe('怪物等级掉落', () => {
-  it('Lv1 总掉率 0.8%，Lv4 总掉率 3.5%：大怪掉得更多', () => {
-    expect(specialDrops('slime', seq([0.0079, 0]))).toHaveLength(1);
-    expect(specialDrops('slime', seq([0.0081, 0]))).toEqual([]);
-    expect(specialDrops('brute', seq([0.034, 0]))).toHaveLength(1);
-    expect(specialDrops('brute', seq([0.036, 0]))).toEqual([]);
-  });
-
-  it('Lv1 五类掉落分布按权重抽取', () => {
-    const kindAt = (r: number) => specialDrops('slime', seq([0, r]))[0].kind;
-    expect(kindAt(0)).toBe('heal');
-    expect(kindAt(0.3129)).toBe('heal');
-    expect(kindAt(0.313)).toBe('gem');
-    expect(kindAt(0.6879)).toBe('gem');
-    expect(kindAt(0.688)).toBe('coins');
-    expect(kindAt(0.9129)).toBe('coins');
-    expect(kindAt(0.913)).toBe('card');
-    expect(kindAt(0.9879)).toBe('card');
-    expect(kindAt(0.988)).toBe('draw');
-  });
-
-  it('宝石权重已按 75% 折算，其余四类等比补足', () => {
-    const w = LEVEL_DROP_WEIGHTS[0];
-    expect(w.gem).toBeCloseTo(37.5);
-    // Lv1 实际宝石掉率 = 0.8% × 37.5% = 0.3%
-    expect(pickDropKind(w, () => 0.4)).toBe('gem');
-    expect(pickDropKind(w, () => 0.25)).toBe('heal');
-    expect(w.heal + w.gem + w.coin + w.card + w.draw).toBeCloseTo(100);
-  });
-
-  it('精英 30% 掉一件，高等级更偏向卡牌与抽卡', () => {
-    expect(specialDrops('elite', seq([0.31]))).toEqual([]);
-    expect(specialDrops('elite', seq([0.29, 0.4])).map((d) => d.kind)).toEqual(['gem']);
-    expect(specialDrops('elite', seq([0.29, 0.7])).map((d) => d.kind)).toEqual(['coins']);
-    expect(specialDrops('elite', seq([0.29, 0.85])).map((d) => d.kind)).toEqual(['card']);
-    expect(specialDrops('elite', seq([0.29, 0.95])).map((d) => d.kind)).toEqual(['draw']);
-  });
-
+describe('掉落构成', () => {
   it('宝箱虫必掉 3 件：首件固定宝石，后两件独立抽取', () => {
     expect(specialDrops('treasure', seq([0.1, 0.2])).map((d) => d.kind)).toEqual([
       'gem',
@@ -116,27 +84,38 @@ describe('怪物等级掉落', () => {
       'draw',
     ]);
   });
-});
 
-describe('额外金币面额', () => {
-  it('按怪物档次给基础值并随时间成长', () => {
-    expect(coinPouchValue('slime', 0)).toBe(12);
-    expect(coinPouchValue('slime', 600)).toBe(42);
-    expect(coinPouchValue('brute', 300)).toBe(45);
-    expect(coinPouchValue('elite', 600)).toBe(120);
-    expect(coinPouchValue('treasure', 0)).toBe(30);
-    expect(coinPouchValue('boss', 600)).toBe(320);
+  it('威胁让非首领宝物掉率每级累乘下降 4%', () => {
+    expect(dropChanceMul(0)).toBe(1);
+    expect(dropChanceMul(10)).toBeCloseTo(Math.pow(0.96, 10), 6);
+    // 普通怪：0.006 在威胁 0 命中，威胁 10 时掉率 0.008×0.96^10 ≈ 0.0053 落空
+    expect(specialDrops('slime', () => 0.006, 0)).toHaveLength(1);
+    expect(specialDrops('slime', () => 0.006, 10)).toEqual([]);
+    // 精英：0.25 在威胁 0 命中，威胁 10 时掉率 0.3×0.96^10 ≈ 0.199 落空
+    expect(specialDrops('elite', () => 0.25, 0)).toHaveLength(1);
+    expect(specialDrops('elite', () => 0.25, 10)).toEqual([]);
+    // 宝箱虫整包按概率落空
+    expect(specialDrops('treasure', seq([0.7]), 10)).toEqual([]);
+    // 首领不受威胁影响
+    expect(specialDrops('boss', () => 0.99, 10)).toHaveLength(6);
   });
 });
 
-describe('属性宝石', () => {
-  it('只加单一属性，按权重抽取', () => {
-    expect(pickGemStat(() => 0).id).toBe('dmg');
-    expect(pickGemStat(() => 0.26).id).toBe('atkSpeed');
-    expect(pickGemStat(() => 0.55).id).toBe('hp');
-    expect(pickGemStat(() => 0.7).id).toBe('critDmg');
-    expect(pickGemStat(() => 0.85).id).toBe('area');
-    expect(pickGemStat(() => 0.99).id).toBe('crit');
+describe('金币掉落拆分', () => {
+  it('小额（普通怪 1 金币）整份装进一枚', () => {
+    expect(coinDropPlan(1)).toEqual({ merged: 1, mergedValue: 1, extra: 0 });
+  });
+
+  it('达到阈值后本体留 1 枚，其余拆成单枚散落', () => {
+    expect(coinDropPlan(COIN_SPLIT_THRESHOLD)).toEqual({ merged: 1, mergedValue: 1, extra: 2 });
+    expect(coinDropPlan(8)).toEqual({ merged: 1, mergedValue: 1, extra: 7 });
+  });
+
+  it('大额拆分后的金币总数与怪物面额一致', () => {
+    for (const n of [3, 4, 8, 12, 400]) {
+      const plan = coinDropPlan(n);
+      expect(plan.merged * plan.mergedValue + plan.extra).toBe(n);
+    }
   });
 });
 

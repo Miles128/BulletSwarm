@@ -33,6 +33,12 @@ export interface Palette {
   caster: number;
   /** 投弹兽与它的抛射落点 */
   mortar: number;
+  /** 高威胁怪：裂空跃蛛 / 雷电兽 / 盾牌兽 / 追击兽 / 火焰兽 */
+  pouncer: number;
+  thunder: number;
+  bulwark: number;
+  stalker: number;
+  flame: number;
   enemyBullet: number;
   enemyBulletHi: number;
   treasure: number;
@@ -85,13 +91,25 @@ export const WEAPON_FX = {
   boomerang: 0xaaff5c,
   boomerangHi: 0xeeffb0,
   mine: 0x2f3d4a,
+  mineSteel: 0x9fb4c8,
   mineAccent: 0xffc04d,
   mineCore: 0xff4d4d,
+  /** 闪电末端爆裂：紫电三层，与火球 / 地雷的爆炸色明确区分 */
+  volt: 0x9d5cff,
+  voltHi: 0xc4a2ff,
+  voltDeep: 0x6b2bff,
+  /** 冰霜新星：冰蓝主色 + 冰晶高光，主脉冲与回响共用 */
+  frost: 0x25b8e6,
+  frostHi: 0x9fe8ff,
   drone: 0x54c7ff,
   droneHi: 0xd6f2ff,
   missile: 0x9fb4c8,
   missileHi: 0xffc04d,
-  explode: 0xff8a3d,
+  /** 武器命中 / 伤害反馈的固定色，不随主题彩纸色板随机 */
+  damage: 0xffd166,
+  critSpark: 0xffd166,
+  /** 击杀彩纸的固定三色，保证每套主题下的战斗反馈颜色一致且都够醒目 */
+  killSparks: [0xffb020, 0xff6a3d, 0x2f9fff],
   explodeSpark: 0xffb066,
   trailDagger: 0xffcf4d,
   trailShuriken: 0xff7a4d,
@@ -155,6 +173,11 @@ const CANDY: ThemeDef = {
     charger: 0xff4fd8,
     caster: 0x35c2ff,
     mortar: 0xffa03d,
+    pouncer: 0xb06bff,
+    thunder: 0x4fc3ff,
+    bulwark: 0x8fa4b8,
+    stalker: 0xff3d6e,
+    flame: 0xff5a1f,
     enemyBullet: 0xc04dff,
     enemyBulletHi: 0xffd6ff,
     treasure: 0xc07a1a,
@@ -214,6 +237,11 @@ const NEON: ThemeDef = {
     charger: 0xff45e0,
     caster: 0x3fd0ff,
     mortar: 0xffa04a,
+    pouncer: 0xb06bff,
+    thunder: 0x5ee0ff,
+    bulwark: 0x7f92a8,
+    stalker: 0xff3d6e,
+    flame: 0xff5a1f,
     enemyBullet: 0xff5fa2,
     enemyBulletHi: 0xffffff,
     treasure: 0xa06a22,
@@ -273,6 +301,11 @@ const STICKER: ThemeDef = {
     charger: 0xff63d8,
     caster: 0x49c3f0,
     mortar: 0xffb347,
+    pouncer: 0x9b7bff,
+    thunder: 0x5ec8f0,
+    bulwark: 0x9aa7b8,
+    stalker: 0xe0556b,
+    flame: 0xff7a3d,
     enemyBullet: 0xff5d8f,
     enemyBulletHi: 0xffffff,
     treasure: 0x8b5a2b,
@@ -334,6 +367,11 @@ const PIXEL: ThemeDef = {
     charger: 0xff63d8,
     caster: 0x4fc8f0,
     mortar: 0xf6a54a,
+    pouncer: 0x9d6bff,
+    thunder: 0x4fc8f0,
+    bulwark: 0x8fa4b8,
+    stalker: 0xd94a5e,
+    flame: 0xff7a00,
     enemyBullet: 0xff5d73,
     enemyBulletHi: 0xfff1d6,
     treasure: 0xd9912b,

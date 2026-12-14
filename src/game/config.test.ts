@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ACHIEVEMENTS,
   AFFIXES,
+  ENEMIES,
   EVOLUTIONS,
   META_UPGRADES,
-  UPGRADES,
+  THREAT_EVENTS,
   WEAPONS,
+  parseAchievements,
   parseAffixes,
   parseEnemies,
   parseMetaUpgrades,
+  parseRareCards,
+  parseThreatEvents,
+  parseUpgrades,
   parseWeapons,
 } from './config';
+import { BASE_SPEED } from './constants';
 import { mergeEvolution } from './rules';
 import type { WeaponLevel } from './types';
 
@@ -39,6 +46,84 @@ describe('数据配置', () => {
     ).toThrow(/metaUpgrades\[0\]\.stat/);
   });
 
+  it('属性卡的 stat 必须是已实现的属性键', () => {
+    const base = { id: 'x', name: 'x', desc: 'x', max: 1, value: 0.1 };
+    expect(() => parseUpgrades([{ ...base, stat: 'luck' }])).toThrow(/upgrades\[0\]\.stat/);
+    expect(() => parseUpgrades([{ ...base, stat: 'pierce' }])).not.toThrow();
+  });
+
+  it('稀有卡：叠层上限必须大于 0，效果至少一项', () => {
+    const base = {
+      id: 'x',
+      name: 'x',
+      icon: 'x',
+      desc: 'x',
+      unlockThreat: 0,
+      maxStacks: 1,
+      effect: { coinMul: 1.05 },
+    };
+    expect(parseRareCards([base])[0].maxStacks).toBe(1);
+    expect(() => parseRareCards([{ ...base, maxStacks: 0 }])).toThrow(/rareCards\[0\]\.maxStacks/);
+    expect(() => parseRareCards([{ ...base, effect: {} }])).toThrow(/rareCards\[0\]\.effect/);
+  });
+
+  it('成就口径在白名单内，superWeapon 必须绑定武器', () => {
+    for (const a of ACHIEVEMENTS) {
+      expect(a.goal).toBeGreaterThan(0);
+      expect(a.reward).toBeGreaterThan(0);
+      if (a.metric === 'superWeapon') expect(a.weaponId).toBeTruthy();
+    }
+    const base = {
+      id: 'x',
+      name: 'x',
+      desc: 'x',
+      icon: 'x',
+      category: 'survival',
+      tier: 'bronze',
+      metric: 'runs',
+      goal: 1,
+      reward: 10,
+    };
+    expect(() => parseAchievements([{ ...base, metric: 'luck' }])).toThrow(/achievements\[0\]\.metric/);
+    expect(() => parseAchievements([{ ...base, category: 'unknown' }])).toThrow(/achievements\[0\]\.category/);
+    expect(() => parseAchievements([{ ...base, tier: 'myth' }])).toThrow(/achievements\[0\]\.tier/);
+    // superWeapon 必须带 weaponId，其他口径不允许带
+    expect(() => parseAchievements([{ ...base, metric: 'superWeapon' }])).toThrow(/achievements\[0\]\.weaponId/);
+    expect(() => parseAchievements([{ ...base, weaponId: 'dagger' }])).toThrow(/achievements\[0\]\.weaponId/);
+    expect(parseAchievements([base])).toHaveLength(1);
+  });
+
+  it('多级成就支持逐层口径，同口径目标必须递增', () => {
+    const base = {
+      id: 'x',
+      name: 'x',
+      desc: 'x',
+      icon: 'x',
+      category: 'survival',
+      tier: 'bronze',
+      metric: 'runs',
+      goal: 10,
+      reward: 10,
+    };
+    const levels = [
+      { name: 'a', goal: 10, reward: 10 },
+      { name: 'b', goal: 5, reward: 20, metric: 'wins' },
+    ];
+    expect(parseAchievements([{ ...base, levels }])[0].levels).toHaveLength(2);
+    // 同口径目标不递增直接报错
+    expect(() =>
+      parseAchievements([
+        { ...base, levels: [{ name: 'a', goal: 10, reward: 10 }, { name: 'b', goal: 10, reward: 20 }] },
+      ])
+    ).toThrow(/achievements\[0\]\.levels\[1\]\.goal/);
+    // 逐层口径同样要在白名单内
+    expect(() =>
+      parseAchievements([
+        { ...base, levels: [{ name: 'a', goal: 10, reward: 10 }, { name: 'b', goal: 20, reward: 20, metric: 'luck' }] },
+      ])
+    ).toThrow(/achievements\[0\]\.levels\[1\]\.metric/);
+  });
+
   it('精英词缀只允许爆裂 / 分裂 / 迅捷，且参数必须自洽', () => {
     expect(AFFIXES.map((a) => a.id).sort()).toEqual(['blast', 'split', 'swift']);
     const base = {
@@ -63,8 +148,131 @@ describe('数据配置', () => {
     ).toThrow(/affixes\[0\]\.dashWindup/);
   });
 
+  it('威胁事件只允许已实现的地形形态，地火 / 落雷 / 火墙参数自洽', () => {
+    const vent = THREAT_EVENTS.find((e) => e.id === 'flame_vent');
+    expect(vent?.pattern).toBe('flame_vent');
+    const storm = THREAT_EVENTS.find((e) => e.id === 'lightning_storm');
+    expect(storm?.pattern).toBe('lightning');
+    const wall = THREAT_EVENTS.find((e) => e.id === 'lava_wall');
+    expect(wall?.pattern).toBe('lava_wall');
+    const fog = THREAT_EVENTS.find((e) => e.id === 'poison_fog');
+    expect(fog?.pattern).toBe('poison_fog');
+    const rock = THREAT_EVENTS.find((e) => e.id === 'boulder');
+    expect(rock?.pattern).toBe('boulder');
+    const base = {
+      id: 'x',
+      label: 'x',
+      sub: 'x',
+      icon: 'x',
+      color: 0xffffff,
+      unlockThreat: 2,
+      weight: 1,
+      cooldown: 10,
+      pattern: 'flame_vent',
+      params: {
+        count: 5,
+        length: 130,
+        width: 40,
+        warn: 1,
+        duration: 2,
+        tickDmg: 8,
+        tickInterval: 0.5,
+      },
+    };
+    const lightning = {
+      ...base,
+      unlockThreat: 3,
+      pattern: 'lightning',
+      params: {
+        waves: 3,
+        count: 4,
+        radius: 56,
+        warn: 0.6,
+        interval: 1,
+        tickDmg: 12,
+      },
+    };
+    const lava = {
+      ...base,
+      unlockThreat: 4,
+      pattern: 'lava_wall',
+      params: {
+        length: 760,
+        width: 64,
+        widthMax: 120,
+        warn: 1.2,
+        duration: 3.5,
+        tickDmg: 10,
+        tickInterval: 0.5,
+        drift: 70,
+        count: 3,
+      },
+    };
+    const poison = {
+      ...base,
+      unlockThreat: 5,
+      pattern: 'poison_fog',
+      params: {
+        count: 3,
+        radius: 80,
+        warn: 1,
+        duration: 4,
+        tickDmg: 5,
+        tickInterval: 0.5,
+        radiusMax: 120,
+      },
+    };
+    const boulder = {
+      ...base,
+      unlockThreat: 6,
+      pattern: 'boulder',
+      params: {
+        count: 2,
+        radius: 46,
+        speed: 230,
+        warn: 1.2,
+        tickDmg: 16,
+        tickInterval: 0.5,
+      },
+    };
+    expect(() => parseThreatEvents([{ ...base, pattern: 'spike' }])).toThrow(
+      /threatEvents\[0\]\.pattern/
+    );
+    expect(() =>
+      parseThreatEvents([{ ...base, params: { ...base.params, tickInterval: 0 } }])
+    ).toThrow(/threatEvents\[0\]\.params/);
+    expect(() => parseThreatEvents([{ ...base, weight: 0 }])).toThrow(/threatEvents\[0\]\.weight/);
+    expect(() => parseThreatEvents([{ ...lightning, params: { ...lightning.params, waves: 0 } }])).toThrow(
+      /threatEvents\[0\]\.params/
+    );
+    expect(() => parseThreatEvents([{ ...lava, params: { ...lava.params, width: 0 } }])).toThrow(
+      /threatEvents\[0\]\.params/
+    );
+    expect(() =>
+      parseThreatEvents([{ ...poison, params: { ...poison.params, radius: 0 } }])
+    ).toThrow(/threatEvents\[0\]\.params\.radius/);
+    expect(() =>
+      parseThreatEvents([{ ...poison, params: { ...poison.params, radiusMax: 60 } }])
+    ).toThrow(/threatEvents\[0\]\.params\.radiusMax/);
+    expect(() =>
+      parseThreatEvents([{ ...lava, params: { ...lava.params, drift: -1 } }])
+    ).toThrow(/threatEvents\[0\]\.params\.drift/);
+    expect(() =>
+      parseThreatEvents([{ ...lava, params: { ...lava.params, widthMax: 40 } }])
+    ).toThrow(/threatEvents\[0\]\.params\.widthMax/);
+    expect(() =>
+      parseThreatEvents([{ ...lava, params: { ...lava.params, count: 0 } }])
+    ).toThrow(/threatEvents\[0\]\.params\.count/);
+    expect(() =>
+      parseThreatEvents([{ ...boulder, params: { ...boulder.params, speed: 0 } }])
+    ).toThrow(/threatEvents\[0\]\.params/);
+    expect(() =>
+      parseThreatEvents([{ ...boulder, params: { ...boulder.params, warn: 0 } }])
+    ).toThrow(/threatEvents\[0\]\.params\.warn/);
+  });
+
   it('武器基础数值缺少必填项或升级轨没有效果时报错并指出路径', () => {
-    const weapon = { id: 'x', name: 'x', icon: 'x', tag: 'x', desc: 'x' };
+    const weapon = { id: 'dagger', name: 'x', icon: 'x', tag: 'x', desc: 'x' };
     expect(() =>
       parseWeapons([{ ...weapon, base: { cd: 1, range: 10 }, tracks: [] }])
     ).toThrow(/weapons\[0\]\.base\.dmg/);
@@ -81,8 +289,15 @@ describe('数据配置', () => {
 
   it('非法敌人种类会被拒绝', () => {
     expect(() =>
-      parseEnemies([{ id: 'ufo', name: 'x', hp: 1, speed: 1, dmg: 1, radius: 1, xp: 1, coins: 1 }])
+      parseEnemies([{ id: 'ufo', name: 'x', hp: 1, speedMul: 1, dmg: 1, radius: 1, xp: 1, coins: 1 }])
     ).toThrow(/enemies\[0\]\.id/);
+  });
+
+  it('敌人移速由 speedMul × 基础玩家速度推导', () => {
+    const base = { id: 'slime', name: 'x', hp: 1, dmg: 1, radius: 1, xp: 1, coins: 1 };
+    const [slime] = parseEnemies([{ ...base, speedMul: 0.5 }]);
+    expect(slime.speed).toBeCloseTo(BASE_SPEED * 0.5);
+    expect(() => parseEnemies([{ ...base, speedMul: 0 }])).toThrow(/enemies\[0\]\.speedMul/);
   });
 
   it('冲锋怪蓄力不短于冷却时报错并指出路径', () => {
@@ -92,7 +307,7 @@ describe('数据配置', () => {
           id: 'charger',
           name: 'x',
           hp: 1,
-          speed: 1,
+          speedMul: 1,
           dmg: 1,
           radius: 1,
           xp: 1,
@@ -110,7 +325,7 @@ describe('数据配置', () => {
           id: 'caster',
           name: 'x',
           hp: 1,
-          speed: 1,
+          speedMul: 1,
           dmg: 1,
           radius: 1,
           xp: 1,
@@ -138,7 +353,7 @@ describe('数据配置', () => {
           id: 'mortar',
           name: 'x',
           hp: 1,
-          speed: 1,
+          speedMul: 1,
           dmg: 1,
           radius: 1,
           xp: 1,
@@ -158,6 +373,84 @@ describe('数据配置', () => {
         },
       ])
     ).toThrow(/enemies\[0\]\.ranged\.lob\.lead/);
+  });
+
+  it('高威胁怪的专属参数非法时报错并指出路径', () => {
+    const base = { name: 'x', hp: 1, speedMul: 1, dmg: 1, radius: 1, xp: 1, coins: 1 };
+    // 保持距离上限落在雷击射程外，会停在射程里打不到的位置
+    expect(() =>
+      parseEnemies([
+        {
+          ...base,
+          id: 'thunder',
+          zap: { keepMin: 280, keepMax: 380, range: 300, warn: 0.6, cd: 2.6 },
+        },
+      ])
+    ).toThrow(/enemies\[0\]\.zap\.range/);
+    expect(() =>
+      parseEnemies([
+        {
+          ...base,
+          id: 'pouncer',
+          pounce: {
+            cd: 6.5,
+            windup: 6.5,
+            range: 520,
+            distance: 160,
+            duration: 0.3,
+            speedMul: 2.6,
+            recover: 0.8,
+          },
+        },
+      ])
+    ).toThrow(/enemies\[0\]\.pounce\.windup/);
+    expect(() =>
+      parseEnemies([
+        {
+          ...base,
+          id: 'bulwark',
+          bulwark: { cd: 2, range: 560, duration: 2, speedMul: 2.4, turn: 2.5, chargeDmg: 22, recover: 1.5 },
+        },
+      ])
+    ).toThrow(/enemies\[0\]\.bulwark\.duration/);
+    expect(() =>
+      parseEnemies([
+        {
+          ...base,
+          id: 'stalker',
+          hunt: { speedGain: 0, speedMax: 0.42 },
+        },
+      ])
+    ).toThrow(/enemies\[0\]\.hunt\.speedGain/);
+    expect(() =>
+      parseEnemies([
+        {
+          ...base,
+          id: 'flame',
+          aura: {
+            radius: 52,
+            tickDmg: 6,
+            tickInterval: 0.5,
+            slagCd: 0.7,
+            slagWarn: 0.3,
+            slagLife: 2.5,
+            slagRadius: 36,
+            slagDmg: 3,
+            slagTickInterval: 0.5,
+            slagMax: 0,
+            slagColor: 16742973,
+          },
+        },
+      ])
+    ).toThrow(/enemies\[0\]\.aura\.slagMax/);
+  });
+
+  it('高威胁怪移速不低于玩家基础速度的 0.8 倍', () => {
+    const gated = ENEMIES.filter((e) => (e.minThreat ?? 0) > 0);
+    expect(gated.length).toBeGreaterThan(0);
+    for (const def of gated) {
+      expect(def.speed).toBeGreaterThanOrEqual(BASE_SPEED * 0.8);
+    }
   });
 });
 
@@ -186,13 +479,19 @@ describe('武器成长', () => {
     }
   });
 
-  it('整体增伤与生命卡统一为 10% 量级，射程卡只放大实际范围', () => {
-    const byId = new Map(UPGRADES.map((u) => [u.id, u]));
-    for (const id of ['dmg', 'atkSpeed', 'hp']) {
-      expect(byId.get(id)?.value, id).toBeCloseTo(0.1);
-    }
-    // 射程 ×1.10，不再折算成伤害
-    expect(byId.get('area')?.value).toBeCloseTo(0.1);
+  it('闪电进化同时开启逐跳不衰减与链尾分身', () => {
+    const chain = EVOLUTIONS.find((e) => e.weaponId === 'chain');
+    expect(chain?.effects.forkAdd).toBe(3);
+    expect(chain?.effects.chainNoFalloff).toBe(1);
+  });
+
+  it('散射与导弹的进化分别落在伤害 / 散射角与速度上', () => {
+    const spread = EVOLUTIONS.find((e) => e.weaponId === 'spread');
+    const missile = EVOLUTIONS.find((e) => e.weaponId === 'missile');
+    expect(spread?.effects.dmgMul).toBeCloseTo(1.5);
+    expect(spread?.effects.spreadMul).toBeCloseTo(1.25);
+    expect(missile?.effects.firstHitMul).toBeCloseTo(2);
+    expect(missile?.effects.speedMul).toBeCloseTo(2);
   });
 
   it('纯 AOE（圈内全体受伤）的半径增幅每档不超过 15%', () => {
@@ -205,10 +504,10 @@ describe('武器成长', () => {
         }
       }
     }
-    // 进化同样是纯 AOE 的半径放大来源（陨石雨 / 地雷风暴）
+    // 进化是 8 级一次性的觉醒强化，单档允许到 20%（陨石雨 / 地雷风暴）
     for (const evo of EVOLUTIONS) {
       if ((evo.effects.aoeMul ?? 0) > 1) {
-        expect(evo.effects.aoeMul, `${evo.weaponId} ${evo.name}`).toBeLessThanOrEqual(1.15 + 1e-9);
+        expect(evo.effects.aoeMul, `${evo.weaponId} ${evo.name}`).toBeLessThanOrEqual(1.2 + 1e-9);
       }
     }
     // 连锁闪电末端爆炸属于纯 AOE，逐级同样只 +15%
@@ -221,4 +520,5 @@ describe('武器成长', () => {
     }
     expect(prev).toBeCloseTo(60 * 1.15 ** 3, 5);
   });
+
 });

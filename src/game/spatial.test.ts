@@ -31,6 +31,16 @@ describe('SpatialHash', () => {
     expect(idsNear(hash, -90, -90, 30)).toEqual([1]);
   });
 
+  it('哈希冲突的相邻格子只回调一次', () => {
+    const hash = new SpatialHash<P>(72);
+    // 格子 (-1,-1) 与 (1,1) 共用同一个哈希桶，查询范围会同时覆盖两者
+    hash.insert(point(1, -72, -72));
+    hash.insert(point(2, 72, 72));
+    const hits: number[] = [];
+    hash.forEachNear(0, 0, 200, (e) => hits.push(e.id));
+    expect(hits.sort()).toEqual([1, 2]);
+  });
+
   it('clear 之后旧对象不再被查到', () => {
     const hash = new SpatialHash<P>(64);
     hash.insert(point(1, 0, 0));

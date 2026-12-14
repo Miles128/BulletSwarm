@@ -111,8 +111,8 @@ export class FxSystem {
     });
   }
 
-  /** 投射物拖尾：柔光点，让弹道在背景上更显眼 */
-  trail(x: number, y: number, color: number): void {
+  /** 投射物拖尾：柔光点，让弹道在背景上更显眼；尺寸与寿命由伤害强度决定 */
+  trail(x: number, y: number, color: number, scale = 1.1, life = 0.2): void {
     if (this.sparks.length > TRAIL_CAP) return;
     const spr = this.sparkPool.acquire();
     spr
@@ -122,16 +122,45 @@ export class FxSystem {
       .setVisible(true)
       .setActive(true)
       .setAlpha(0.6)
-      .setScale(1.1)
+      .setScale(scale)
       .setRotation(0)
       .setTint(color)
       .setBlendMode(this.host.blendMode());
-    this.sparks.push({ spr, vx: 0, vy: 0, life: 0.2, maxLife: 0.2, size: 1.1, spin: 0 });
+    this.sparks.push({ spr, vx: 0, vy: 0, life, maxLife: life, size: scale, spin: 0 });
+  }
+
+  /** 上升火星：火焰爆燃的余烬，带向上初速度，与四散火花区分 */
+  ember(x: number, y: number, color: number, scale = 0.8, life = 0.45): void {
+    if (this.sparks.length > SPARK_CAP) return;
+    const spr = this.sparkPool.acquire();
+    spr
+      .setTexture(this.host.tex('spark'))
+      .setPosition(x, y)
+      .setDepth(20)
+      .setVisible(true)
+      .setActive(true)
+      .setAlpha(1)
+      .setScale(scale)
+      .setTint(color)
+      .setRotation(Math.random() * Math.PI * 2)
+      .setBlendMode(this.host.blendMode());
+    this.sparks.push({
+      spr,
+      vx: (Math.random() - 0.5) * 80,
+      vy: -(60 + Math.random() * 120),
+      life,
+      maxLife: life,
+      size: scale,
+      spin: (Math.random() - 0.5) * 6,
+    });
   }
 
   /** 飘字：伤害数字 / 拾取提示 / 连杀提示 */
   text(x: number, y: number, msg: string, color: string, scale = 1): void {
     const t = this.textPool[this.textIdx++ % this.textPool.length];
+    // 环形复用可能命中仍在飞行的对象：先移除旧记录，避免同一 Text 被两条记录更新
+    const old = this.texts.findIndex((e) => e.t === t);
+    if (old >= 0) this.texts.splice(old, 1);
     t.setText(msg)
       .setColor(this.host.textColor(color))
       .setPosition(x, y)

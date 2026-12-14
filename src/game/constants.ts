@@ -1,17 +1,35 @@
 /** 玩法平衡常量：集中一处，便于调参 */
-export const BASE_SPEED = 210;
+import { BOSS, bossRageHp, bossTimes } from './bossTuning';
+
+export const BASE_SPEED = 200;
 export const BASE_HP = 120;
 /** 每条武器升级轨的级数（HUD 等级点与数据校验共用） */
 export const TRACK_LEVELS = 4;
 /** 每把武器的升级轨数量 */
 export const TRACKS_PER_WEAPON = 3;
-/** 触发满级特效（进化）所需的满级轨道数：升级时自动生效，不再占用卡牌 */
-export const EVO_TRACKS_REQUIRED = 2;
+/** 触发满级特效（进化）所需的轨道等级总和：三条轨合计投入 8 级即进化，不再占用卡牌 */
+export const EVO_LEVELS_REQUIRED = 8;
+/** 进化「分叉闪电」：链尾分叉的数量、单道伤害比例（1 = 全额）与索敌半径 */
+export const EVO_CHAIN_FORK_RATIO = 1;
+export const EVO_CHAIN_FORK_RANGE = 220;
 export const REGEN_INTERVAL = 4;
-export const REGEN_MAX = 5;
-/** 吸血：每层把造成伤害的 0.2% 转化为生命，最多 8 层 */
-export const LEECH_RATE = 0.002;
+/** 再生层数上限：与合并后的体质卡共用 6 层 */
+export const REGEN_MAX = 6;
+/**
+ * 冷却倍率下限：攻击间隔最多压到基础值的 40%（等价攻速 +150%）。
+ * 开局（角色 cdMul × 局外急速）与局内急速卡共用，防止攻速无限滚雪球。
+ */
+export const CD_MUL_FLOOR = 0.4;
+/** 吸血：每层击杀敌人回复最大生命的 0.25%，最多 8 层 */
+export const LEECH_KILL_RATIO = 0.0025;
 export const LEECH_MAX = 8;
+/** 精英 / 首领击杀的吸血倍率 */
+export const LEECH_ELITE_MULT = 5;
+export const LEECH_BOSS_MULT = 20;
+/** 吸血每秒回血上限：层数 × 最大生命的 1%（8 层 8%），避免高击杀速率下变成瞬间回满 */
+export const LEECH_CAP_PER_STACK = 0.01;
+/** 连环布雷：每多 1 颗雷，全雷伤害线性 -10%（5 颗时每颗 60%），半径不变 */
+export const MINE_EXTRA_DMG_PENALTY = 0.1;
 /**
  * 升级面板重抽费用：8 金币起，每 5 级 +12，封顶 132。
  * 等级 1-5 → 8，6-10 → 20，11-15 → 32，后期重抽会明显变贵。
@@ -21,22 +39,37 @@ export const REROLL_STEP = 12;
 export const REROLL_STEP_LEVELS = 5;
 export const REROLL_MAX = 132;
 /**
- * 经验需求曲线：前段保留 22% 指数增长（开局升级手感不变），
- * 达到 XP_LINEAR_LEVEL 后改为等差增量，需求随等级呈二次曲线，避免后期指数墙。
+ * 经验需求曲线：全等级共用同一条公式 a·L^p + c，不再有 20 级的指数 / 等差切换。
+ * 经验收入随刷怪量在后期涨得极快（1 分钟约 2.5 / 秒，9 分钟约 28 / 秒），
+ * 需求必须按 L² 加码（每级增量随等级线性递增），才能把节奏压成递减曲线。
+ * 目标：第 1 分钟约 3 级、第 9 分钟约 1~1.5 级，前后差 2~3 倍。
  */
-export const XP_GROWTH = 1.22;
-export const XP_LINEAR_LEVEL = 20;
-/** 线性阶段每级新增的基础经验 */
-export const XP_LINEAR_BASE = 120;
-/** 线性阶段每级额外的等级系数：越高等级涨得略快，但不再翻倍 */
-export const XP_LINEAR_PER_LEVEL = 4;
+export const XP_COST_COEF = 3;
+export const XP_COST_POW = 2;
+export const XP_COST_OFFSET = 20;
+/**
+ * 跨局威胁等级对局内升级经验的加成：每级 +5%。
+ * 威胁每级同时让刷怪量 +5%，这里同步抬高局内经验需求，
+ * 抵消刷怪变多带来的升级提速，让高威胁局的局内升级节奏保持不变。
+ */
+export const THREAT_XP_COST = 0.05;
+/** 局内每次升级固定获得的额外生命上限（同时回复等量生命） */
+export const LEVEL_UP_HP_GAIN = 2;
 
 /** 连杀窗口（秒） */
 export const COMBO_WINDOW = 2.0;
+/** 连杀金币加成：每 10 连 +10%，上限 +100% */
+export const COMBO_COIN_STEP = 10;
+export const COMBO_COIN_GAIN = 0.1;
+export const COMBO_COIN_MAX = 1;
+/** 连杀经验加成：每 20 连 +5%，上限 +50% */
+export const COMBO_XP_STEP = 20;
+export const COMBO_XP_GAIN = 0.05;
+export const COMBO_XP_MAX = 0.5;
 /** 定点首领出现时间（秒）：第 3 只（9 分钟）被击杀后进入结算询问 */
-export const BOSS_TIMES = [180, 360, 540];
+export const BOSS_TIMES = bossTimes();
 /** 定点首领之后的无尽间隔（秒）：继续挑战时每 3 分钟再出一只 */
-export const BOSS_ENDLESS_INTERVAL = 180;
+export const BOSS_ENDLESS_INTERVAL = BOSS.timeline.endlessInterval;
 
 /** 敌方弹体上限（法师兽齐射时防止弹幕失控） */
 export const ENEMY_PROJ_MAX = 100;
@@ -53,18 +86,29 @@ export const CONTACT_CD = 0.5;
 /** 贴身判定外扩距离：普通怪接触攻击与玩家自带烫伤共用同一范围 */
 export const CONTACT_PAD = 18;
 
-/** 自带烫伤：处于贴身范围（能攻击到玩家）的敌人每秒受到的基础伤害 */
-export const BURN_DPS = 20;
+/** 稀有卡「荆棘之心」：反击时把敌人沿远离玩家的方向推开的距离（像素） */
+export const THORN_KNOCKBACK = 46;
+
+/** 自带烫伤：处于贴身范围（能攻击到玩家）的敌人每秒受到的基础伤害（每 0.5 秒一跳，即单跳 30） */
+export const BURN_DPS = 60;
 /** 烫伤结算节拍（秒）：固定节拍结算，避免逐帧刷伤害与飘字 */
 export const BURN_TICK = 0.5;
 
-/** 周期事件成长：数量每 10 分钟 +100%，生命每 20 分钟 +100%，伤害每 3 分钟 +1 */
-export const EVENT_COUNT_PERIOD = 600;
-export const EVENT_HP_PERIOD = 1200;
-export const EVENT_DMG_PERIOD = 180;
+/** 周期事件的成长、多精英与合围参数见 src/data/events.json（eventTuning.ts 校验） */
+
+/** 精英刷新间隔：基础 45 秒、每 90 秒缩短 5 秒（底 30 秒）；威胁每级再缩短 10%，
+ * 硬底 12 秒，避免高威胁后期精英连刷把同屏容量吃满。 */
+export const ELITE_INTERVAL_MIN = 12;
+export const ELITE_THREAT_RATE = 0.1;
 
 /** 精英怪移速（玩家基础移速的 80%） */
 export const ELITE_SPEED = Math.round(BASE_SPEED * 0.8);
+/** 精英变体的绝对数值：血量 / 接触伤害 / 碰撞半径 / 经验 / 金币 */
+export const ELITE_HP = 650;
+export const ELITE_DMG = 12;
+export const ELITE_RADIUS = 30;
+export const ELITE_XP = 20;
+export const ELITE_COINS = 30;
 
 /** 普通怪体型：血量 ^(1/3) 与视觉面积成正比，线性缩放即血量 ^(1/6)；30 血体型为 1 */
 export const ENEMY_SIZE_REF_HP = 30;
@@ -73,89 +117,89 @@ export const ENEMY_SIZE_MIN = 0.85;
 export const ENEMY_SIZE_MAX = 1.5;
 /** 精英与首领固定体型，不参与血量平方根换算 */
 export const ELITE_SIZE = 1.5;
-export const BOSS_SIZE = 1.1;
+export const BOSS_SIZE = BOSS.body.size;
 /** 非首领敌人贴图显示放大倍率：只影响外观，碰撞半径保持原值 */
 export const ENEMY_DISPLAY_SCALE = 1.1;
 
 /** 敌人血量总体倍率：作用于小怪 / 精英 / 事件怪，Boss 强度单独按序号缩放 */
 export const ENEMY_HP_MUL = 1.5;
-/** 小怪血量成长曲线速率：1.5 表示同一时间点的成长幅度整体放大 1.5 倍，向 Boss 的节奏靠拢 */
-export const ENEMY_GROWTH_RATE = 1.5;
 
-/** Boss 血量基准（0 分钟），每过 1 分钟累乘 33% */
-export const BOSS_BASE_HP = 3000;
-export const BOSS_HP_PER_MIN = 1.33;
-/** Boss 血量随首领序号成长：第 2 只 +10%，第 3 只 +20% */
-export const BOSS_HP_PER_BOSS = 0.1;
+/** Boss 血量基准（0 分钟） */
+export const BOSS_BASE_HP = BOSS.body.baseHp;
+/** 血量增速：小怪与 Boss 共用，每过 1 分钟等比累乘 22% */
+export const BOSS_HP_PER_MIN = BOSS.body.hpPerMin;
 /** Boss 技能伤害成长：每多一只 +12%，每过 1 分钟 +4% */
-export const BOSS_SKILL_DMG_PER_BOSS = 0.12;
-export const BOSS_SKILL_DMG_PER_MIN = 0.04;
+export const BOSS_SKILL_DMG_PER_BOSS = BOSS.damage.skillPerBoss;
+export const BOSS_SKILL_DMG_PER_MIN = BOSS.damage.skillPerMin;
 /**
  * Boss 追击速度：远距离 1.4 倍、贴身 1 倍（与玩家同速），中间按距离线性过渡。
  * 阈值按屏幕尺度设定（近 1/4 屏、远约一屏），Boss 一旦离开画面中心就开始提速。
  */
-export const BOSS_CHASE_NEAR = 220;
-export const BOSS_CHASE_FAR = 1080;
-export const BOSS_CHASE_MIN = 1;
-export const BOSS_CHASE_MAX = 1.4;
+export const BOSS_CHASE_NEAR = BOSS.chase.near;
+export const BOSS_CHASE_FAR = BOSS.chase.far;
+export const BOSS_CHASE_MIN = BOSS.chase.minMul;
+export const BOSS_CHASE_MAX = BOSS.chase.maxMul;
 /** 每多一只首领，远距离追击上限再 +7% 玩家速度（反风筝） */
-export const BOSS_CHASE_FAR_PER_BOSS = 0.07;
+export const BOSS_CHASE_FAR_PER_BOSS = BOSS.chase.farPerBoss;
 /** Boss 前摇期间的移速倍率：不再站桩，但明显慢于常态追击，保留读招与走位空间 */
-export const BOSS_WINDUP_MOVE = 0.75;
+export const BOSS_WINDUP_MOVE = BOSS.move.windupMul;
 /** Boss 减速抵抗下限：冰霜最多把它压到 75% 速度 */
-export const BOSS_SLOW_FLOOR = 0.75;
-/** Boss 贴身伤害与独立接触间隔（不受小怪 0.2 秒同帧保护限制） */
-export const BOSS_CONTACT_DMG = 14;
-export const BOSS_CONTACT_CD = 1.1;
+export const BOSS_SLOW_FLOOR = BOSS.move.slowFloor;
+/** Boss 贴身伤害与独立接触间隔（不受小怪 0.2 秒同帧保护限制）：每秒约 20 dps */
+export const BOSS_CONTACT_DMG = BOSS.contact.dmg;
+export const BOSS_CONTACT_CD = BOSS.contact.cd;
+/** Boss 普通远程攻击：3 秒一发，开火瞬间锁定方向后直线飞行（不再转向），存活 5 秒，弹速为玩家当前移速的 200%，固定伤害 20 */
+export const BOSS_ATK_INTERVAL = BOSS.bolt.interval;
+export const BOSS_ATK_SPEED_MUL = BOSS.bolt.speedMul;
+export const BOSS_ATK_DMG = BOSS.bolt.dmg;
 /** 狂暴：存活 45 秒进入一段、75 秒二段，提升移速并压缩技能冷却 */
-export const BOSS_ENRAGE_TIME = 45;
-export const BOSS_ENRAGE_TIME_2 = 75;
-export const BOSS_ENRAGE_SPEED = 0.1;
-export const BOSS_ENRAGE_CD = 0.15;
+export const BOSS_ENRAGE_TIME = BOSS.enrage.time1;
+export const BOSS_ENRAGE_TIME_2 = BOSS.enrage.time2;
+export const BOSS_ENRAGE_SPEED = BOSS.enrage.speed;
+export const BOSS_ENRAGE_CD = BOSS.enrage.cd;
 /** 砸地：范围 300，落地后后摇 4 秒 */
-export const BOSS_SLAM_RADIUS = 300;
-export const BOSS_SLAM_CD = 4;
-export const BOSS_SLAM_DMG = 28;
+export const BOSS_SLAM_RADIUS = BOSS.slam.radius;
+export const BOSS_SLAM_CD = BOSS.slam.cd;
+export const BOSS_SLAM_DMG = BOSS.slam.dmg;
 /** 血量阶段阈值：仅保留给纯规则 nextBossPhase 使用 */
-export const BOSS_RAGE_HP = [0.66, 0.33];
+export const BOSS_RAGE_HP = bossRageHp();
+/** Boss 存活期间常规刷怪与终局潮的速率倍率：0.5 表示间隔翻倍，把注意力留给首领战 */
+export const BOSS_SPAWN_RATE_MUL = BOSS.body.spawnRateMul;
 /** 冲锋：前摇锁定方向，随后以数倍于玩家的速度突进 */
-export const BOSS_CHARGE_WINDUP = 0.85;
-export const BOSS_CHARGE_TIME = 0.45;
-export const BOSS_CHARGE_MUL = 3.2;
-export const BOSS_CHARGE_DMG = 24;
-export const BOSS_CHARGE_CD = 9;
+export const BOSS_CHARGE_WINDUP = BOSS.charge.windup;
+export const BOSS_CHARGE_TIME = BOSS.charge.time;
+export const BOSS_CHARGE_MUL = BOSS.charge.speedMul;
+export const BOSS_CHARGE_DMG = BOSS.charge.dmg;
+export const BOSS_CHARGE_CD = BOSS.charge.cd;
 /** 冲锋二段：首段结束若玩家仍在 320 距离内，0.4 秒前摇后半伤害再冲一次 */
-export const BOSS_CHARGE_CHAIN_RANGE = 320;
-export const BOSS_CHARGE_CHAIN_WINDUP = 0.4;
-export const BOSS_CHARGE_CHAIN_DMG = 0.5;
+export const BOSS_CHARGE_CHAIN_RANGE = BOSS.charge.chainRange;
+export const BOSS_CHARGE_CHAIN_WINDUP = BOSS.charge.chainWindup;
+export const BOSS_CHARGE_CHAIN_DMG = BOSS.charge.chainDmgMul;
 /** 环爆弹幕：24 颗均匀铺满一圈（相邻间隔 15°），可穿过缝隙躲避；弹速跟随玩家移速 */
-export const BOSS_RING_WINDUP = 0.8;
-export const BOSS_RING_CD = 7;
-export const BOSS_RING_COUNT = 24;
-export const BOSS_RING_DMG = 12;
+export const BOSS_RING_WINDUP = BOSS.ring.windup;
+export const BOSS_RING_CD = BOSS.ring.cd;
+export const BOSS_RING_COUNT = BOSS.ring.count;
+export const BOSS_RING_DMG = BOSS.ring.dmg;
 /** 环爆弹速 = 玩家当前移动速度 × 1.5 */
-export const BOSS_RING_SPEED_MUL = 1.5;
+export const BOSS_RING_SPEED_MUL = BOSS.ring.speedMul;
 /** 扇形瞄准弹：10 发、每发间隔 0.2 rad（总张角 1.8 rad） */
-export const BOSS_FAN_WINDUP = 0.7;
-export const BOSS_FAN_CD = 6;
-export const BOSS_FAN_DMG = 16;
-export const BOSS_FAN_COUNT = 10;
-export const BOSS_FAN_STEP = 0.2;
+export const BOSS_FAN_WINDUP = BOSS.fan.windup;
+export const BOSS_FAN_CD = BOSS.fan.cd;
+export const BOSS_FAN_DMG = BOSS.fan.dmg;
+export const BOSS_FAN_COUNT = BOSS.fan.count;
+export const BOSS_FAN_STEP = BOSS.fan.step;
 /** 扇形弹速 = 玩家当前移动速度 × 1.5 */
-export const BOSS_FAN_SPEED_MUL = 1.5;
+export const BOSS_FAN_SPEED_MUL = BOSS.fan.speedMul;
 /** 深渊裂隙：玩家脚下预判落点，延迟爆炸 */
-export const BOSS_RIFT_WINDUP = 0.7;
-export const BOSS_RIFT_CD = 10;
-export const BOSS_RIFT_COUNT = 15;
+export const BOSS_RIFT_WINDUP = BOSS.rift.windup;
+export const BOSS_RIFT_CD = BOSS.rift.cd;
+export const BOSS_RIFT_COUNT = BOSS.rift.count;
 /** 裂隙落点半径范围：以玩家为圆心的随机环带 */
-export const BOSS_RIFT_MIN_R = 70;
-export const BOSS_RIFT_MAX_R = 450;
-export const BOSS_RIFT_RADIUS = 80;
-export const BOSS_RIFT_DMG = 18;
-export const BOSS_RIFT_DELAY = 1.2;
-
-/** 特殊事件预警时长（秒）：先提示与标记，再真正刷怪 */
-export const EVENT_WARN = 2.2;
+export const BOSS_RIFT_MIN_R = BOSS.rift.minR;
+export const BOSS_RIFT_MAX_R = BOSS.rift.maxR;
+export const BOSS_RIFT_RADIUS = BOSS.rift.radius;
+export const BOSS_RIFT_DMG = BOSS.rift.dmg;
+export const BOSS_RIFT_DELAY = BOSS.rift.delay;
 
 /** 掉落类型权重（百分比，单项按 100 归一，便于直接读数与调参） */
 export interface DropWeights {
@@ -208,13 +252,19 @@ export const TREASURE_DROP_WEIGHTS: DropWeights = {
 /** 属性宝石单次加成幅度：只加单一属性 2% */
 export const GEM_BONUS = 0.02;
 
+/** 紧急补给：至少回复 25 点，或最大生命的 35%（升级卡与宝石溢出共用） */
+export const HEAL_MIN = 25;
+export const HEAL_RATIO = 0.35;
+
 /**
- * 新武器卡在卡池中的目标占比：开局 25%，按 2 次方曲线衰减，10 分钟（600 秒）时降到 1% 并保持。
- * 曲线前段下降快、后段趋缓；权重由占比反推（池内其余卡总权重 × share / (1 - share)）。
+ * 新武器卡在卡池中的目标占比：开局 25%，按指数衰减（半衰期 50 秒）收敛到 3% 下限。
+ * 60 秒 12.6%、2 分钟 7.2%、3 分钟 4.8%、5 分钟 3.3%、7 分钟 3.2%、10 分钟 3.0%，
+ * 整局缓慢下坡而不是早早砸到地板，后期仍保留可感知的新武器供给。
+ * 权重由占比反推（池内其余卡总权重 × share / (1 - share)）。
  */
 export const NEW_WEAPON_SHARE_START = 0.25;
-export const NEW_WEAPON_SHARE_FLOOR = 0.01;
-export const NEW_WEAPON_SHARE_FADE_SECONDS = 600;
+export const NEW_WEAPON_SHARE_FLOOR = 0.03;
+export const NEW_WEAPON_SHARE_HALF_LIFE = 50;
 
 /**
  * 刷怪方向偏差：常规刷怪不再整圈均匀，而是偏向一个随时间缓慢漂移的主方向。
@@ -233,26 +283,112 @@ export const SPAWN_BIAS_PERIOD = 46;
 export const SPAWN_BIAS_SPREAD_START = 0.9;
 export const SPAWN_BIAS_SPREAD_END = 0.55;
 
+/**
+ * 出怪速度二次项的软上限：二次项按 1-e^(-x/cap) 收敛，
+ * 前期几乎不变、后期不再加速，10 分钟从 19 只/秒压到约 10 只/秒。
+ */
+export const SPAWN_QUAD_SOFT_CAP = 7;
+
+/**
+ * 开局刷怪速率：基础 1 只/秒，每级威胁直接线性 +0.25 只/秒（不做百分比叠乘）。
+ * 开局部分按 60 秒半衰期衰减，10 分钟时回落到原曲线，后期仍走 THREAT_SPAWN_RATE 的乘区。
+ */
+export const SPAWN_EARLY_BASE = 1;
+export const SPAWN_EARLY_THREAT_ADD = 0.25;
+export const SPAWN_EARLY_HALF_LIFE = 60;
+
 /** 终局潮：9 分钟后持续额外刷怪，继续挑战时同样生效 */
 export const ENDGAME_TIME = 540;
 /** 终局潮额外刷怪间隔（秒）：随时间从 1.4 秒收紧到 0.7 秒 */
 export const ENDGAME_INTERVAL = 1.4;
 export const ENDGAME_INTERVAL_MIN = 0.7;
-/** 终局潮同屏上限：允许在普通上限 340 之上再压 40 只，最终阶段持续生效 */
+/** 常规同屏上限：常规刷怪的基准硬顶，威胁等级在此基础上继续抬升 */
+export const ENEMY_CAP_BASE = 340;
+/** 终局潮同屏上限：允许在常规上限之上再压 40 只，最终阶段持续生效 */
 export const ENDGAME_CAP = 380;
+/** 空投补给加入普通事件池的时间（秒），由 rules/spawn.ts 的事件池读取 */
+export const EVENT_SUPPLY_AT = 240;
 
-/** 跨局威胁：每完成 3 局提升 1 级，最高 10 级 */
-export const THREAT_RUNS_PER_LEVEL = 3;
-export const THREAT_MAX = 10;
+/**
+ * 跨局威胁：首级需 2 局，之后每级再多要 0.5 局（2 / 2.5 / 3 … 8→9 级正好 6 局）。
+ * 等级无上限，越到后期需要的局数越多。
+ */
+export const THREAT_RUNS_BASE = 2;
+export const THREAT_RUNS_STEP = 0.5;
+/** 「一局」的基准威胁点数（10 分钟满局 1 万原始经验），用于门槛与 UI 局数换算 */
+export const THREAT_POINTS_PER_RUN = 10;
+/**
+ * 威胁点按本局原始经验结算：每 1000 点经验记 1 点。
+ * 只吃未乘经验倍率的原始经验，避免诅咒或局外升级的经验加成反过来加速威胁成长。
+ */
+export const THREAT_XP_PER_POINT = 1000;
+/** 存活满 2 分钟仍未攒够 1000 经验时保底 1 点，避免速死局零进度 */
+export const THREAT_MIN_SECONDS = 120;
+/**
+ * 威胁等级对刷怪速度的乘区：每级 +5%，初始速率与整体速率同乘。
+ * 门槛公式会同步乘上该倍率，抵消「单局经验变多」带来的加速，保证实际局数符合设计。
+ */
+export const THREAT_SPAWN_RATE = 0.05;
+/** 威胁等级对同屏上限的抬升：每级 +4，硬顶 500（终局潮上限 380，威胁后期可继续抬升） */
+export const THREAT_SPAWN_CAP = 4;
+export const THREAT_SPAWN_CAP_MAX = 500;
 /**
  * 每级威胁：敌人生命与伤害各 +10%，移速保持不变。
  * 加速会让后期变成「被追着打」，压力应该来自血量与伤害而不是跑不掉。
+ * 金币收益不随威胁提高，只保留诅咒与连杀的乘区。
  */
 export const THREAT_HP = 0.1;
 export const THREAT_SPEED = 0;
 export const THREAT_DMG = 0.1;
-export const THREAT_COIN = 0.1;
-export const THREAT_XP = 0.05;
+export const THREAT_COIN = 0;
+/**
+ * 非首领怪物的非金币掉落（回血 / 宝石 / 即时卡 / 抽卡）随威胁累乘衰减：
+ * 每高 1 级，掉落概率 ×(1 − 4%)。
+ */
+export const THREAT_DROP_RATE = 0.04;
+/**
+ * 威胁等级对怪种解锁时间轴的提前倍率：每级让解锁时间 ×1/(1+0.1×等级)。
+ * 1 级约 0.91×、5 级约 0.67×、10 级正好 0.5×；时间点越靠后的高级怪绝对提前量越大，
+ * 开局仍从史莱姆起手，不会高威胁一上来就刷终局怪。
+ */
+export const ENEMY_UNLOCK_THREAT_PUSH = 0.1;
+/**
+ * 威胁等级让开局直接跳过前段解锁时间：每级给 10 秒等效时间（原 20 秒砍半）。
+ * 2 级约 13 秒出重甲虫、5 级约 32 秒出自爆虫、7 级约 37 秒出法师兽、
+ * 8 级约 50 秒出冲锋兽、10 级约 53 秒出铁甲兽；裂空跃蛛 6 级约 75 秒进池。
+ * 高威胁对局仍是多怪种混编，但开局怪种池的爬升速度减半。
+ */
+export const ENEMY_UNLOCK_THREAT_LEAD = 10;
+/**
+ * 威胁对刷怪权重的逐级偏移：解锁序号越靠后的怪，每级权重再 ×(1 + 1%×序号)，
+ * 史莱姆每级衰减 2%。怪种数量有限，靠权重漂移保证每一级威胁都能读出配比变化。
+ */
+export const ENEMY_WEIGHT_THREAT = 0.01;
+export const ENEMY_SLIME_THREAT_DECAY = 0.02;
+/**
+ * 普通事件与地形事件共用一个事件池，每个条目等概率抽取；
+ * 地形事件仅受 unlockThreat 解锁门槛与自身冷却限制。
+ */
+/** 地形伤害随威胁等级提升，最高 +50% */
+export const TERRAIN_THREAT_DMG = 0.05;
+export const TERRAIN_THREAT_DMG_MAX = 0.5;
+/**
+ * 地形特殊事件随威胁等级的成长：以事件解锁等级为基准，每高 1 级，
+ * 长度 / 半径 +5%，数量 +5%（数量非整数时按小数部分作为进位概率随机取整）。
+ */
+export const TERRAIN_THREAT_SIZE = 0.05;
+export const TERRAIN_THREAT_COUNT = 0.05;
+/**
+ * 多落点地形事件的间距系数：火墙等落点间距整体 +50%，
+ * 避免多段危险区挤在一起互相覆盖。
+ */
+export const SPECIAL_MARK_GAP_MUL = 1.5;
+/** 地火喷口：激活期间单向匀速转半圈（180°）后熄灭 */
+export const SPECIAL_FLAME_SPIN = Math.PI;
+/** 毒雾扩张速度倍率：1.8 = 比原速度加快 80% */
+export const SPECIAL_POISON_GROW_MUL = 1.8;
+/** 落雷：威胁达到该等级后每轮多一波 */
+export const SPECIAL_LIGHTNING_EXTRA_WAVE_THREAT = 8;
 
 /** 精英词缀概率：开局 30%，随时间线性升到 10 分钟的 85%（白板精英依然可能出现） */
 export const ELITE_AFFIX_BASE = 0.3;
@@ -262,38 +398,135 @@ export const ELITE_AFFIX_RAMP_SECONDS = 600;
 /** 局外「不屈」：每局免死一次，回复最大生命的 35% */
 export const UNDYING_HEAL = 0.35;
 
+/**
+ * 金币复活：基础价 100，每存活 1 分钟 +90；每次复活价格 ×1.8，单局最多 3 次。
+ * 价格锚定存活时间而非等级，玩家在死亡面板上就能直接读懂「越往后越贵」。
+ */
+export const REVIVE_BASE_COST = 100;
+export const REVIVE_COST_PER_MIN = 90;
+export const REVIVE_COST_GROWTH = 1.8;
+export const REVIVE_MAX = 3;
+/** 复活后回复最大生命的比例 */
+export const REVIVE_HEAL = 0.5;
+/** 复活后的无敌时间（秒），足够玩家脱离怪群或拉开距离 */
+export const REVIVE_IFRAME = 2;
+
 /** Boss 陨石雨：前摇后分 3 波、每波 8 颗，每波以玩家当前位置重新取点，逐颗引爆 */
-export const BOSS_METEOR_WINDUP = 0.9;
-export const BOSS_METEOR_CD = 15;
-export const BOSS_METEOR_WAVES = 3;
-export const BOSS_METEOR_PER_WAVE = 8;
+export const BOSS_METEOR_WINDUP = BOSS.meteor.windup;
+export const BOSS_METEOR_CD = BOSS.meteor.cd;
+export const BOSS_METEOR_WAVES = BOSS.meteor.waves;
+export const BOSS_METEOR_PER_WAVE = BOSS.meteor.perWave;
 /** 波与波之间的间隔：让玩家必须持续变向，而不是跑出第一次的落点圈就安全 */
-export const BOSS_METEOR_WAVE_GAP = 1;
-export const BOSS_METEOR_MIN_R = 60;
+export const BOSS_METEOR_WAVE_GAP = BOSS.meteor.waveGap;
+export const BOSS_METEOR_MIN_R = BOSS.meteor.minR;
 /** 落点半径随数量扩大：24 颗都挤在 320 内会变成必吃满的覆盖，扩到 420 才留出走位空间 */
-export const BOSS_METEOR_MAX_R = 420;
+export const BOSS_METEOR_MAX_R = BOSS.meteor.maxR;
 /** 单颗爆炸半径：原 70 的 90%，靠数量而非单颗体积制造压力 */
-export const BOSS_METEOR_RADIUS = 63;
-export const BOSS_METEOR_DMG = 18;
-export const BOSS_METEOR_GAP = 0.15;
+export const BOSS_METEOR_RADIUS = BOSS.meteor.radius;
+export const BOSS_METEOR_DMG = BOSS.meteor.dmg;
+export const BOSS_METEOR_GAP = BOSS.meteor.gap;
 
 /** Boss 旋光扫射：三条辐条缓慢旋转，光束分段留缝，可卡暗段或绕圈跟走 */
-export const BOSS_SWEEP_WINDUP = 0.9;
-export const BOSS_SWEEP_CD = 13;
-export const BOSS_SWEEP_TIME = 6;
-export const BOSS_SWEEP_BEAMS = 3;
+export const BOSS_SWEEP_WINDUP = BOSS.sweep.windup;
+export const BOSS_SWEEP_CD = BOSS.sweep.cd;
+export const BOSS_SWEEP_TIME = BOSS.sweep.time;
+export const BOSS_SWEEP_BEAMS = BOSS.sweep.beams;
 /** 光束长度：贯穿整个屏幕，玩家无法靠跑到圈外绕开 */
-export const BOSS_SWEEP_LEN = 1240;
-export const BOSS_SWEEP_SPEED = 0.55;
-export const BOSS_SWEEP_LIT = 110;
-export const BOSS_SWEEP_DARK = 70;
-export const BOSS_SWEEP_DMG = 16;
-export const BOSS_SWEEP_HIT_CD = 0.8;
+export const BOSS_SWEEP_LEN = BOSS.sweep.len;
+export const BOSS_SWEEP_SPEED = BOSS.sweep.speed;
+export const BOSS_SWEEP_LIT = BOSS.sweep.lit;
+export const BOSS_SWEEP_DARK = BOSS.sweep.dark;
+export const BOSS_SWEEP_DMG = BOSS.sweep.dmg;
+export const BOSS_SWEEP_HIT_CD = BOSS.sweep.hitCd;
 /** 光束判定半宽：约等于玩家半径 + 光束半宽 */
-export const BOSS_SWEEP_HALF_WIDTH = 20;
+export const BOSS_SWEEP_HALF_WIDTH = BOSS.sweep.halfWidth;
 /**
  * 两个大招互斥：释放后这段时间内不再抽任何大招。
  * 必须大于陨石雨 CD（15 秒），才能保证两个大招之间至少插入一个普通技能，
  * 否则互斥锁会先于共享技能冷却结束，等于没有互斥。
  */
-export const BOSS_BIG_LOCK = 18;
+export const BOSS_BIG_LOCK = BOSS.bigLock;
+
+/**
+ * Boss 地形大招：直接复用威胁事件的地形参数，倍率按首领序号成长。
+ * 伤害 ×(1 + 10% × (bossNo - 1))，尺寸 / 数量 ×(1 + 5% × (bossNo - 1))。
+ * 前摇统一 0.9 秒，冷却 15 秒，仍与其余大招共享 18 秒互斥锁。
+ */
+export const BOSS_TERRAIN_WINDUP = BOSS.terrain.windup;
+export const BOSS_TERRAIN_CD = BOSS.terrain.cd;
+export const BOSS_TERRAIN_DMG_PER_BOSS = BOSS.terrain.dmgPerBoss;
+export const BOSS_TERRAIN_SIZE_PER_BOSS = BOSS.terrain.sizePerBoss;
+/**
+ * 威胁等级对首领大招种类的影响：每多 1 级威胁多解锁 1 种大招，
+ * 每多 1 只首领额外多解锁 2 种，两者叠加后封顶全部专属大招。
+ */
+export const BOSS_ULT_PER_BOSS = BOSS.terrain.ultPerBoss;
+/** 威胁每提高 1 级，专属大招冷却 ×98%（含共享大招锁），可逐级叠加 */
+export const BOSS_ULT_CD_PER_THREAT = BOSS.terrain.ultCdPerThreat;
+/** Boss 存活期间不触发地形特殊事件，死亡后留给玩家 8 秒缓冲 */
+export const BOSS_EVENT_RESUME_GAP = BOSS.terrain.eventResumeGap;
+
+/** 追魂光球：6 颗缓慢追踪弹，转向速度 1.1 rad/s，存活 7 秒 */
+export const BOSS_SOUL_WINDUP = BOSS.soul.windup;
+export const BOSS_SOUL_CD = BOSS.soul.cd;
+export const BOSS_SOUL_COUNT = BOSS.soul.count;
+export const BOSS_SOUL_SPEED_MUL = BOSS.soul.speedMul;
+export const BOSS_SOUL_TURN = BOSS.soul.turn;
+export const BOSS_SOUL_LIFE = BOSS.soul.life;
+export const BOSS_SOUL_DMG = BOSS.soul.dmg;
+
+/** 幻影合击：3 个幻影朝玩家各射 5 发扇形弹，弹速为玩家常速的 1.6 倍 */
+export const BOSS_PHANTOM_WINDUP = BOSS.phantom.windup;
+export const BOSS_PHANTOM_CD = BOSS.phantom.cd;
+export const BOSS_PHANTOM_COUNT = BOSS.phantom.count;
+export const BOSS_PHANTOM_RING = BOSS.phantom.ring;
+export const BOSS_PHANTOM_FAN = BOSS.phantom.fan;
+export const BOSS_PHANTOM_STEP = BOSS.phantom.step;
+export const BOSS_PHANTOM_SPEED_MUL = BOSS.phantom.speedMul;
+export const BOSS_PHANTOM_DMG = BOSS.phantom.dmg;
+
+/** 双生幻影：幻影追击 8 秒，结束时 50% 概率与真身换位 */
+export const BOSS_TWIN_WINDUP = BOSS.twin.windup;
+export const BOSS_TWIN_CD = BOSS.twin.cd;
+export const BOSS_TWIN_DURATION = BOSS.twin.duration;
+export const BOSS_TWIN_MIN_DIST = BOSS.twin.minDist;
+export const BOSS_TWIN_MAX_DIST = BOSS.twin.maxDist;
+export const BOSS_TWIN_SIDE_DIST = BOSS.twin.sideDist;
+export const BOSS_TWIN_CONTACT_MUL = BOSS.twin.contactMul;
+export const BOSS_TWIN_ATK_INTERVAL = BOSS.twin.atkInterval;
+export const BOSS_TWIN_ATK_MUL = BOSS.twin.atkMul;
+export const BOSS_TWIN_SWITCH_CHANCE = BOSS.twin.switchChance;
+/** 换位前的警示圈时长与落地后的接触冷却（秒） */
+export const BOSS_TWIN_WARN = BOSS.twin.warn;
+export const BOSS_TWIN_LAND_CD = BOSS.twin.landCd;
+
+/**
+ * 大招：每局装备 1 个，释放后进入冷却。
+ * 冷却 180 秒起，每次局外升级 -10 秒，最低 60 秒（12 级封顶）。
+ * 解锁与降温都消耗钱包金币：解锁 10000，首次降温 2500，之后按 growth 逐级上涨。
+ */
+export const ULT_CD_BASE = 180;
+export const ULT_CD_STEP = 10;
+export const ULT_CD_FLOOR = 60;
+export const ULT_UNLOCK_COST = 10000;
+export const ULT_CD_COST_BASE = 2500;
+export const ULT_CD_COST_GROWTH = 1.25;
+
+/** 天罚：全屏伤害随局内时间成长（每分钟 +60%），对首领只结算 50% */
+export const ULT_SMITE_GROWTH_PER_MIN = 0.6;
+export const ULT_SMITE_BOSS_MUL = 0.5;
+/** 时滞：首领只承受一半减速（70% → 35%） */
+export const ULT_SLOW_BOSS_RATIO = 0.5;
+/** 铁壁：每 5 秒回复 10 点生命 */
+export const ULT_GUARD_TICK = 5;
+export const ULT_GUARD_HEAL = 10;
+/** 圣愈：立即回满生命并获得 3 秒无敌（JSON duration），随后每秒回复 5% 最大生命，持续 10 秒 */
+export const ULT_SANCTUARY_REGEN_DURATION = 10;
+export const ULT_SANCTUARY_REGEN_TICK = 1;
+export const ULT_SANCTUARY_REGEN_RATIO = 0.05;
+
+/** 每个诅咒组合最多叠 2 层 */
+export const CURSE_MAX_STACK = 2;
+/** 诅咒回春的独立节拍（秒），与再生的 4 秒节拍分开 */
+export const CURSE_REGEN_INTERVAL = 5;
+

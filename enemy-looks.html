@@ -1,0 +1,587 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BulletSwarm · 小怪辨识度改造提案</title>
+<style>
+  :root {
+    --bg: #fdf7ea;
+    --ink: #22323d;
+    --panel: #fffdf7;
+    --line: #22323d;
+    --muted: #6b7f8c;
+    --accent: #ff5fa2;
+    --accent2: #2ee6ff;
+    --accent3: #ffd400;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background:
+      radial-gradient(900px 480px at 15% -10%, #ffe9f2 0%, rgba(255, 233, 242, 0) 60%),
+      radial-gradient(900px 520px at 90% 0%, #e3fbff 0%, rgba(227, 251, 255, 0) 55%),
+      var(--bg);
+    color: var(--ink);
+    font-family: "PingFang SC", "SF Pro Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 40px 22px 72px; }
+  header h1 { margin: 0 0 10px; font-size: 30px; letter-spacing: .5px; }
+  header h1 em { font-style: normal; background: linear-gradient(90deg, #ff5fa2, #ff8a00 45%, #2ee6ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin: 0; max-width: 820px; color: #4c5f6b; font-size: 14px; line-height: 1.85; }
+  .tagline { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag { font-size: 12px; padding: 5px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; font-weight: 700; }
+  .tag.pink { background: #ffe3ef; }
+  .tag.blue { background: #ddf8ff; }
+  .tag.yellow { background: #fff4bf; }
+
+  h2 { font-size: 19px; margin: 46px 0 6px; }
+  h2 .n { display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 8px; border: 2px solid var(--ink); border-radius: 8px; background: var(--accent3); font-size: 13px; vertical-align: 2px; }
+  .lead { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.8; }
+
+  .diag { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .diag article { background: var(--panel); border: 3px solid var(--ink); border-radius: 14px; padding: 13px 14px; box-shadow: 4px 5px 0 rgba(34,50,61,.14); }
+  .diag h3 { margin: 0 0 6px; font-size: 13.5px; }
+  .diag p { margin: 0; font-size: 12.5px; line-height: 1.75; color: #4c5f6b; }
+
+  .grammar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .gbox { background: var(--panel); border: 3px solid var(--ink); border-radius: 14px; padding: 14px 16px; }
+  .gbox h3 { margin: 0 0 10px; font-size: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { font-size: 12px; line-height: 1.5; padding: 4px 9px; border-radius: 8px; background: #eef6fa; border: 1.5px solid #c9dee8; }
+  .chip b { color: #0f5f7a; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .card { background: var(--panel); border: 3px solid var(--ink); border-radius: 16px; padding: 13px 14px 12px; box-shadow: 5px 6px 0 rgba(34,50,61,.14); display: flex; flex-direction: column; }
+  .card header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+  .card h3 { margin: 0; font-size: 15px; }
+  .card .meta { font-size: 11.5px; color: var(--muted); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 10px 0 4px; }
+  .pair.single { grid-template-columns: 1fr; }
+  .pair.single figure { justify-self: center; width: 100%; }
+  .pair figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 5px; border-radius: 12px; background: repeating-linear-gradient(0deg, #fff, #fff 21px, #eef3f6 21px, #eef3f6 22px), repeating-linear-gradient(90deg, #fff, #fff 21px, #eef3f6 21px, #eef3f6 22px); }
+  .pair figure.after { background: radial-gradient(circle at 50% 55%, #fff7dc 0%, #fffdf7 70%); }
+  .pair figcaption { font-size: 11px; color: var(--muted); }
+  .pair figure.after figcaption { color: #b3560e; font-weight: 700; }
+  .sprite { width: 92px; height: 92px; display: block; }
+  .actual { display: flex; align-items: center; gap: 10px; margin: 4px 0 7px; padding: 6px 10px; background: #eef6fa; border-radius: 10px; }
+  .actual span { font-size: 11px; color: var(--muted); }
+  .actual svg { display: block; }
+  .read { margin: auto 0 0; font-size: 12px; line-height: 1.72; color: #40525e; }
+  .read b { color: #b3560e; }
+
+  .crowd-wrap { display: grid; gap: 14px; }
+  .crowd-panel { position: relative; background: #fdf7ea; border: 3px solid var(--ink); border-radius: 16px; overflow: hidden; box-shadow: 5px 6px 0 rgba(34,50,61,.14); }
+  .crowd-panel .cap { position: absolute; left: 12px; top: 10px; z-index: 2; font-size: 12px; font-weight: 700; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff; }
+  .crowd-panel .cap.after { background: #fff4bf; }
+  .crowd { position: relative; width: 100%; aspect-ratio: 1000 / 430; background-image: repeating-linear-gradient(0deg, rgba(34,50,61,.08) 0 1px, transparent 1px 64px), repeating-linear-gradient(90deg, rgba(34,50,61,.08) 0 1px, transparent 1px 64px); }
+  .crowd svg { position: absolute; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  table { width: 100%; border-collapse: collapse; background: var(--panel); border: 3px solid var(--ink); border-radius: 14px; overflow: hidden; font-size: 12.5px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 2px solid #e3eef3; vertical-align: top; line-height: 1.65; }
+  th { background: #fff4bf; font-size: 12px; }
+  tr:last-child td { border-bottom: 0; }
+  td b { color: #b3560e; }
+  .note { margin-top: 12px; font-size: 12px; color: var(--muted); line-height: 1.8; }
+
+  @media (max-width: 980px) {
+    .diag { grid-template-columns: 1fr 1fr; }
+    .cards { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 640px) {
+    .cards, .grammar, .diag { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+
+  <!-- ============ 当前版本（按 BootScene.drawTheme 的形状复刻，仅用于对照） ============ -->
+  <symbol id="b-slime">
+    <circle cx="20" cy="21" r="14" fill="#3ce96f" stroke="#22323d" stroke-width="3"/>
+    <ellipse cx="14" cy="15" rx="5" ry="3" fill="#fff" opacity=".85"/>
+    <circle cx="16" cy="19" r="2.2" fill="#22323d"/><circle cx="24" cy="19" r="2.2" fill="#22323d"/>
+    <circle cx="11" cy="26" r="2.6" fill="#ff8fb0" opacity=".55"/><circle cx="29" cy="26" r="2.6" fill="#ff8fb0" opacity=".55"/>
+  </symbol>
+  <symbol id="b-runner">
+    <polygon points="34,20 8,7 8,33" fill="#ff9a00" stroke="#22323d" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="20" cy="20" r="2.2" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-tank">
+    <rect x="8" y="12" width="32" height="26" rx="9" fill="#9d6bff" stroke="#22323d" stroke-width="3"/>
+    <rect x="13" y="16" width="22" height="7" rx="3.5" fill="#fff" opacity=".35"/>
+    <circle cx="19" cy="30" r="2.4" fill="#22323d"/><circle cx="29" cy="30" r="2.4" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-bomber">
+    <circle cx="16" cy="17" r="11" fill="#ff4d6d" stroke="#22323d" stroke-width="2.5"/>
+    <circle cx="16" cy="7" r="3.2" fill="#ffd400"/>
+  </symbol>
+  <symbol id="b-brute">
+    <circle cx="24" cy="24" r="18" fill="#7a8ff0" stroke="#22323d" stroke-width="3"/>
+    <rect x="12" y="19" width="24" height="8" rx="4" fill="#fff" opacity=".55"/>
+    <circle cx="24" cy="23" r="3" fill="#ffd400"/>
+  </symbol>
+  <symbol id="b-charger">
+    <polygon points="3,20 15,13 15,27" fill="#ff4fd8" opacity=".22"/>
+    <circle cx="17" cy="20" r="11" fill="#ff4fd8" stroke="#22323d" stroke-width="3"/>
+    <polygon points="36,20 21,9 21,31" fill="#ff4fd8" stroke="#22323d" stroke-width="3" stroke-linejoin="round"/>
+    <ellipse cx="13" cy="16" rx="4" ry="2.5" fill="#fff" opacity=".5"/>
+    <circle cx="20" cy="17" r="2.2" fill="#22323d"/><circle cx="26" cy="19" r="2.2" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-caster">
+    <circle cx="22" cy="26" r="19" fill="#35c2ff" opacity=".18"/>
+    <polygon points="22,6 8,26 36,26" fill="#35c2ff" stroke="#22323d" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="22" cy="29" r="12" fill="#35c2ff" stroke="#22323d" stroke-width="3"/>
+    <circle cx="22" cy="29" r="4" fill="#ffd6ff"/>
+    <circle cx="17" cy="25" r="2" fill="#22323d"/><circle cx="27" cy="25" r="2" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-mortar">
+    <circle cx="22" cy="26" r="20" fill="#ffa03d" opacity=".18"/>
+    <rect x="15" y="4" width="14" height="26" rx="7" fill="#22323d"/>
+    <rect x="17" y="7" width="10" height="21" rx="5" fill="#ffa03d"/>
+    <circle cx="22" cy="11" r="5" fill="#ffd400" stroke="#22323d" stroke-width="2.5"/>
+    <circle cx="22" cy="31" r="13" fill="#ffa03d" stroke="#22323d" stroke-width="3"/>
+    <circle cx="17" cy="31" r="2.2" fill="#22323d"/><circle cx="27" cy="31" r="2.2" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-pouncer">
+    <circle cx="20" cy="21" r="17" fill="#b06bff" opacity=".2"/>
+    <circle cx="20" cy="21" r="12" fill="#b06bff" stroke="#22323d" stroke-width="3"/>
+    <path d="M12 25 L3 35 M28 25 L37 35 M9 17 L1 18 M31 17 L39 18" stroke="#22323d" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="16" cy="19" r="2.2" fill="#22323d"/><circle cx="24" cy="19" r="2.2" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-thunder">
+    <circle cx="20" cy="24" r="18" fill="#4fc3ff" opacity=".2"/>
+    <circle cx="20" cy="24" r="12" fill="#4fc3ff" stroke="#22323d" stroke-width="3"/>
+    <polygon points="13,12 20,1 26,13" fill="#4fc3ff" stroke="#22323d" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="23,12 16,24 21,24 18,34 27,21 22,21" fill="#fff" opacity=".92"/>
+    <circle cx="16" cy="24" r="2" fill="#22323d"/><circle cx="24" cy="24" r="2" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-bulwark">
+    <rect x="8" y="6" width="32" height="34" rx="10" fill="#8fa4b8" stroke="#22323d" stroke-width="3"/>
+    <rect x="12" y="10" width="24" height="12" rx="6" fill="#22323d" opacity=".22"/>
+    <circle cx="16" cy="14" r="2" fill="#22323d" opacity=".5"/><circle cx="32" cy="14" r="2" fill="#22323d" opacity=".5"/>
+    <circle cx="17" cy="28" r="2.4" fill="#22323d"/><circle cx="31" cy="28" r="2.4" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-stalker">
+    <circle cx="20" cy="23" r="17" fill="#ff3d6e" opacity=".2"/>
+    <polygon points="10,15 12,2 21,12" fill="#ff3d6e"/>
+    <polygon points="30,15 28,2 19,12" fill="#ff3d6e"/>
+    <circle cx="20" cy="23" r="12" fill="#ff3d6e" stroke="#22323d" stroke-width="3"/>
+    <circle cx="16" cy="22" r="2.2" fill="#22323d"/><circle cx="24" cy="22" r="2.2" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-flame">
+    <circle cx="20" cy="26" r="18" fill="#ff5a1f" opacity=".2"/>
+    <polygon points="20,2 8,27 32,27" fill="#ff5a1f"/>
+    <circle cx="20" cy="27" r="12" fill="#ff5a1f" stroke="#22323d" stroke-width="3"/>
+    <polygon points="20,13 14,27 26,27" fill="#ffd166" opacity=".9"/>
+    <circle cx="16" cy="27" r="2" fill="#22323d"/><circle cx="24" cy="27" r="2" fill="#22323d"/>
+  </symbol>
+  <symbol id="b-treasure">
+    <rect x="4" y="12" width="32" height="20" rx="4" fill="#c07a1a"/>
+    <rect x="4" y="12" width="32" height="8" rx="3" fill="#ffd400"/>
+    <rect x="4" y="12" width="32" height="20" rx="4" fill="none" stroke="#22323d" stroke-width="3"/>
+    <path d="M4 20 H36" stroke="#22323d" stroke-width="2.5"/>
+    <rect x="17" y="18" width="6" height="8" fill="#22323d"/>
+    <circle cx="20" cy="22" r="1.8" fill="#fff3c4"/>
+  </symbol>
+
+  <!-- ============ 改造方案：体形语法 + 读招细节 ============ -->
+  <symbol id="p-bomber">
+    <circle cx="16" cy="18" r="11" fill="#ff4d6d" stroke="#22323d" stroke-width="2.5"/>
+    <ellipse cx="16" cy="8" rx="5" ry="2.4" fill="#22323d" opacity=".28"/>
+    <path d="M16 7 Q19 3.6 22.6 3.2" fill="none" stroke="#22323d" stroke-width="2" stroke-linecap="round"/>
+    <circle cx="23.4" cy="3" r="1.9" fill="#ffd400" stroke="#22323d" stroke-width="1.2"/>
+    <circle cx="12.4" cy="16.4" r="2.1" fill="#22323d"/>
+    <circle cx="19.6" cy="16.4" r="2.1" fill="#22323d"/>
+    <circle cx="16" cy="22.4" r="2.2" fill="#22323d"/>
+    <path d="M8.6 19 H6.6 M23.4 19 H25.4" stroke="#22323d" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
+  </symbol>
+
+  <symbol id="p-brute">
+    <circle cx="24" cy="25" r="17" fill="#7a8ff0" stroke="#22323d" stroke-width="3.2"/>
+    <rect x="13" y="16" width="22" height="8" rx="4" fill="#fff" opacity=".28"/>
+    <circle cx="17" cy="20" r="1.4" fill="#22323d" opacity=".5"/>
+    <circle cx="24" cy="20" r="1.4" fill="#22323d" opacity=".5"/>
+    <circle cx="31" cy="20" r="1.4" fill="#22323d" opacity=".5"/>
+    <rect x="15" y="30.5" width="18" height="5" rx="2.5" fill="#22323d"/>
+    <path d="M19 30.9 L21 35.1 L23 30.9 Z" fill="#fff"/><path d="M26 30.9 L28 35.1 L30 30.9 Z" fill="#fff"/>
+    <circle cx="18.5" cy="26.2" r="2.5" fill="#22323d"/><circle cx="29.5" cy="26.2" r="2.5" fill="#22323d"/>
+    <path d="M14 22.8 L20 24.4 M34 22.8 L28 24.4" stroke="#22323d" stroke-width="1.8" stroke-linecap="round"/>
+  </symbol>
+
+  <symbol id="p-charger">
+    <path d="M36 20 L11 5 L16 20 L11 35 Z" fill="#ff4fd8" stroke="#22323d" stroke-width="2.8" stroke-linejoin="round"/>
+    <ellipse cx="23.5" cy="14.5" rx="3.6" ry="2" fill="#fff" opacity=".4"/>
+    <circle cx="18" cy="15.4" r="2.2" fill="#22323d"/><circle cx="18" cy="24.6" r="2.2" fill="#22323d"/>
+  </symbol>
+
+  <symbol id="p-caster">
+    <polygon points="22,5 7,27 37,27" fill="#35c2ff" stroke="#22323d" stroke-width="2.8" stroke-linejoin="round"/>
+    <circle cx="22" cy="29" r="12" fill="#35c2ff" stroke="#22323d" stroke-width="2.8"/>
+    <circle cx="22" cy="31" r="5" fill="#22323d"/>
+    <circle cx="22" cy="31" r="2.8" fill="#ffd6ff"/>
+    <circle cx="16.5" cy="25" r="2.1" fill="#22323d"/><circle cx="27.5" cy="25" r="2.1" fill="#22323d"/>
+  </symbol>
+
+  <symbol id="p-mortar">
+    <path d="M20 26 L26 28 L35 11 L29 8 Z" fill="#ffa03d" stroke="#22323d" stroke-width="2.8" stroke-linejoin="round"/>
+    <ellipse cx="32.5" cy="9.5" rx="4.4" ry="3.2" transform="rotate(-27 32.5 9.5)" fill="#ffd400" stroke="#22323d" stroke-width="2.4"/>
+    <circle cx="20" cy="31" r="11.5" fill="#ffa03d" stroke="#22323d" stroke-width="2.8"/>
+    <circle cx="16" cy="30" r="2.1" fill="#22323d"/><circle cx="24" cy="30" r="2.1" fill="#22323d"/>
+    <path d="M14.5 35 Q20 37.6 25.5 35" stroke="#22323d" stroke-width="1.8" fill="none" opacity=".6"/>
+  </symbol>
+
+  <symbol id="p-pouncer">
+    <path d="M13 25 L6 30 L3 36 M16 29 L12 34 L11.5 38 M27 25 L34 30 L37 36 M24 29 L28 34 L28.5 38" stroke="#22323d" stroke-width="3.2" stroke-linecap="round" fill="none"/>
+    <circle cx="20" cy="19" r="11" fill="#b06bff" stroke="#22323d" stroke-width="2.8"/>
+    <circle cx="15.5" cy="15.5" r="2.3" fill="#22323d"/><circle cx="24.5" cy="15.5" r="2.3" fill="#22323d"/>
+    <circle cx="13" cy="20.6" r="1.4" fill="#22323d"/><circle cx="27" cy="20.6" r="1.4" fill="#22323d"/>
+    <path d="M16.6 27.6 L18.2 24.4 L19.4 27.6 L20.6 24.4 L22.2 27.6" stroke="#fff" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+  </symbol>
+
+  <symbol id="p-thunder">
+    <path d="M9 31 Q4 31 4 26 Q4 21 9.5 21 Q10 14 17 14 Q22 14 24.5 18 Q28 16 31 19 Q35 20 35 25.5 Q35 31 30 31 Z" fill="#4fc3ff" stroke="#22323d" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M20 4 L15 14 L18.6 14 L17 21 L25 10 L21 10 Z" fill="#fff" stroke="#22323d" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M14 28 L17.5 25.6 L20 28 L22.5 25.6 L26 28" stroke="#22323d" stroke-width="2" fill="none" stroke-linejoin="round"/>
+    <circle cx="15.6" cy="24" r="2" fill="#22323d"/><circle cx="24.4" cy="24" r="2" fill="#22323d"/>
+  </symbol>
+
+  <symbol id="p-bulwark">
+    <path d="M11 8 H37 Q40 8 40 12 V28 Q40 37 24 42 Q8 37 8 28 V12 Q8 8 11 8 Z" fill="#8fa4b8" stroke="#22323d" stroke-width="3.2" stroke-linejoin="round"/>
+    <path d="M13 16 H35 V29 Q35 33.5 24 37 Q13 33.5 13 29 Z" fill="#22323d" opacity=".16"/>
+    <circle cx="16" cy="19" r="1.9" fill="#22323d" opacity=".45"/><circle cx="32" cy="19" r="1.9" fill="#22323d" opacity=".45"/>
+    <path d="M17.5 29.5 Q24 36.6 30.5 29.5 Z" fill="#22323d"/>
+    <path d="M19.8 30.2 L21.2 33.1 L22.6 30.2 Z" fill="#fff"/>
+    <path d="M25.4 30.2 L26.8 33.1 L28.2 30.2 Z" fill="#fff"/>
+    <circle cx="18" cy="12" r="1.9" fill="#22323d"/><circle cx="30" cy="12" r="1.9" fill="#22323d"/>
+  </symbol>
+
+  <symbol id="p-stalker">
+    <polygon points="9,17 8,2 19,12" fill="#ff3d6e" stroke="#22323d" stroke-width="2.4" stroke-linejoin="round"/>
+    <polygon points="31,17 32,2 21,12" fill="#ff3d6e" stroke="#22323d" stroke-width="2.4" stroke-linejoin="round"/>
+    <circle cx="20" cy="23" r="12" fill="#ff3d6e" stroke="#22323d" stroke-width="2.8"/>
+    <path d="M13 24 Q20 32 27 24 Z" fill="#22323d"/>
+    <path d="M18.2 27.8 H22.2 Q22.6 31.8 20.2 32 Q17.8 31.8 18.2 27.8 Z" fill="#ff8fb0" stroke="#22323d" stroke-width="1.2"/>
+    <circle cx="15.5" cy="20" r="2.3" fill="#22323d"/><circle cx="24.5" cy="20" r="2.3" fill="#22323d"/>
+    <path d="M11.4 16.6 L16 18.6 M28.6 16.6 L24 18.6" stroke="#22323d" stroke-width="1.8" stroke-linecap="round"/>
+    <path d="M1.5 18 H5.5 M.5 24 H4.5 M2.5 30 H5.5" stroke="#22323d" stroke-width="1.6" stroke-linecap="round" opacity=".4"/>
+  </symbol>
+
+  <symbol id="p-flame">
+    <path d="M29.5 17 Q35.5 13.5 34.8 20 Q34.2 25 29.8 26 Z" fill="#ff5a1f" stroke="#22323d" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M10.5 21 Q4.6 22.8 5.2 16.4 Q5.8 12 10.4 15.6 Z" fill="#ff5a1f" stroke="#22323d" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M14.4 33.4 Q12 38.6 16.6 37.8 Q19.4 37.2 19.8 33.8 Z" fill="#ff5a1f" stroke="#22323d" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M25.6 33.4 Q28 38.6 23.4 37.8 Q20.6 37.2 20.2 33.8 Z" fill="#ff5a1f" stroke="#22323d" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M20 2 C24.6 8.6 30.6 11.6 29.8 19.4 C29.2 23.6 26.8 25.6 27.2 29.2 C27.6 33.4 24.6 35.8 20 35.8 C15.4 35.8 12.4 33.4 12.8 29.2 C13.2 25.6 10.8 23.6 10.2 19.4 C9.4 11.6 15.4 8.6 20 2 Z" fill="#ff5a1f" stroke="#22323d" stroke-width="2.8" stroke-linejoin="round"/>
+    <path d="M20 12 C23.4 17.6 25.6 20.8 24.4 26 C23.6 29.6 20.6 31 18.4 29.4 C16.2 27.8 16.6 24.6 18 21.6 C18.8 19.6 19.4 16 20 12 Z" fill="#ffd166" opacity=".95"/>
+    <circle cx="16.4" cy="25" r="2" fill="#22323d"/><circle cx="23.6" cy="25" r="2" fill="#22323d"/>
+    <path d="M16.6 29.2 Q20 32 23.4 29.2" stroke="#22323d" stroke-width="2" fill="none" stroke-linecap="round"/>
+  </symbol>
+
+  <symbol id="p-player">
+    <circle cx="32" cy="32" r="22" fill="#00e0c0" stroke="#22323d" stroke-width="4"/>
+    <ellipse cx="32" cy="42" rx="12" ry="4" fill="#9cfff0" opacity=".4"/>
+    <ellipse cx="23" cy="22" rx="6.5" ry="4" fill="#fff" opacity=".6"/>
+    <polygon points="58,32 46,25 46,39" fill="#22323d"/>
+  </symbol>
+</defs></svg>
+
+<div class="wrap">
+  <header>
+    <h1>小怪辨识度改造 <em>· 造型语法</em></h1>
+    <p class="sub">
+      目标：不看名字、不看血条，也能在 0.2 秒内读出「它怎么打我」。
+      页面里的图形全部按游戏内贴图尺寸与 candy 主题配色绘制，用于确认造型方向；本页不改动任何游戏代码。
+    </p>
+    <div class="tagline">
+      <span class="tag pink">体形 = 大类</span>
+      <span class="tag blue">嘴型 = 攻击方式</span>
+      <span class="tag yellow">动作 = 行为签名</span>
+      <span class="tag">前摇 = 头顶图标</span>
+    </div>
+  </header>
+
+  <h2><span class="n">1</span>为什么现在认不出来</h2>
+  <p class="lead">贴图并不缺细节，缺的是「可读的差异」——细节都落在 2~4px 的尺度上，进入战斗画面就被特效吃掉了。</p>
+  <div class="diag">
+    <article>
+      <h3>同一张脸模板</h3>
+      <p>14 张怪图里有 7 张是「圆身 + 两只黑点眼 + 半透明外圈」，差异只剩耳朵、腿、闪电这类 2~4px 的小配件。</p>
+    </article>
+    <article>
+      <h3>颜色不是稳定信息</h3>
+      <p>每次启动 <b>driftTheme()</b> 会把整套敌人色相随机旋转 0~360°，同一只史莱姆今天绿明天紫；而红 / 橙 / 紫 / 青 又各有 2~3 只怪撞色。</p>
+    </article>
+    <article>
+      <h3>体型区间太挤</h3>
+      <p>按血量缩放后，常用怪实际显示在 44~65px，史莱姆与疾行者只差 2px；「硬不硬」只能靠血条。</p>
+    </article>
+    <article>
+      <h3>能力没有符号</h3>
+      <p>真正要躲的是 9 种机制（弹道 / 抛投 / 冲锋 / 瞬移 / 雷击 / 护盾 / 加速 / 爆炸 / 火环），但没有任何显式标记；前摇只有整体闪白，和受击闪白同源。</p>
+    </article>
+  </div>
+
+  <h2><span class="n">2</span>改造语法：四层信息，互不抢戏</h2>
+  <p class="lead">吃豆人的可读性来自「一个巨大的嘴 + 纯色块 + 粗描边」。这里把嘴变成攻击方式的读数器，体形负责分类，动作负责确认。</p>
+  <div class="grammar">
+    <div class="gbox">
+      <h3>体形 · 一眼归类</h3>
+      <div class="chips">
+        <span class="chip"><b>圆体</b> 基础近战</span>
+        <span class="chip"><b>幽灵体</b> 高速追击</span>
+        <span class="chip"><b>方块/盾体</b> 装甲</span>
+        <span class="chip"><b>楔形箭头</b> 直线冲锋</span>
+        <span class="chip"><b>云体</b> 瞬发雷</span>
+        <span class="chip"><b>火苗体</b> 范围灼烧</span>
+        <span class="chip"><b>炮塔体</b> 远程</span>
+        <span class="chip"><b>蛛体</b> 位移扑击</span>
+        <span class="chip"><b>箱体</b> 资源</span>
+      </div>
+    </div>
+    <div class="gbox">
+      <h3>脸与配件 · 读「怎么打我」</h3>
+      <div class="chips">
+        <span class="chip"><b>圆身 + 引线</b> 地雷（会炸）</span>
+        <span class="chip"><b>装甲板 + 铆钉</b> 头铁</span>
+        <span class="chip"><b>箭头体 + 双竖眼</b> 直线冲锋</span>
+        <span class="chip"><b>正面圆炮口</b> 平射</span>
+        <span class="chip"><b>上仰炮管</b> 抛投</span>
+        <span class="chip"><b>四眼 + 长足</b> 瞬移扑击</span>
+        <span class="chip"><b>云 + 闪电</b> 瞬发雷</span>
+        <span class="chip"><b>盾 + 咧嘴</b> 装甲冲锋</span>
+        <span class="chip"><b>火苗本体 + 火舌</b> 范围灼烧</span>
+        <span class="chip"><b>怒眉大嘴 + 速度线</b> 越追越快</span>
+      </div>
+    </div>
+    <div class="gbox">
+      <h3>动作签名 · 不动数值，只改表现</h3>
+      <div class="chips">
+        <span class="chip">史莱姆 挤压回弹</span>
+        <span class="chip">疾行者 身后速度线</span>
+        <span class="chip">自爆虫 引信随血量加速闪烁</span>
+        <span class="chip">冲锋兽 前摇后拉</span>
+        <span class="chip">法师兽 悬停浮动</span>
+        <span class="chip">投弹兽 炮管抬高</span>
+        <span class="chip">跃蛛 前摇蹲伏</span>
+        <span class="chip">雷电兽 前摇抖动</span>
+        <span class="chip">追击兽 速度线随追击时长变长</span>
+        <span class="chip">火焰兽 火环脉冲</span>
+      </div>
+    </div>
+    <div class="gbox">
+      <h3>前摇 · 统一成「头顶机制图标」</h3>
+      <div class="chips">
+        <span class="chip"><b>⟲</b> 跃蛛要瞬移</span>
+        <span class="chip"><b>⚡</b> 雷电兽要劈</span>
+        <span class="chip"><b>»</b> 冲锋 / 冲刺</span>
+        <span class="chip"><b>●</b> 法师兽要开火</span>
+        <span class="chip"><b>⌒</b> 投弹兽要抛投</span>
+        <span class="chip"><b>⛨</b> 盾牌兽要撞</span>
+        <span class="chip"><b>✷</b> 自爆虫将爆</span>
+      </div>
+      <p class="note" style="margin-top:10px">身体闪白只保留给「被我打中」，前摇改用图标 + 停顿 + 呼吸缩放，两类信息不再混用。</p>
+    </div>
+  </div>
+
+  <h2><span class="n">3</span>逐只改造对照</h2>
+  <p class="lead">左为当前贴图；右为改造后。下方「实际尺寸」按游戏内的显示缩放绘制，请重点看这一排是否还能区分。</p>
+  <div class="cards" id="cards"></div>
+
+  <h2><span class="n">4</span>混战辨识测试</h2>
+  <p class="lead">同样的站位、同样的密度，只替换贴图。测试标准：遮住名字时，能否在人群里立刻找到「正在蓄力的那只」和「这只很硬」。</p>
+  <div class="crowd-wrap">
+    <div class="crowd-panel">
+      <span class="cap">当前</span>
+      <div class="crowd" id="crowd-before"></div>
+    </div>
+    <div class="crowd-panel">
+      <span class="cap after">改造后</span>
+      <div class="crowd" id="crowd-after"></div>
+    </div>
+  </div>
+  <div class="legend" style="margin-top:10px">
+    <span><i style="background:#3ce96f"></i>圆形 / 幽灵 = 近战</span>
+    <span><i style="background:#35c2ff"></i>炮塔 = 远程</span>
+    <span><i style="background:#b06bff"></i>蛛体 = 位移</span>
+    <span><i style="background:#8fa4b8"></i>盾体 = 装甲</span>
+    <span><i style="background:#ff5a1f"></i>火焰 = 区域</span>
+  </div>
+
+  <h2><span class="n">5</span>落地节奏与风险</h2>
+  <p class="lead">全部改动集中在贴图生成与表现层，不碰数值、刷怪、碰撞与伤害结算。</p>
+  <table>
+    <thead>
+      <tr><th style="width:104px">阶段</th><th>改动内容</th><th style="width:180px">落点</th><th style="width:150px">风险 / 验收</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>P0 造型骨架</b></td>
+        <td>重画 14 张怪图：统一吃豆嘴 + 体形分类 + 粗描边；补嘴型 / 眼型 / 徽章的共用绘制小函数。</td>
+        <td>BootScene.drawTheme（12 段贴图代码）</td>
+        <td>纯绘制，贴图键不变；靠尺寸对照页确认</td>
+      </tr>
+      <tr>
+        <td><b>P1 读招信号</b></td>
+        <td>前摇改为头顶机制图标（复用现有 telegraph Graphics）；身体闪白只留给受击；加蹲伏 / 抖动 / 后拉等 3~4 种前摇姿势。</td>
+        <td>enemies.ts：tickWindup + drawTelegraphs</td>
+        <td>不新建每帧对象；补一张前摇参数表的单测</td>
+      </tr>
+      <tr>
+        <td><b>P2 动作签名</b></td>
+        <td>挤压、浮动、炮管抬起、速度线等循环动作，按 kind 查纯函数取偏移。</td>
+        <td>新增 enemyMotion(kind, t) 纯函数 + updateEnemies 叠加</td>
+        <td>340 敌同屏仅多几次三角函数；可单测</td>
+      </tr>
+      <tr>
+        <td><b>P3 颜色语义</b></td>
+        <td>敌人本体色只做 ±20° 轻微漂移，保留「红=危险 / 青=远程 / 紫=位移 / 钢灰=装甲」的稳定语义；主题差异交给描边、贴纸厚边、像素化表达。</td>
+        <td>theme.ts：driftTheme 增加锁定名单</td>
+        <td>会削弱「每次启动换色」的新鲜感，建议最后做或做成开关</td>
+      </tr>
+      <tr>
+        <td><b>P4 危险度编码</b></td>
+        <td>高威胁怪加断续警示环、描边加粗、显示缩放上限从 1.5 放宽到 1.7（只影响贴图大小，不影响碰撞半径）。</td>
+        <td>constants.ts + enemies.ts 绘制</td>
+        <td>不影响平衡；需确认大体型不会挡视野</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="note">
+    建议先做 P0 + P1 看效果：这两个阶段就能解决「认不出是什么怪」和「分不清在蓄力还是挨打」。
+    P3 会改变现有皮肤观感，单独确认后再动。所有阶段完成后按项目约定跑 <b>npm test / npm run lint / npm run build</b>，不靠开浏览器验收。
+  </p>
+</div>
+
+<script>
+  const ROWS = [
+    { name: '史莱姆', hp: '30 HP', vb: 40, px: 44, before: 'b-slime', after: 'b-slime', keep: true,
+      ability: '慢速直线靠近，只有接触伤害',
+      read: '沿用当前造型：圆身 + 呆萌眼睛已经足够识别，它只有接触伤害，不需要再加符号。' },
+    { name: '疾行者', hp: '40 HP', vb: 40, px: 46, before: 'b-runner', after: 'b-runner', keep: true,
+      ability: '高速追人，只有接触伤害',
+      read: '沿用当前造型：橙色三角剪影在人群里很跳，朝玩家旋转本身就是“冲过来”的读数。' },
+    { name: '重甲虫', hp: '100 HP', vb: 48, px: 64, before: 'b-tank', after: 'b-tank', keep: true,
+      ability: '慢速、血厚，只有接触伤害',
+      read: '沿用当前造型：方块 + 高光板已经是“硬”的直读，不用再看血条。' },
+    { name: '自爆虫', hp: '50 HP', vb: 32, px: 38, before: 'b-bomber', after: 'p-bomber',
+      ability: '死亡时原地爆炸，波及 90 半径',
+      read: '保持圆形本体，加一张脸和顶部引线：整体读起来像一颗地雷，靠近就知道会炸。' },
+    { name: '铁甲兽', hp: '230 HP', vb: 48, px: 74, before: 'b-brute', after: 'p-brute',
+      ability: '慢速、高血高伤近战',
+      read: '大圆身 + 胸口装甲板与铆钉（去掉肩甲）+ 獠牙横嘴，是普通怪里的重装。' },
+    { name: '冲锋兽', hp: '60 HP', vb: 40, px: 49, before: 'b-charger', after: 'p-charger',
+      ability: '蓄力 0.55 秒后直线冲锋 2.1 倍速',
+      read: '保留楔形箭头体，只留两只竖眼（去掉剪刀嘴）：靠轮廓表达冲刺，前摇时身体后拉。' },
+    { name: '法师兽', hp: '70 HP', vb: 44, px: 55, before: 'b-caster', after: 'p-caster',
+      ability: '保持距离，发射慢速直线弹',
+      read: '兜帽 + 正面圆炮口当嘴（内圈发光），不加头顶装饰；悬停浮动，炮口朝向就是弹道。' },
+    { name: '投弹兽', hp: '90 HP', vb: 44, px: 58, before: 'b-mortar', after: 'p-mortar',
+      ability: '保持更远，抛投延时爆炸的落点',
+      read: '上仰炮管 + 炮口金环 = 抛投，和法师兽的平射口直接区分开；开火前炮管再抬高 10°。' },
+    { name: '裂空跃蛛', hp: '170 HP', vb: 40, px: 59, before: 'b-pouncer', after: 'p-pouncer',
+      ability: '蓄力 0.5 秒后瞬移贴脸再扑击',
+      read: '四只眼 + 四条长节足 + 双螯，蜘蛛剪影；前摇时蹲伏、脚下出现虚线圆 = 要瞬移了。' },
+    { name: '雷电兽', hp: '140 HP', vb: 40, px: 55, before: 'b-thunder', after: 'p-thunder',
+      ability: '进圈瞬发雷击，没有可躲的弹体',
+      read: '云体 + 头顶闪电 + 锯齿嘴；前摇时高频抖动，是唯一“站着不动还在抖”的怪。' },
+    { name: '盾牌兽', hp: '800 HP', vb: 48, px: 79, before: 'b-bulwark', after: 'p-bulwark',
+      ability: '无前摇冲锋，撞伤 22',
+      read: '盾牌体遮住大半张脸 + 铆钉 + 一张露齿的嘴，最大体型；冲锋前盾面金属反光。' },
+    { name: '追击兽', hp: '260 HP', vb: 40, px: 62, before: 'b-stalker', after: 'p-stalker',
+      ability: '追得越久越快，最多 +42%',
+      read: '尖耳幽灵体 + 怒眉大嘴（去掉獠牙，保留舌头）+ 身后三条速度线；越追线越长。' },
+    { name: '火焰兽', hp: '340 HP', vb: 40, px: 65, before: 'b-flame', after: 'p-flame',
+      ability: '贴身火环烫伤 + 脚下熔渣',
+      read: '本体是一团火苗（🔥 轮廓）+ 内焰，四周是探出的火舌而不是圆形光晕；火环伤害用脚下火圈提示，不挂在怪身上。' },
+    { name: '宝箱虫', hp: '300 HP', vb: 40, px: 64, before: 'b-treasure', after: 'b-treasure', keep: true,
+      ability: '不会攻击，击杀掉落大量金币',
+      read: '保持现状：金色箱子已经和其他怪完全区分，不需要改。' },
+  ];
+
+  const cards = document.getElementById('cards');
+  cards.innerHTML = ROWS.map((r) => {
+    const pair = r.keep
+      ? `<div class="pair single">
+          <figure><svg class="sprite" viewBox="0 0 ${r.vb} ${r.vb}"><use href="#${r.before}"/></svg><figcaption>沿用当前</figcaption></figure>
+        </div>`
+      : `<div class="pair">
+          <figure><svg class="sprite" viewBox="0 0 ${r.vb} ${r.vb}"><use href="#${r.before}"/></svg><figcaption>当前</figcaption></figure>
+          <figure class="after"><svg class="sprite" viewBox="0 0 ${r.vb} ${r.vb}"><use href="#${r.after}"/></svg><figcaption>改造</figcaption></figure>
+        </div>`;
+    const actual = r.keep
+      ? `<svg style="width:${r.px}px;height:${r.px}px" viewBox="0 0 ${r.vb} ${r.vb}"><use href="#${r.before}"/></svg>`
+      : `<svg style="width:${r.px}px;height:${r.px}px" viewBox="0 0 ${r.vb} ${r.vb}"><use href="#${r.before}"/></svg>
+         <svg style="width:${r.px}px;height:${r.px}px" viewBox="0 0 ${r.vb} ${r.vb}"><use href="#${r.after}"/></svg>`;
+    return `
+    <article class="card">
+      <header><h3>${r.name}</h3><span class="meta">${r.hp} · ${r.ability}</span></header>
+      ${pair}
+      <div class="actual"><span>实际尺寸</span>${actual}</div>
+      <p class="read"><b>读法</b> ${r.read}</p>
+    </article>`;
+  }).join('');
+
+  /* ---------------- 混战测试：同一种子，只换贴图 ---------------- */
+  const SPAWN = [
+    ...Array(9).fill('slime'), ...Array(7).fill('runner'), ...Array(5).fill('tank'),
+    ...Array(4).fill('bomber'), ...Array(3).fill('brute'), ...Array(3).fill('charger'),
+    ...Array(3).fill('caster'), ...Array(2).fill('mortar'), ...Array(2).fill('pouncer'),
+    ...Array(2).fill('thunder'), 'bulwark', ...Array(2).fill('stalker'), 'flame',
+  ];
+  const SIZES = {
+    slime: [40, 44], runner: [40, 46], tank: [48, 64], bomber: [32, 38], brute: [48, 74],
+    charger: [40, 49], caster: [44, 55], mortar: [44, 58], pouncer: [40, 59], thunder: [40, 55],
+    bulwark: [48, 79], stalker: [40, 62], flame: [40, 65],
+  };
+  const ROTATE = new Set(['runner', 'charger', 'bulwark']);
+  // 这几只沿用当前贴图，混战里前后两张图完全一样
+  const KEEP = new Set(['slime', 'runner', 'tank', 'treasure']);
+  const seeded = (seed) => () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+
+  function place(seed) {
+    const rand = seeded(seed);
+    const list = [];
+    for (const kind of SPAWN) {
+      const [vb, px] = SIZES[kind];
+      let x = 0, y = 0, tries = 0;
+      do {
+        x = 30 + rand() * 940;
+        y = 26 + rand() * 378;
+        tries++;
+      } while (tries < 40 && (Math.hypot(x - 500, y - 215) < 92 || list.some((p) => Math.hypot(p.x - x, p.y - y) < 44)));
+      list.push({ kind, vb, px, x, y, rot: ROTATE.has(kind) ? rand() * 360 : 0 });
+    }
+    // 玩家固定站在正中
+    list.push({ kind: 'player', vb: 64, px: 62, x: 500, y: 215, rot: 0 });
+    return list;
+  }
+
+  function buildCrowd(el, prefix, placements) {
+    const w = el.clientWidth || 1000;
+    const k = w / 1000;
+    el.innerHTML = placements.map((p) => {
+      const size = p.px * k;
+      const left = p.x * k - size / 2;
+      const top = p.y * k - size / 2;
+      const id = p.kind === 'player' ? 'p-player' : `${prefix === 'b' || KEEP.has(p.kind) ? 'b' : 'p'}-${p.kind}`;
+      const rot = p.rot ? `transform:rotate(${p.rot.toFixed(0)}deg);` : '';
+      return `<svg viewBox="0 0 ${p.vb} ${p.vb}" style="left:${left.toFixed(1)}px;top:${top.toFixed(1)}px;width:${size.toFixed(1)}px;height:${size.toFixed(1)}px;${rot}"><use href="#${id}"/></svg>`;
+    }).join('');
+  }
+
+  const placements = place(20261214);
+  const beforeEl = document.getElementById('crowd-before');
+  const afterEl = document.getElementById('crowd-after');
+  const draw = () => {
+    buildCrowd(beforeEl, 'b', placements);
+    buildCrowd(afterEl, 'p', placements);
+  };
+  draw();
+  window.addEventListener('resize', draw);
+</script>
+</body>
+</html>

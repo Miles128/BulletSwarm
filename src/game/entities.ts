@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { PickupKind } from './drops';
-import type { AffixId, EvolutionEffects, WeaponDef, WeaponLevel } from './types';
+import type { EventKindId } from './rules';
+import type { AffixId, EnemyKind, EvolutionEffects, WeaponDef, WeaponLevel } from './types';
 
 export interface Enemy {
   spr: Phaser.GameObjects.Image;
@@ -13,13 +14,14 @@ export interface Enemy {
   /** 事件波次附加的伤害加成（普通刷怪为 0） */
   dmgBonus: number;
   radius: number;
-  kind: string;
+  kind: EnemyKind;
   xp: number;
   coins: number;
   slowUntil: number;
   slowMul: number;
   flashUntil: number;
-  orbitUntil: number;
+  /** 环形刀刃：上一次被刀锋扫到的帧序号，用于区分连续接触与新一次扫击 */
+  orbitTouchFrame: number;
   /** Boss 专用：砸地计时 */
   slamT: number;
   chargeT: number;
@@ -39,12 +41,20 @@ export interface Enemy {
   phase: number;
   /** Boss 存活时间（秒）与狂暴档位，用于反风筝提速 */
   aliveT: number;
+  /** Boss 普通远程攻击的发射倒计时（秒） */
+  bossAtkT: number;
   /** 冲锋剩余可二段次数与当前冲锋伤害倍率 */
   chargeChain: number;
   chargePower: number;
   contactCd: number;
   /** 玩家自带烫伤：下一次结算的倒计时（秒），离开贴身范围后清零 */
   burnT: number;
+  /** 扑击 / 冲锋结束后的硬直剩余时间（秒） */
+  recoverT: number;
+  /** 追击兽：持续贴身追击累计时间（秒），用于逐秒提速 */
+  huntT: number;
+  /** 火焰兽：贴身火环的跳伤计时（秒） */
+  auraT: number;
   /** 精英词缀：白板精英为 undefined */
   affix?: AffixId;
   /** Boss 序号（1 起，非 Boss 为 0）：第 2、3 只才使用陨石雨 / 旋光扫射 */
@@ -57,6 +67,17 @@ export interface Enemy {
   bigLockT: number;
   /** 冲刺拖尾发射间隔计时（迅捷词缀） */
   trailT: number;
+  /** 双生幻影：幻影位置、剩余时间、攻击计时、接触冷却与是否换位 */
+  twinX: number;
+  twinY: number;
+  twinT: number;
+  twinAtkT: number;
+  twinContactCd: number;
+  twinSwitch: boolean;
+  /** 双生幻影的贴图（跟随幻影位置移动，结束时回池） */
+  twinSpr?: Phaser.GameObjects.Image;
+  /** 幻影合击：前摇锁定的幻影坐标，释放时从这些点齐射 */
+  phantomPts: Array<{ x: number; y: number }>;
 }
 
 /** 敌方弹体：缓慢直线飞行，命中玩家或超时后回收 */
@@ -69,6 +90,71 @@ export interface EnemyProj {
   dmg: number;
   radius: number;
   life: number;
+  /** 首领弹体：时滞大招只吃一半减速 */
+  boss: boolean;
+  /** 追踪弹：每帧朝玩家转向，turn 为最大转向角速度（弧度 / 秒） */
+  homing?: boolean;
+  turn?: number;
+}
+
+/** 地面延迟危险区：Boss 裂隙 / 陨石 / 精英爆裂 / 地火喷口共用 */
+export interface BossHazard {
+  x: number;
+  y: number;
+  t: number;
+  dmg: number;
+  radius: number;
+  /** 从出现到引爆的总时长，用来画收缩圈 */
+  delay: number;
+  /** 落点与爆炸配色：裂隙红、陨石橙、爆裂跟词缀色 */
+  color: number;
+  /** 陨石会额外画一条从天而降的拖尾 */
+  meteor?: boolean;
+  /** 危险区形态：省略时按一次性爆炸处理 */
+  kind?: 'blast' | 'flame' | 'lightning' | 'lava' | 'poison' | 'boulder';
+  /** 地火喷口：火柱方向（生成时锁定）、长度与宽度 */
+  angle?: number;
+  length?: number;
+  width?: number;
+  /** 熔岩火墙：初始宽度与激活结束时扩张到的最大宽度 */
+  widthStart?: number;
+  widthMax?: number;
+  /** 地火喷口 / 毒雾：持续阶段时长、跳伤计时与间隔 */
+  duration?: number;
+  tickT?: number;
+  tickInterval?: number;
+  /** 地火喷口是否已经进入喷火阶段（只播一次点火特效） */
+  fired?: boolean;
+  /** 地火喷口：预警时锁定的起始角，以及整次事件统一的转向（+1 / -1） */
+  baseAngle?: number;
+  dir?: number;
+  /** 熔岩火墙：激活期间沿法线的漂移速度（带方向，负值反向） */
+  drift?: number;
+  /** 毒雾：起始半径与激活结束时的最大半径 */
+  radiusStart?: number;
+  radiusMax?: number;
+  /** 滚石：滚动速度、预警剩余时间与自转角度 */
+  vx?: number;
+  vy?: number;
+  warnT?: number;
+  spin?: number;
+  /** 火焰兽熔渣：复用圆形持续危险区，单独计数以限制同屏数量 */
+  slag?: boolean;
+}
+
+/** 事件预警落点：地火喷口额外记录锁定的火柱方向与转向 */
+export interface EventMark {
+  x: number;
+  y: number;
+  angle?: number;
+  dir?: number;
+}
+
+/** 事件预警：先显示 2.2 秒提示与落点，再真正刷怪 */
+export interface PendingEvent {
+  kind: EventKindId;
+  t: number;
+  marks: EventMark[];
 }
 
 export interface Proj {
@@ -96,10 +182,11 @@ export interface Proj {
   homing?: boolean;
   turn?: number;
   target?: Enemy;
-  /** 命中分裂：分裂出 3 枚追踪子弹，各自按 splitAoe 爆炸 */
-  split?: boolean;
-  splitDmg?: number;
-  splitAoe?: number;
+  /** 飞刀全穿透：沿直线打满射程，不再被任何目标消耗 */
+  pierceAll?: boolean;
+  /** 追踪导弹：首个目标伤害倍率与是否已消耗 */
+  firstHitMul?: number;
+  firstHitUsed?: boolean;
   /** 飞刀链杀：击杀后还能追向下一个目标的次数 */
   chainKill?: number;
   /** 追踪导弹：飞行蓄势计时与层数上限（每 0.5 秒 +1 层） */
@@ -117,8 +204,14 @@ export interface Proj {
   chainMul?: number;
   /** 伤害归属：命中造成的伤害计入发射这枚弹体的武器 */
   owner?: WeaponState;
+  /** 伤害特效强度系数（随伤害增大，用于拖尾与飞行粒子的尺寸） */
+  fxK?: number;
+  /** 飞行粒子的发射倒计时（秒） */
+  glowT?: number;
   /** 基础贴图名（不含主题前缀），切换皮肤时用来重建 */
   baseTex: string;
+  /** 进化无人机：拖尾加倍、额外撒金色星火，让金色尾迹更醒目 */
+  evoTrail?: boolean;
 }
 
 /** 金币掉落：与经验合并成同一件物品，拾取时同时结算金币与经验 */

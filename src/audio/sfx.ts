@@ -14,6 +14,9 @@ export type SfxName =
   | 'hurt'
   | 'dash'
   | 'explode'
+  | 'fireBoom'
+  | 'mineBoom'
+  | 'zapBurst'
   | 'elite'
   | 'event'
   | 'warning'
@@ -150,6 +153,24 @@ class Sfx {
       case 'explode':
         this.noise(0.26, 0.08);
         this.tone({ f: 96, to: 38, d: 0.3, type: 'sine', v: 0.07 });
+        break;
+      case 'fireBoom':
+        // 火球：低频轰鸣 + 长噪声，听感是「轰」而不是「叮」
+        this.noise(0.34, 0.075);
+        this.tone({ f: 78, to: 32, d: 0.36, type: 'sine', v: 0.08 });
+        this.tone({ f: 210, to: 90, d: 0.24, type: 'sawtooth', v: 0.03, delay: 0.02 });
+        break;
+      case 'mineBoom':
+        // 地雷：金属起爆「咔哒」+ 短爆，和火球的低频轰鸣区分
+        this.tone({ f: 720, to: 180, d: 0.07, type: 'square', v: 0.045 });
+        this.noise(0.14, 0.06);
+        this.tone({ f: 170, to: 46, d: 0.2, type: 'square', v: 0.05, delay: 0.03 });
+        break;
+      case 'zapBurst':
+        // 闪电末端：高频电流 + 短噪声，没有低频尾音
+        this.tone({ f: 1680, to: 520, d: 0.09, type: 'square', v: 0.04 });
+        this.tone({ f: 940, to: 260, d: 0.12, type: 'sawtooth', v: 0.026, delay: 0.03 });
+        this.noise(0.08, 0.04);
         break;
       case 'elite':
         this.tone({ f: 120, to: 70, d: 0.5, type: 'sawtooth', v: 0.045 });

@@ -8,6 +8,9 @@ import { THEME_BY_ID, loadTheme, syncDocumentTheme } from './game/theme';
 const theme = loadTheme();
 syncDocumentTheme(theme);
 
+// 粗指针设备（手机 / 平板）才显示方向盘与冲刺按钮，桌面端保持纯键盘
+if (window.matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+
 const ui = new Ui();
 
 const game = new Phaser.Game({

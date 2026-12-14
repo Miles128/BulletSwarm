@@ -1,0 +1,92 @@
+{
+  "costs": [
+    {
+      "id": "heavy",
+      "name": "贪婪",
+      "icon": "贪",
+      "type": "hp",
+      "enemyHp": 0.25
+    },
+    {
+      "id": "cruel",
+      "name": "残暴",
+      "icon": "暴",
+      "type": "attack",
+      "enemyDmg": 0.2
+    },
+    {
+      "id": "swift",
+      "name": "躁动",
+      "icon": "躁",
+      "type": "speed",
+      "enemySpeed": 0.1,
+      "bossSpeed": 0.05
+    },
+    {
+      "id": "frail",
+      "name": "脆化",
+      "icon": "脆",
+      "type": "other",
+      "playerHp": 0.2
+    },
+    {
+      "id": "slow",
+      "name": "迟缓",
+      "icon": "迟",
+      "type": "speed",
+      "playerAtkSpeed": -0.15
+    },
+    {
+      "id": "weighted",
+      "name": "沉重",
+      "icon": "沉",
+      "type": "speed",
+      "playerSpeed": -0.1
+    }
+  ],
+  "gains": [
+    {
+      "id": "power",
+      "name": "力量",
+      "icon": "力",
+      "type": "attack",
+      "playerDmg": 0.25
+    },
+    {
+      "id": "haste",
+      "name": "疾风",
+      "icon": "疾",
+      "type": "speed",
+      "playerAtkSpeed": 0.2
+    },
+    {
+      "id": "crit",
+      "name": "锐眼",
+      "icon": "锐",
+      "type": "attack",
+      "playerCrit": 0.3
+    },
+    {
+      "id": "fortune",
+      "name": "财欲",
+      "icon": "财",
+      "type": "other",
+      "coin": 0.1,
+      "xp": 0.1
+    },
+    {
+      "id": "mobility",
+      "name": "疾行",
+      "icon": "行",
+      "type": "speed",
+      "playerSpeed": 0.1
+    },
+    {
+      "id": "spring",
+      "name": "回春",
+      "icon": "春",
+      "type": "hp",
+      "playerRegen": 10
+    }
+  ]
+}

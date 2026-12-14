@@ -1,25 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
-  bossChaseSpeed,
-  bossEnrageTier,
   bossHp,
-  bossSkillDamage,
   circleRadiusMul,
-  chainHopMul,
-  comboCoinBonus,
-  comboXpBonus,
+  coinGain,
+  curseRegenTick,
+  damageFxIntensity,
+  dmgTakenAfterStack,
+  eliteEventCount,
   enemySize,
+  enemySpawnStats,
   enemyTable,
-  eliteAffixChance,
-  eventScaling,
-  maxedTracks,
+  forkTargets,
+  highThreatCap,
+  highThreatWeight,
+  homingTargetWins,
+  levelUpVitals,
+  lifestealAccrue,
+  lifestealCap,
+  lifestealHeal,
+  lifestealKillHeal,
   mergeEvolution,
-  nextBossPhase,
+  mineSpreadAngles,
   nextXp,
+  orbitContactNew,
   orbitRadiusMul,
-  pickEnemyKind,
-  rangedPressure,
-  rerollCost,
+  phantomRingPoints,
   resolveWeapon,
   rollDamage,
   sampleSpawnAngle,
@@ -27,31 +32,40 @@ import {
   spawnRate,
   spawnTuning,
   surroundCount,
-  threatLevel,
   threatScaling,
+  trackLevelSum,
+  turnToward,
+  twinSpawnPoint,
 } from './rules';
-import { ENEMY_GROWTH_RATE } from './constants';
-import type { WeaponDef, WeaponLevel } from './types';
+import {
+  BOSS_CONTACT_DMG,
+  ELITE_COINS,
+  ELITE_DMG,
+  ELITE_HP,
+  ELITE_RADIUS,
+  ELITE_SPEED,
+  ELITE_XP,
+  ENEMY_DISPLAY_SCALE,
+} from './constants';
+import { ENEMY_BY_ID } from './config';
+import type { EnemyDef, WeaponDef, WeaponLevel } from './types';
 
-describe('经验成长', () => {
-  it('20 级前按 22% + 4 指数递增', () => {
-    expect(nextXp(10, 1)).toBe(15);
-    expect(nextXp(15, 5)).toBe(21);
-    expect(nextXp(100, 12)).toBe(125);
+describe('诅咒回春节拍', () => {
+  it('5 秒一跳，未满 5 秒不回复', () => {
+    expect(curseRegenTick(0, 10, 2)).toEqual({ t: 2, heal: 0 });
+    expect(curseRegenTick(4.9, 10, 0.5).heal).toBe(10);
   });
 
-  it('20 级后改为等差增量，需求不再指数上涨', () => {
-    // 20 级起：当前需求 + 120 + 4 × 当前等级
-    expect(nextXp(962, 20)).toBe(1162);
-    expect(nextXp(5000, 40)).toBe(5280);
-    expect(nextXp(5000, 80)).toBe(5440);
-    // 同样是 5000 需求，等级从 40 涨到 80，增量只从 280 涨到 440，而不是翻倍再翻倍
-    expect(nextXp(5000, 80) - nextXp(5000, 40)).toBe(160);
+  it('一帧跨过多个节拍时按跳数累加', () => {
+    expect(curseRegenTick(0, 10, 11)).toEqual({ t: 1, heal: 20 });
+  });
+
+  it('没有回春层数时计时归零', () => {
+    expect(curseRegenTick(3, 0, 1)).toEqual({ t: 0, heal: 0 });
   });
 });
 
-describe('AOE 半径折算', () => {
-  it('AOE：射程 +10% 只放大半径 2.5%（提升量的 25%）', () => {
+describe('AOE 半径折算', () => {  it('AOE：射程 +10% 只放大半径 2.5%（提升量的 25%）', () => {
     expect(circleRadiusMul(1)).toBeCloseTo(1, 5);
     expect(circleRadiusMul(1.1)).toBeCloseTo(1.025, 5);
     expect(circleRadiusMul(1.5)).toBeCloseTo(1.125, 5);
@@ -80,92 +94,168 @@ describe('伤害结算', () => {
   });
 });
 
-describe('连杀加成', () => {
-  it('金币每 10 连 +10%，上限 100%', () => {
-    expect(comboCoinBonus(9)).toBe(0);
-    expect(comboCoinBonus(10)).toBeCloseTo(0.1);
-    expect(comboCoinBonus(100)).toBe(1);
-    expect(comboCoinBonus(300)).toBe(1);
+describe('减伤卡叠乘', () => {
+  it('每层把受伤倍率再乘 0.92', () => {
+    expect(dmgTakenAfterStack(1, 0.08)).toBeCloseTo(0.92, 5);
+    expect(dmgTakenAfterStack(0.92, 0.08)).toBeCloseTo(0.8464, 5);
   });
 
-  it('经验每 20 连 +5%，上限 50%', () => {
-    expect(comboXpBonus(19)).toBe(0);
-    expect(comboXpBonus(20)).toBeCloseTo(0.05);
-    expect(comboXpBonus(400)).toBe(0.5);
+  it('叠满 6 层为 0.92 的 6 次方，明显低于线性相加', () => {
+    let cur = 1;
+    for (let i = 0; i < 6; i++) cur = dmgTakenAfterStack(cur, 0.08);
+    expect(cur).toBeCloseTo(Math.pow(0.92, 6), 5);
+    expect(cur).toBeGreaterThan(1 - 0.08 * 6);
+  });
+
+  it('保留 0.1 下限，数据误配成 100% 以上也不会出现负伤害', () => {
+    expect(dmgTakenAfterStack(0.2, 1)).toBe(0.1);
+  });
+});
+
+describe('吸血结算', () => {
+  it('每秒回血上限为层数 × 最大生命的 1%', () => {
+    expect(lifestealCap(120, 1)).toBeCloseTo(1.2, 5);
+    expect(lifestealCap(120, 5)).toBeCloseTo(6, 5);
+    expect(lifestealCap(120, 8)).toBeCloseTo(9.6, 5);
+    expect(lifestealCap(300, 8)).toBeCloseTo(24, 5);
+  });
+
+  it('击杀回血：每层回复最大生命 0.25%，精英 / 首领按倍率加成', () => {
+    expect(lifestealKillHeal(120, 1)).toBeCloseTo(0.3, 5);
+    expect(lifestealKillHeal(120, 8)).toBeCloseTo(2.4, 5);
+    expect(lifestealKillHeal(120, 8, 2)).toBeCloseTo(4.8, 5);
+    expect(lifestealKillHeal(300, 8)).toBeCloseTo(6, 5);
+  });
+
+  it('额度按秒恢复且最多攒满 1 秒，长时间不挨打也不会攒出爆发', () => {
+    expect(lifestealAccrue(0, 10, 0.5)).toBeCloseTo(5, 5);
+    expect(lifestealAccrue(0, 10, 3)).toBeCloseTo(10, 5);
+    expect(lifestealAccrue(10, 10, 1)).toBeCloseTo(10, 5);
+  });
+
+  it('血池攒够 1 点才回血，且单次不超过剩余额度', () => {
+    expect(lifestealHeal(0.6, 10)).toEqual({ heal: 0, pool: 0.6, budget: 10 });
+    expect(lifestealHeal(3.4, 2.5)).toEqual({ heal: 2, pool: 0, budget: 0.5 });
+  });
+
+  it('额度打满时溢出血池直接丢弃，下次额度恢复不会瞬间爆发', () => {
+    expect(lifestealHeal(20, 6)).toEqual({ heal: 6, pool: 0, budget: 0 });
+  });
+
+  it('1 秒内高频击杀累计回血不超过上限', () => {
+    const maxHp = 300;
+    const cap = lifestealCap(maxHp, 8);
+    let pool = 0;
+    let budget = 0;
+    let healed = 0;
+    // 每 50 毫秒击杀一只、8 层吸血每次 6 点，累计 120 点，远超每秒 24 点上限
+    for (let i = 0; i < 20; i++) {
+      budget = lifestealAccrue(budget, cap, 0.05);
+      pool += lifestealKillHeal(maxHp, 8);
+      const tick = lifestealHeal(pool, budget);
+      pool = tick.pool;
+      budget = tick.budget;
+      healed += tick.heal;
+    }
+    expect(healed).toBeLessThanOrEqual(cap);
+    expect(healed).toBeGreaterThan(0);
+  });
+});
+
+describe('伤害特效强度', () => {
+  it('随伤害按对数增长并封顶，保证高伤更醒目但不无限膨胀', () => {
+    expect(damageFxIntensity(0)).toBeCloseTo(0.6);
+    expect(damageFxIntensity(30)).toBeLessThan(damageFxIntensity(240));
+    expect(damageFxIntensity(240)).toBeLessThan(damageFxIntensity(5000));
+    expect(damageFxIntensity(1e9)).toBe(1.8);
   });
 });
 
 describe('刷怪规则', () => {
-  it('按时间逐步解锁怪种', () => {
-    expect(enemyTable(0).map((r) => r.id)).toEqual(['slime']);
-    expect(enemyTable(13).map((r) => r.id)).toEqual(['slime', 'runner']);
-    expect(enemyTable(121).map((r) => r.id)).toContain('caster');
-    expect(enemyTable(151).map((r) => r.id)).toContain('charger');
-    expect(enemyTable(200)).toHaveLength(7);
-    expect(enemyTable(241).map((r) => r.id)).toContain('mortar');
-    expect(enemyTable(361)).toHaveLength(8);
-  });
-
-  it('权重抽取在边界也能落在正确怪种', () => {
-    expect(pickEnemyKind(0, () => 0.5)).toBe('slime');
-    expect(pickEnemyKind(13, () => 0.999)).toBe('runner');
-    expect(pickEnemyKind(200, () => 0.999)).toBe('brute');
-    expect(pickEnemyKind(241, () => 0.999)).toBe('mortar');
-  });
-
-  it('普通怪体型随血量 1/6 次方增长并收敛在区间内', () => {
-    expect(enemySize(30)).toBeCloseTo(1);
-    expect(enemySize(20)).toBeLessThan(1);
-    expect(enemySize(300)).toBeGreaterThan(enemySize(230));
-    expect(enemySize(230)).toBeGreaterThan(enemySize(100));
-    expect(enemySize(100000)).toBe(1.5);
-    expect(enemySize(1)).toBe(0.85);
-  });
-
-  it('刷怪节奏随 tier 收紧并在后期封顶', () => {
-    expect(spawnTuning(20).tier).toBe(2);
-    expect(spawnTuning(20).hpScale).toBeCloseTo(1.5 * (1 + ENEMY_GROWTH_RATE * (20 / 250 + 400 / 300000)));
-    expect(spawnTuning(600)).toMatchObject({ cap: 340, dmgAdd: 15 });
-    // 血量是单条二次曲线，整体 ×1.5 再按 1.5 倍速率抬升，10 分钟约 9.6 倍，没有 5 分钟斜率突变
-    expect(spawnTuning(600).hpScale).toBeCloseTo(
-      1.5 * (1 + ENEMY_GROWTH_RATE * (600 / 250 + 360000 / 300000))
-    );
-  });
-
-  it('合围数量随时间线性增长：5 分钟 40 只、10 分钟 60 只', () => {
-    expect(surroundCount(300)).toBe(40);
-    expect(surroundCount(600)).toBe(60);
-    expect(surroundCount(0)).toBe(20);
-    expect(surroundCount(450)).toBe(50);
-  });
-
-  it('周期事件随时间提高数量、生命与伤害', () => {
-    expect(eventScaling(0)).toEqual({ countMul: 1, hpMul: 1, dmgAdd: 0 });
-    const mid = eventScaling(300);
-    expect(mid.countMul).toBeCloseTo(1.5, 5);
-    expect(mid.hpMul).toBeCloseTo(1.25, 5);
-    expect(mid.dmgAdd).toBe(1);
-    const late = eventScaling(600);
-    expect(late.countMul).toBeCloseTo(2, 5);
-    expect(late.hpMul).toBeCloseTo(1.5, 5);
-    expect(late.dmgAdd).toBe(3);
-  });
-
-  it('血量增速平滑抬升，每分钟增量连续且不跳档', () => {
-    const hp = (t: number) => spawnTuning(t).hpScale;
-    let prevGain = hp(60) - hp(0);
-    for (let t = 120; t <= 600; t += 60) {
-      const gain = hp(t) - hp(t - 60);
-      expect(gain).toBeGreaterThan(prevGain);
-      // 每分钟增量缓慢变大，不会出现 5 分钟处 2 倍以上的突变
-      expect(gain / prevGain).toBeLessThan(1.25);
-      prevGain = gain;
+  it('每一级威胁都会改变开局怪种构成', () => {
+    for (let lv = 1; lv <= 20; lv++) {
+      expect(enemyTable(0, lv)).not.toEqual(enemyTable(0, lv - 1));
     }
+    const weight = (lv: number, id: string): number =>
+      enemyTable(0, lv).find((r) => r.id === id)?.w ?? 0;
+    const share = (lv: number, id: string): number => {
+      const table = enemyTable(0, lv);
+      const total = table.reduce((s, r) => s + r.w, 0);
+      return (table.find((r) => r.id === id)?.w ?? 0) / total;
+    };
+    // 高级怪绝对权重逐级走高、史莱姆占比逐级走低
+    expect(weight(20, 'brute')).toBeGreaterThan(weight(10, 'brute'));
+    expect(share(20, 'slime')).toBeLessThan(share(10, 'slime'));
   });
 
-  it('出怪速度平滑上升，没有翻倍或阶段跳变', () => {
-    expect(spawnRate(0)).toBeCloseTo(1);
-    expect(spawnRate(600)).toBeCloseTo(19);
+  it('高威胁怪只在跨局威胁达标后进池，并按超出等级继续加权', () => {
+    // 时间足够但威胁不足：新怪种不会出现
+    expect(enemyTable(600, 0).map((r) => r.id)).not.toContain('pouncer');
+    expect(enemyTable(600, 1).map((r) => r.id)).toContain('pouncer');
+    expect(enemyTable(600, 1).map((r) => r.id)).not.toContain('thunder');
+    expect(enemyTable(600, 5).map((r) => r.id)).toEqual(
+      expect.arrayContaining(['pouncer', 'thunder', 'bulwark', 'stalker', 'flame'])
+    );
+    const weight = (lv: number): number =>
+      enemyTable(600, lv).find((r) => r.id === 'pouncer')?.w ?? 0;
+    expect(weight(2)).toBeGreaterThan(weight(1));
+    // 超出 4 级后权重封顶，不再继续膨胀
+    expect(highThreatWeight(1, 1)).toBe(1);
+    expect(highThreatWeight(2, 1)).toBe(1.25);
+    expect(highThreatWeight(5, 1)).toBe(2);
+    expect(highThreatWeight(20, 1)).toBe(2);
+    expect(highThreatWeight(20, 0)).toBe(1);
+  });
+
+  it('每个威胁等级恰好新增一种高威胁怪', () => {
+    // 1~5 级逐级各多一只，6 级起不再新增（只继续提高出现权重）
+    const addedKinds = (lv: number): string[] => {
+      const prev = new Set(enemyTable(600, lv - 1).map((r) => r.id));
+      return enemyTable(600, lv)
+        .map((r) => r.id)
+        .filter((id) => !prev.has(id));
+    };
+    expect(addedKinds(1)).toEqual(['pouncer']);
+    expect(addedKinds(2)).toEqual(['thunder']);
+    expect(addedKinds(3)).toEqual(['bulwark']);
+    expect(addedKinds(4)).toEqual(['stalker']);
+    expect(addedKinds(5)).toEqual(['flame']);
+    expect(addedKinds(6)).toEqual([]);
+    expect(addedKinds(10)).toEqual([]);
+  });
+
+  it('高威胁怪同屏上限按同屏总上限折算', () => {
+    expect(highThreatCap(340)).toBe(85);
+    expect(highThreatCap(340, true)).toBe(102);
+    expect(highThreatCap(380, true)).toBe(114);
+    expect(highThreatCap(0)).toBe(0);
+    expect(highThreatCap(-5)).toBe(0);
+  });
+
+  it('turnToward 按最大角速度转向并处理跨越 ±π', () => {
+    expect(turnToward(0, 0.5, 1)).toBeCloseTo(0.5);
+    expect(turnToward(0, 1.5, 0.2)).toBeCloseTo(0.2);
+    expect(turnToward(0, -1.5, 0.2)).toBeCloseTo(-0.2);
+    // 从 3.0 转向 -3.0 应沿最短路径往 +π 方向转
+    expect(turnToward(3.0, -3.0, 0.2)).toBeCloseTo(3.2);
+    expect(turnToward(3.0, -3.0, 1)).toBeCloseTo(-3.0);
+  });
+
+  it('血量按分钟等比累乘，增速与 Boss 完全一致', () => {
+    const hp = (t: number) => spawnTuning(t).hpScale;
+    const step = hp(60) / hp(0);
+    expect(step).toBeGreaterThan(1);
+    // 每分钟乘同一个倍率：第 2 / 10 分钟分别是倍率的 2 / 10 次方
+    expect(hp(120) / hp(60)).toBeCloseTo(step, 5);
+    expect(hp(600) / hp(0)).toBeCloseTo(step ** 10, 5);
+    // 与 Boss 共用同一条增速曲线（Boss 血量取整后允许微小误差）
+    expect(step).toBeCloseTo(bossHp(60) / bossHp(0), 3);
+    expect(hp(600) / hp(0)).toBeCloseTo(bossHp(600) / bossHp(0), 3);
+  });
+
+  it('出怪速度平滑上升且后期收敛，没有翻倍或阶段跳变', () => {
+    // 二次项软饱和：最后一分钟的增量不再放大
+    expect(spawnRate(600) - spawnRate(540)).toBeLessThan(1);
     let prev = spawnRate(0);
     for (let t = 1; t <= 600; t += 1) {
       const cur = spawnRate(t);
@@ -228,8 +318,6 @@ describe('刷怪方向偏差', () => {
     // 一整局内既能出现「只压一侧」，也能出现「接近均匀」的时段
     expect(min).toBeLessThan(0.4);
     expect(max).toBeGreaterThan(0.7);
-    expect(spawnBias(0).spread).toBeCloseTo(0.9, 5);
-    expect(spawnBias(600).spread).toBeCloseTo(0.55, 5);
     let prev = spawnBias(0).spread;
     for (let t = 10; t <= 600; t += 10) {
       const cur = spawnBias(t).spread;
@@ -269,117 +357,82 @@ describe('刷怪方向偏差', () => {
   });
 });
 
-describe('远程压力成长', () => {
-  it('7 分钟前保持基础值，之后提升上限与弹速', () => {
-    expect(rangedPressure(419)).toEqual({ casterExtra: 0, cdMul: 1, projSpeedMul: 1 });
-    const late = rangedPressure(420);
-    expect(late.casterExtra).toBe(12);
-    expect(late.cdMul).toBeLessThan(1);
-    expect(late.projSpeedMul).toBeGreaterThan(1);
+describe('Boss 血量曲线', () => {
+  it('按分钟等比累乘，外部倍率直接乘在最终血量上', () => {
+    expect(bossHp(0)).toBeGreaterThan(0);
+    const step = bossHp(60) / bossHp(0);
+    expect(step).toBeGreaterThan(1);
+    // 每分钟乘同一个倍率，3 分钟正好是倍率的 3 次方
+    expect(bossHp(120) / bossHp(60)).toBeCloseTo(step, 2);
+    expect(bossHp(540) / bossHp(360)).toBeCloseTo(step ** 3, 2);
+    // 外部倍率（诅咒 / 威胁）直接乘在最终血量上
+    expect(bossHp(180, 1.5) / bossHp(180)).toBeCloseTo(1.5, 3);
   });
 });
 
-describe('Boss 追击', () => {
-  it('远距离 1.4 倍、贴身 1 倍，中间线性过渡', () => {
-    expect(bossChaseSpeed(210, 1, 0)).toBeCloseTo(210);
-    expect(bossChaseSpeed(210, 1, 220)).toBeCloseTo(210);
-    expect(bossChaseSpeed(210, 1, 650)).toBeCloseTo(252);
-    expect(bossChaseSpeed(210, 1, 1080)).toBeCloseTo(294);
-    // 超过远阈值后不再继续提速
-    expect(bossChaseSpeed(210, 1, 2500)).toBeCloseTo(294);
-    // 跨局威胁只放大整体强度，贴身基准仍是 1 倍
-    expect(bossChaseSpeed(210, 1.2, 0)).toBeCloseTo(252);
-    // 首领序号越高，远距离追击上限越高（反风筝）
-    expect(bossChaseSpeed(210, 1, 1080, 3)).toBeCloseTo(210 * 1.54);
+describe('追踪弹索敌优先级', () => {
+  it('Boss 在场时即使更远也优先锁定 Boss', () => {
+    expect(homingTargetWins(true, 300 ** 2, false, 40 ** 2)).toBe(true);
+    expect(homingTargetWins(false, 40 ** 2, true, 300 ** 2)).toBe(false);
   });
 
-  it('Boss 血量每过 1 分钟累乘 33%', () => {
-    expect(bossHp(0)).toBe(3000);
-    expect(bossHp(120) / bossHp(60)).toBeCloseTo(1.33, 2);
-    expect(bossHp(180) / bossHp(60)).toBeCloseTo(1.33 ** 2, 2);
-    expect(bossHp(540)).toBeGreaterThan(bossHp(360) * 2);
-    // 外部倍率（诅咒 / 威胁）直接乘在最终血量上
-    expect(bossHp(180, 1.5) / bossHp(180)).toBeCloseTo(1.5, 3);
-    // 首领序号额外成长：第 2 只 +10%，第 3 只 +20%
-    expect(bossHp(180, 1, 2) / bossHp(180, 1, 1)).toBeCloseTo(1.1, 3);
-    expect(bossHp(180, 1, 3) / bossHp(180, 1, 1)).toBeCloseTo(1.2, 3);
+  it('同为 Boss 或同为普通敌人时取更近的那个', () => {
+    expect(homingTargetWins(false, 90 ** 2, false, 100 ** 2)).toBe(true);
+    expect(homingTargetWins(false, 120 ** 2, false, 100 ** 2)).toBe(false);
+    expect(homingTargetWins(true, 90 ** 2, true, 100 ** 2)).toBe(true);
+    expect(homingTargetWins(true, 120 ** 2, true, 100 ** 2)).toBe(false);
   });
 
-  it('Boss 技能伤害随首领序号与局内时间成长', () => {
-    expect(bossSkillDamage(20, 1, 0)).toBe(20);
-    expect(bossSkillDamage(20, 1, 600)).toBe(28);
-    expect(bossSkillDamage(20, 3, 540)).toBe(34);
-    expect(bossSkillDamage(20, 3, 540)).toBeGreaterThan(bossSkillDamage(20, 1, 540));
-  });
-
-  it('Boss 存活 45 / 75 秒逐级进入狂暴', () => {
-    expect(bossEnrageTier(44)).toBe(0);
-    expect(bossEnrageTier(45)).toBe(1);
-    expect(bossEnrageTier(74)).toBe(1);
-    expect(bossEnrageTier(75)).toBe(2);
-  });
-
-  it('血量跌破 66% / 33% 逐级进入狂怒，最多两段', () => {
-    expect(nextBossPhase(1, 0)).toBe(0);
-    expect(nextBossPhase(0.66, 0)).toBe(1);
-    expect(nextBossPhase(0.4, 1)).toBe(1);
-    expect(nextBossPhase(0.33, 1)).toBe(2);
-    expect(nextBossPhase(0.1, 2)).toBe(2);
+  it('哨兵射程内首个候选直接入选', () => {
+    expect(homingTargetWins(false, 99 ** 2, false, 100 ** 2)).toBe(true);
+    expect(homingTargetWins(true, 99 ** 2, false, 100 ** 2)).toBe(true);
   });
 });
 
 describe('跨局威胁', () => {
-  it('每 3 局升 1 级，封顶 10 级', () => {
-    expect(threatLevel(0)).toBe(0);
-    expect(threatLevel(2)).toBe(0);
-    expect(threatLevel(3)).toBe(1);
-    expect(threatLevel(29)).toBe(9);
-    expect(threatLevel(30)).toBe(10);
-    expect(threatLevel(999)).toBe(10);
+  it('威胁只加生命、伤害与刷怪：任何等级都不提高敌人移速与金币收益', () => {
+    for (let lv = 0; lv <= 20; lv++) {
+      expect(threatScaling(lv).speed).toBe(1);
+      expect(threatScaling(lv).coin).toBe(1);
+    }
+    expect(threatScaling(10).hp).toBeCloseTo(2);
+    expect(threatScaling(10).dmg).toBeCloseTo(2);
+    expect(threatScaling(10).spawn).toBeCloseTo(1.5);
   });
 
-  it('威胁等级越高，敌人越强且金币经验收益越高', () => {
-    expect(threatScaling(0)).toEqual({ hp: 1, speed: 1, dmg: 1, coin: 1, xp: 1 });
-    const max = threatScaling(10);
-    expect(max.hp).toBeCloseTo(2);
-    expect(max.speed).toBeCloseTo(1);
-    expect(max.dmg).toBeCloseTo(2);
-    expect(max.coin).toBeCloseTo(2);
-    expect(max.xp).toBeCloseTo(1.5);
+  it('同屏上限硬顶抬到 500，10 分钟仍受时间曲线限制', () => {
+    expect(spawnTuning(600, 10).cap).toBe(380);
+    expect(spawnTuning(600, 40).cap).toBe(430);
+    expect(spawnTuning(1200, 40).cap).toBe(500);
   });
 
-  it('威胁只加生命与伤害：任何等级都不提高敌人移速', () => {
-    for (let lv = 0; lv <= 10; lv++) expect(threatScaling(lv).speed).toBe(1);
+  it('合围与多精英事件数量每级提高 5%', () => {
+    expect(surroundCount(600, 10)).toBe(Math.round(surroundCount(600, 0) * 1.5));
+    const base = eliteEventCount(600, 0);
+    expect(eliteEventCount(600, 4)).toBe(base + Math.round(base * 0.2));
+    expect(eliteEventCount(600, 100)).toBe(10);
   });
-});
 
-describe('重抽价格', () => {
-  it('每 5 级跳一档 +12，封顶 132', () => {
-    expect(rerollCost(1)).toBe(8);
-    expect(rerollCost(5)).toBe(8);
-    expect(rerollCost(6)).toBe(20);
-    expect(rerollCost(10)).toBe(20);
-    expect(rerollCost(11)).toBe(32);
-    expect(rerollCost(20)).toBe(44);
-    expect(rerollCost(60)).toBe(132);
-    expect(rerollCost(999)).toBe(132);
+  it('局内升级经验需求每级威胁提高 5%', () => {
+    expect(nextXp(1, 0)).toBe(23);
+    expect(nextXp(1, 4)).toBe(28);
+    expect(nextXp(10, 6)).toBe(Math.round(nextXp(10, 0) * 1.3));
+    // 非法 / 负数威胁按 0 级处理
+    expect(nextXp(1, -3)).toBe(nextXp(1, 0));
   });
-});
 
-describe('精英词缀概率', () => {
-  it('开局 30%，10 分钟 85%，之后不再提高', () => {
-    expect(eliteAffixChance(0)).toBeCloseTo(0.3);
-    expect(eliteAffixChance(300)).toBeCloseTo(0.575);
-    expect(eliteAffixChance(600)).toBeCloseTo(0.85);
-    expect(eliteAffixChance(900)).toBeCloseTo(0.85);
-    // 始终留有白板精英的可能，不会变成必带
-    expect(eliteAffixChance(600)).toBeLessThan(1);
+  it('每次升级固定 +2 生命上限并回复等量生命', () => {
+    // 满血升级：上限与当前生命同步 +2，仍然满血
+    expect(levelUpVitals(120, 120)).toEqual({ maxHp: 122, hp: 122 });
+    // 残血升级：同样回复 2 点，不会超过新上限
+    expect(levelUpVitals(120, 50)).toEqual({ maxHp: 122, hp: 52 });
+    expect(levelUpVitals(120, 121)).toEqual({ maxHp: 122, hp: 122 });
   });
 });
 
 describe('武器升级轨', () => {
   const def: WeaponDef = {
-    id: 'x',
+    id: 'dagger',
     name: 'x',
     icon: 'x',
     tag: 'x',
@@ -417,26 +470,67 @@ describe('武器升级轨', () => {
     expect(resolveWeapon(def, [0, 0, 0])).toBe(def.base);
   });
 
-  it('满级特效按已打满的轨数计数', () => {
-    expect(maxedTracks(def, [0, 0, 0])).toBe(0);
-    expect(maxedTracks(def, [3, 1, 1])).toBe(1);
-    expect(maxedTracks(def, [4, 1, 1])).toBe(2);
-    expect(maxedTracks(def, [4, 1, 2])).toBe(3);
+  it('进化门槛按三条轨合计等级计数', () => {
+    expect(trackLevelSum([0, 0, 0])).toBe(0);
+    expect(trackLevelSum([3, 1, 1])).toBe(5);
+    expect(trackLevelSum([4, 1, 1])).toBe(6);
+    expect(trackLevelSum([3, 3, 2])).toBe(8);
+    expect(trackLevelSum([4, 4, 4])).toBe(12);
+  });
+
+  it('扇角按级累加：90° 每级 +15°，四级到 150°', () => {
+    const arcDef: WeaponDef = {
+      ...def,
+      base: { ...def.base, arc: 90 },
+      tracks: [
+        {
+          id: 'arc',
+          name: '扇面扩展',
+          levels: [1, 2, 3, 4].map(() => ({ desc: '扇角 +15°', arcAdd: 15 })),
+        },
+      ],
+    };
+    expect(resolveWeapon(arcDef, [0]).arc).toBe(90);
+    expect(resolveWeapon(arcDef, [1]).arc).toBe(105);
+    expect(resolveWeapon(arcDef, [2]).arc).toBe(120);
+    expect(resolveWeapon(arcDef, [3]).arc).toBe(135);
+    expect(resolveWeapon(arcDef, [4]).arc).toBe(150);
   });
 });
 
-describe('连锁闪电跳数衰减', () => {
-  it('每跳在上跳基础上 ×0.8，不再有 45% 的伤害保底', () => {
-    expect(chainHopMul(0)).toBe(1);
-    expect(chainHopMul(1)).toBeCloseTo(0.8, 5);
-    expect(chainHopMul(3)).toBeCloseTo(0.512, 5);
-    expect(chainHopMul(11)).toBeLessThan(0.1);
+describe('布雷方位角', () => {
+  const norm = (a: number): number => ((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+
+  it('单颗雷方位角仍覆盖全圆（起点随机）', () => {
+    expect(mineSpreadAngles(1, () => 0.5)[0]).toBeCloseTo(Math.PI, 5);
+    expect(norm(mineSpreadAngles(1, () => 0)[0])).toBeCloseTo(0, 5);
   });
 
-  it('11 跳总倍率收敛到 5 倍以内（旧的线性衰减会到 7.2 倍）', () => {
-    let sum = 0;
-    for (let hop = 0; hop <= 11; hop++) sum += chainHopMul(hop);
-    expect(sum).toBeLessThan(5);
+  it('多颗雷按圆周均分：相邻夹角落在 0.75~1.25 个间隔内，不会重叠', () => {
+    const angles = mineSpreadAngles(5, () => 0.5);
+    const step = (Math.PI * 2) / 5;
+    for (let i = 0; i < angles.length; i++) {
+      const gap = norm(angles[(i + 1) % angles.length] - angles[i]);
+      expect(gap).toBeGreaterThan(step * 0.75);
+      expect(gap).toBeLessThan(step * 1.25);
+    }
+  });
+
+  it('抖动只改变角度不改变数量，距离随机由调用方叠加', () => {
+    expect(mineSpreadAngles(0)).toHaveLength(0);
+    for (const n of [2, 3, 4, 5]) expect(mineSpreadAngles(n).length).toBe(n);
+  });
+});
+
+describe('环形刀刃接触判定', () => {
+  it('同一段连续接触只结算一次', () => {
+    expect(orbitContactNew(0, 10)).toBe(true);
+    expect(orbitContactNew(10, 10)).toBe(false);
+    expect(orbitContactNew(10, 11)).toBe(false);
+  });
+
+  it('刀锋离开后再次扫到可以重新命中', () => {
+    expect(orbitContactNew(10, 12)).toBe(true);
   });
 });
 
@@ -464,6 +558,7 @@ describe('进化数值合并', () => {
       countAdd: 1,
       pierceAdd: 2,
       slowAdd: 0.8,
+      speedMul: 2,
     });
     expect(lv.dmg).toBe(15);
     expect(lv.cd).toBeCloseTo(0.8);
@@ -472,6 +567,161 @@ describe('进化数值合并', () => {
     expect(lv.pierce).toBe(3);
     expect(lv.slow).toBe(0.9);
     expect(lv.aoe).toBe(50);
-    expect(lv.speed).toBe(200);
+    expect(lv.speed).toBe(400);
+  });
+
+  it('进化专属规则字段落到武器数值上', () => {
+    const lv = mergeEvolution(base, {
+      pierceAll: 1,
+      spinMul: 1.5,
+      forkAdd: 3,
+      chainNoFalloff: 1,
+      homing: 1,
+      echoExtraAdd: 0.5,
+      firstHitMul: 1.5,
+    });
+    expect(lv.pierceAll).toBe(true);
+    expect(lv.spinMul).toBeCloseTo(1.5);
+    expect(lv.fork).toBe(3);
+    expect(lv.chainNoFalloff).toBe(true);
+    expect(lv.homing).toBe(true);
+    expect(lv.echoExtra).toBeCloseTo(0.5);
+    expect(lv.firstHitMul).toBeCloseTo(1.5);
+    // 未给规则字段时不应凭空出现
+    expect(lv.burst).toBeUndefined();
+    expect(mergeEvolution(base, { dmgMul: 1.1 }).pierceAll).toBeUndefined();
+  });
+});
+
+describe('分叉闪电选靶', () => {
+  it('优先用第一轮目标填满分叉', () => {
+    expect(forkTargets(['a', 'b', 'c'], ['x'], 3)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('第一轮不足时用备用目标按顺序补足，每道分叉落在不同敌人上', () => {
+    expect(forkTargets(['a'], ['b', 'c'], 3)).toEqual(['a', 'b', 'c']);
+    expect(forkTargets(['a', 'b'], ['c', 'd'], 3)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('周边没有可打目标时不再生成分叉', () => {
+    expect(forkTargets([], [], 3)).toEqual([]);
+    expect(forkTargets(['a'], [], 3)).toEqual(['a']);
+  });
+});
+
+describe('金币面额结算', () => {
+  it('无倍率与连杀时按原值取整，最少 1 金币', () => {
+    expect(coinGain(5, 1, 0)).toBe(5);
+    expect(coinGain(0.2, 1, 0)).toBe(1);
+  });
+
+  it('诅咒金币倍率直接乘算', () => {
+    expect(coinGain(10, 1.5, 0)).toBe(15);
+  });
+
+  it('连杀加成每 10 连 +10%，上限 +100%', () => {
+    expect(coinGain(10, 1, 10)).toBe(11);
+    expect(coinGain(10, 1, 55)).toBe(15);
+    expect(coinGain(10, 1, 200)).toBe(20);
+  });
+
+  it('金币倍率与连杀加成叠乘后再取整', () => {
+    expect(coinGain(10, 1.5, 20)).toBe(18);
+  });
+});
+
+describe('敌人生成数值推导', () => {
+  const slime = ENEMY_BY_ID.get('slime') as EnemyDef;
+  const { hpScale, dmgAdd } = spawnTuning(0);
+  const base = {
+    def: slime,
+    elapsed: 0,
+    hpMul: 1,
+    speedMul: 1,
+    playerSpeed: 200,
+  };
+
+  it('普通怪：血量吃成长与威胁倍率，伤害叠加固定加成', () => {
+    const s = enemySpawnStats({ ...base, kind: 'slime', elite: false });
+    expect(s.hp).toBe(Math.round(slime.hp * hpScale));
+    expect(s.speed).toBe(slime.speed);
+    expect(s.dmg).toBe(slime.dmg + dmgAdd);
+    expect(s.xp).toBe(slime.xp);
+    expect(s.coins).toBe(slime.coins);
+    expect(s.size).toBe(enemySize(slime.hp));
+    expect(s.radius).toBeCloseTo(slime.radius * s.size, 5);
+    expect(s.displayScale).toBeCloseTo(s.size * ENEMY_DISPLAY_SCALE, 5);
+  });
+
+  it('精英：替换基础数值、固定体型，并吃词缀移速倍率', () => {
+    const s = enemySpawnStats({ ...base, kind: 'slime', elite: true, affixSpeedMul: 1.2 });
+    expect(s.hp).toBe(Math.round(ELITE_HP * hpScale));
+    expect(s.speed).toBeCloseTo(ELITE_SPEED * 1.2, 5);
+    expect(s.dmg).toBe(ELITE_DMG + dmgAdd);
+    expect(s.radius).toBe(ELITE_RADIUS);
+    expect(s.xp).toBe(ELITE_XP);
+    expect(s.coins).toBe(ELITE_COINS);
+    expect(s.size).toBe(1.5);
+  });
+
+  it('首领：血量走时间成长，追击速度以玩家速度为基准，贴图不再额外放大', () => {
+    const s = enemySpawnStats({ ...base, kind: 'boss', elite: false, elapsed: 180, speedMul: 1.5 });
+    expect(s.hp).toBe(bossHp(180, 1));
+    expect(s.speed).toBe(300);
+    expect(s.dmg).toBe(BOSS_CONTACT_DMG);
+    expect(s.xp).toBe(300);
+    expect(s.coins).toBe(400);
+    expect(s.displayScale).toBe(s.size);
+  });
+
+  it('威胁倍率与事件增益叠乘在普通怪血量上', () => {
+    const s = enemySpawnStats({
+      ...base,
+      kind: 'slime',
+      elite: false,
+      hpMul: 2,
+      eventScale: { hpMul: 1.5, dmgAdd: 4 },
+    });
+    expect(s.hp).toBe(Math.round(slime.hp * hpScale * 2 * 1.5));
+    expect(s.dmg).toBe(slime.dmg + dmgAdd + 4);
+  });
+});
+
+describe('Boss 后期技能几何', () => {
+  it('幻影合击：三段幻影绕玩家均匀分布，半径与起始角可控', () => {
+    const pts = phantomRingPoints(100, 100, 3, 300, 0);
+    expect(pts).toHaveLength(3);
+    expect(pts[0].x).toBeCloseTo(400);
+    expect(pts[0].y).toBeCloseTo(100);
+    // 120° 间隔：第二、三个幻影落在圆周上且互相等距
+    expect(Math.hypot(pts[1].x - 100, pts[1].y - 100)).toBeCloseTo(300);
+    expect(Math.hypot(pts[2].x - 100, pts[2].y - 100)).toBeCloseTo(300);
+    expect(Math.hypot(pts[1].x - pts[2].x, pts[1].y - pts[2].y)).toBeCloseTo(300 * Math.sqrt(3));
+  });
+
+  it('双生幻影：生成在玩家移动方向的背面，距离夹在 320~560', () => {
+    // 玩家向右移动、首领在玩家上方：幻影出现在移动反向（左侧）
+    const pt = twinSpawnPoint(0, 0, 0, -400, 200, 0);
+    expect(pt.x).toBeCloseTo(-400);
+    expect(pt.y).toBeCloseTo(0);
+    // 首领正好挡在移动反方向时，幻影绕到侧后方，不会与首领叠在一起
+    const side = twinSpawnPoint(0, 0, -400, 0, 200, 0);
+    expect(Math.hypot(side.x, side.y)).toBeCloseTo(400);
+    expect(Math.hypot(side.x + 400, side.y)).toBeGreaterThanOrEqual(260);
+    // 首领距玩家很近时，幻影距离仍被抬到下限 320
+    const near = twinSpawnPoint(0, 0, -40, 0, 200, 0);
+    expect(Math.hypot(near.x, near.y)).toBeCloseTo(320);
+    // 首领离得很远时被压到上限 560
+    const far = twinSpawnPoint(0, 0, -2000, 0, 200, 0);
+    expect(Math.hypot(far.x, far.y)).toBeCloseTo(560);
+  });
+
+  it('双生幻影：玩家静止时沿首领到玩家的延长线生成，且不会贴住首领', () => {
+    const pt = twinSpawnPoint(0, 0, -400, 0, 0, 0);
+    expect(Math.hypot(pt.x, pt.y)).toBeCloseTo(400);
+    expect(pt.x).toBeGreaterThan(0);
+    // 首领与玩家几乎重合时兜底为最小距离，避免负距离
+    const same = twinSpawnPoint(10, 10, 10, 10, 0, 0);
+    expect(Math.hypot(same.x - 10, same.y - 10)).toBeCloseTo(320);
   });
 });

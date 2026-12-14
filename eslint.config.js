@@ -6,6 +6,6 @@ export default tseslint.config({ ignores: ['dist/**', 'node_modules/**'] }, ...t
   rules: {
     // 项目约定：strict 模式下不使用 any；未使用变量只提示，允许 _ 前缀占位
     '@typescript-eslint/no-explicit-any': 'error',
-    '@typescript-eslint/no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+    '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
   },
 });

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "frenzy",
+    "name": "狂暴",
+    "icon": "狂",
+    "desc": "20 秒内攻击速度 +150%",
+    "color": 16739179,
+    "duration": 20,
+    "value": 1.5
+  },
+  {
+    "id": "rush",
+    "name": "疾行",
+    "icon": "疾",
+    "desc": "8 秒内移动速度 +100%",
+    "color": 5495039,
+    "duration": 8,
+    "value": 1
+  },
+  {
+    "id": "ironwall",
+    "name": "铁壁",
+    "icon": "壁",
+    "desc": "30 秒内受到伤害 -50%，每 5 秒回复 10 点生命",
+    "color": 8118258,
+    "duration": 30,
+    "value": 0.5
+  },
+  {
+    "id": "smite",
+    "name": "天罚",
+    "icon": "罚",
+    "desc": "全屏轰击 300 基础伤害，随时间成长，首领只承受 50%",
+    "color": 16765286,
+    "duration": 0,
+    "value": 300
+  },
+  {
+    "id": "timelapse",
+    "name": "时滞",
+    "icon": "滞",
+    "desc": "6 秒内敌人与敌方弹体移速 -70%（首领减半）",
+    "color": 10980346,
+    "duration": 6,
+    "value": 0.7
+  },
+  {
+    "id": "sanctuary",
+    "name": "圣愈",
+    "icon": "愈",
+    "desc": "立即回满生命，获得 3 秒无敌，随后 10 秒每秒回复 5% 生命",
+    "color": 8116367,
+    "duration": 3,
+    "value": 1
+  },
+  {
+    "id": "execute",
+    "name": "处决",
+    "icon": "决",
+    "desc": "轰击场上生命最高的敌人，造成其最大生命 35% 的伤害",
+    "color": 12616956,
+    "duration": 0,
+    "value": 0.35
+  }
+]

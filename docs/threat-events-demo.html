@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>地形特殊事件 · 动态示意图</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: radial-gradient(1200px 800px at 18% -10%, #16213e 0%, #0b1020 55%, #070a14 100%);
+    color: #e8eefc;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  header { padding: 28px 32px 8px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: .02em; }
+  .sub { margin: 0 0 16px; color: #9fb0d0; font-size: 13px; line-height: 1.6; }
+  .control {
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 12px 16px; border-radius: 12px;
+    background: rgba(255,255,255,.04);
+    border: 1px solid rgba(255,255,255,.08);
+  }
+  .control label { font-size: 13px; color: #cfe0ff; white-space: nowrap; }
+  .control b { color: #4de2ff; font-size: 16px; font-variant-numeric: tabular-nums; }
+  input[type="range"] { width: 220px; accent-color: #4de2ff; }
+  .rule { color: #7f8fb0; font-size: 12px; line-height: 1.5; }
+  .rules {
+    display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap;
+    margin-top: 10px; padding: 10px 16px; border-radius: 12px;
+    background: rgba(255,255,255,.03);
+    border: 1px dashed rgba(255,255,255,.12);
+    color: #93a4c4; font-size: 12px;
+  }
+  .rules b { color: #cfe0ff; font-weight: 600; margin-right: 4px; }
+  .rules span.r { display: inline-flex; align-items: center; gap: 2px; }
+  main {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 18px;
+    padding: 18px 32px 40px;
+  }
+  .card {
+    background: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.02));
+    border: 1px solid rgba(255,255,255,.09);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0,0,0,.35);
+    transition: opacity .2s, filter .2s;
+  }
+  .card.locked { opacity: .42; filter: saturate(.45); }
+  .card h2 {
+    margin: 0; padding: 14px 16px 2px;
+    font-size: 16px; display: flex; align-items: center; gap: 8px;
+  }
+  .tag {
+    font-size: 11px; font-weight: 600; color: #0b1020;
+    background: #8ea6ff; padding: 2px 8px; border-radius: 99px;
+  }
+  .desc { margin: 2px 16px 8px; color: #93a4c4; font-size: 12px; min-height: 16px; }
+  .live {
+    margin: 0 16px 10px; color: #cfe0ff; font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  canvas {
+    display: block; width: 100%; aspect-ratio: 1440 / 900;
+    background: radial-gradient(600px 400px at 50% 45%, #0d1424 0%, #070b16 75%);
+    border-top: 1px solid rgba(255,255,255,.06);
+    border-bottom: 1px solid rgba(255,255,255,.06);
+  }
+  footer { padding: 0 32px 32px; color: #64748f; font-size: 12px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>地形特殊事件 · 动态示意</h1>
+  <p class="sub">五种地形事件的落点、预警与生效过程。拖动威胁等级可以直观看到尺寸与数量随等级成长。</p>
+  <div class="control">
+    <label>威胁等级 <b id="threatVal">6</b></label>
+    <input id="threat" type="range" min="2" max="15" step="1" value="6">
+    <span class="rule">每高出事件解锁等级 1 级：长度 / 半径 +5%、数量 +5%（小数部分按概率进位）</span>
+  </div>
+  <div class="rules">
+    <span class="r"><b>地火</b>环带 1.5~3 倍长度 · 间距 ≥ 0.5L · 偏折 0~45° · 单向转 180°</span>
+    <span class="r"><b>火墙</b>间距 = 长度 × 1.5</span>
+    <span class="r"><b>落雷</b>间距 2R · 落点 ≤ 5R</span>
+    <span class="r"><b>毒雾</b>间距 2R · 落点 ≤ 5R</span>
+    <span class="r"><b>滚石</b>间距 2R · 落点 ≤ 5R</span>
+  </div>
+</header>
+<main id="grid"></main>
+<footer>示意面板按等比缩放绘制，距离与尺寸遵循当前配置；玩家固定在场地中心。</footer>
+<script>
+/* ===================== 基础常量 ===================== */
+/* 以桌面常见窗口 1440×900 作为示意场地，避免面板过小导致看起来比实机更拥挤 */
+const FIELD_W = 1440;
+const FIELD_H = 900;
+const CX = FIELD_W / 2;
+const CY = FIELD_H / 2;
+const SHORT = Math.min(FIELD_W, FIELD_H);
+const TAU = Math.PI * 2;
+const DEG = Math.PI / 180;
+
+let threat = 6;
+
+const rand = (a, b) => a + Math.random() * (b - a);
+
+/** 尺寸倍率：每高出解锁等级 1 级 +5% */
+function sizeMul(unlock) {
+  return 1 + Math.max(0, threat - unlock) * 0.05;
+}
+
+/** 数量倍率 + 以小数部分为概率的随机取整 */
+function growthCount(base, unlock) {
+  const value = base * sizeMul(unlock);
+  const whole = Math.floor(value);
+  return whole + (Math.random() < value - whole ? 1 : 0);
+}
+
+/** 简化版 spreadMarks：方位均分，半径在区间内随机，尽量满足两两间距 */
+/** 均分圆周时相邻弦长不小于 gap 所需的最小半径（取消落点上限后由它决定半径） */
+function ringRadius(count, gap) {
+  const n = Math.max(2, count);
+  return gap / (2 * Math.sin(Math.PI / n));
+}
+
+/** 圆环带内随机撒点：角度与半径都随机，尽量满足间距（与游戏里 scatterMarks 一致） */
+function scatterMarks({ count, minR, maxR, gap, pinned = false }) {
+  const marks = [];
+  if (count <= 0) return marks;
+  if (pinned) marks.push({ x: 0, y: 0 });
+  while (marks.length < count) {
+    let best = { x: 0, y: 0 };
+    let bestGap = -Infinity;
+    for (let k = 0; k < 24; k++) {
+      const a = Math.random() * TAU;
+      const r = minR + Math.random() * (maxR - minR);
+      const x = Math.cos(a) * r;
+      const y = Math.sin(a) * r;
+      let minD = Infinity;
+      for (const m of marks) minD = Math.min(minD, Math.hypot(x - m.x, y - m.y));
+      if (minD >= gap) {
+        best = { x, y };
+        break;
+      }
+      if (minD > bestGap) {
+        bestGap = minD;
+        best = { x, y };
+      }
+    }
+    marks.push(best);
+  }
+  return marks;
+}
+
+function placeMarks({ count, minDist, maxDist, gap, baseAngle, pinned = false }) {
+  const pts = [];
+  const lo = Math.max(0, Math.min(minDist, maxDist));
+  const hi = Math.max(lo, maxDist);
+  const start = pinned ? 1 : 0;
+  if (pinned) pts.push({ x: 0, y: 0 });
+  const step = TAU / count;
+  for (let i = start; i < count; i++) {
+    const a = (baseAngle ?? 0) + i * step + rand(-0.12, 0.12);
+    let best = lo;
+    let bestScore = -Infinity;
+    for (let c = 0; c < 7; c++) {
+      const d = rand(lo, hi);
+      const x = Math.cos(a) * d;
+      const y = Math.sin(a) * d;
+      let score = Infinity;
+      for (const p of pts) score = Math.min(score, Math.hypot(x - p.x, y - p.y) - gap());
+      if (score >= 0) { best = d; break; }
+      if (score > bestScore) { bestScore = score; best = d; }
+    }
+    pts.push({ x: Math.cos(a) * best, y: Math.sin(a) * best });
+  }
+  return pts;
+}
+
+function updateLive(demo, text) {
+  if (demo.liveEl) demo.liveEl.textContent = text;
+}
+
+function drawPlayer(ctx, time, color) {  const r = 11 + Math.sin(time * 4) * 1.5;
+  ctx.save();
+  ctx.shadowBlur = 20;
+  ctx.shadowColor = color;
+  ctx.fillStyle = '#f2feff';
+  ctx.beginPath();
+  ctx.arc(CX, CY, r, 0, TAU);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = color + '88';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(CX, CY, r + 8 + Math.sin(time * 4) * 1.5, 0, TAU);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function withRot(ctx, x, y, angle, fn) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  fn();
+  ctx.restore();
+}
+
+/* ===================== 地火 · 喷口 ===================== */
+function setupFlame(d) {
+  const m = sizeMul(d.unlock);
+  const n = growthCount(11, d.unlock);
+  d.len = 140 * m;
+  d.wid = 32 * m;
+  // 环形带内随机撒点：距玩家 1.5L ~ 3L，间距不小于半个长度
+  d.ringR = d.len;
+  d.marks = scatterMarks({
+    count: n,
+    minR: d.len * 1.5,
+    maxR: d.len * 3,
+    gap: d.len * 0.5,
+  });
+  // 全部喷口统一顺时针或统一逆时针偏折与转向
+  const spin = Math.random() < 0.5 ? -1 : 1;
+  for (const p of d.marks) {
+    const toPlayer = Math.atan2(-p.y, -p.x);
+    const deflect = spin * Math.random() * (Math.PI / 4);
+    p.angle = toPlayer + deflect;
+    p.dir = spin;
+  }
+  updateLive(
+    d,
+    `本次 ${n} 个喷口 · 长 ${Math.round(d.len)} / 宽 ${Math.round(d.wid)} · 环带 ${Math.round(d.len * 1.5)}~${Math.round(d.len * 3)} · 间距 ≥ ${Math.round(d.len * 0.5)} · 偏折 0~45°（统一${spin > 0 ? '顺时针' : '逆时针'}转向 180°）· 前摇 0.75s`
+  );
+}
+
+function drawFlame(d) {
+  const ctx = d.ctx;
+  const warn = 0.75;
+  const active = 2.5;
+  const t = d.t;
+  for (const p of d.marks) {
+    const x = CX + p.x;
+    const y = CY + p.y;
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,120,60,.9)';
+    ctx.shadowBlur = 12;
+    ctx.shadowColor = 'rgba(255,120,60,.9)';
+    ctx.beginPath();
+    ctx.arc(x, y, 7, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+
+    if (t < warn) {
+      // 前摇不闪烁：静态铺出火柱覆盖区域，再画指向线
+      const pulse = 0.6;
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineWidth = d.wid;
+      ctx.strokeStyle = `rgba(255,120,60,${0.10 + pulse * 0.10})`;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(p.angle) * d.len, y + Math.sin(p.angle) * d.len);
+      ctx.stroke();
+      ctx.restore();
+      ctx.save();
+      ctx.setLineDash([10, 8]);
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = `rgba(255,158,94,${pulse})`;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.cos(p.angle) * d.len, y + Math.sin(p.angle) * d.len);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = `rgba(255,190,120,${pulse * 0.8})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, 13 + pulse * 5, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    } else if (t < warn + active) {
+      const elapsed = t - warn;
+      // 单向匀速转满 180° 后随事件一起消失
+      const angle = p.angle + p.dir * Math.PI * Math.min(1, elapsed / active);
+      const flick = 0.9 + 0.1 * Math.sin(elapsed * 30 + p.x);
+      withRot(ctx, x, y, angle, () => {
+        ctx.lineCap = 'round';
+        ctx.shadowBlur = 26;
+        ctx.shadowColor = 'rgba(255,120,50,.9)';
+        const g = ctx.createLinearGradient(0, 0, d.len, 0);
+        g.addColorStop(0, `rgba(255,86,40,${0.55 * flick})`);
+        g.addColorStop(0.45, `rgba(255,150,60,${0.95 * flick})`);
+        g.addColorStop(0.8, `rgba(255,224,130,${0.95 * flick})`);
+        g.addColorStop(1, 'rgba(255,240,180,0)');
+        ctx.strokeStyle = g;
+        ctx.lineWidth = d.wid;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(d.len, 0);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = `rgba(255,255,220,${0.9 * flick})`;
+        ctx.lineWidth = d.wid * 0.3;
+        ctx.beginPath();
+        ctx.moveTo(d.len * 0.08, 0);
+        ctx.lineTo(d.len * 0.9, 0);
+        ctx.stroke();
+      });
+    }
+  }
+  drawPlayer(ctx, d.time, '#ffb066');
+}
+
+/* ===================== 天雷 · 落雷 ===================== */
+function setupLightning(d) {
+  const m = sizeMul(d.unlock);
+  d.radius = 64 * m;
+  d.nextWave = 0;
+  d.bolts = [];
+  updateLive(
+    d,
+    `每波约 ${growthCount(6, d.unlock)} 圈 · 半径 ${Math.round(d.radius)} · 间距 ${Math.round(d.radius * 2)}（2R）· 落点 ≤ ${Math.round(d.radius * 5)} · 3 波`
+  );
+}
+
+function spawnLightningWave(d) {
+  const n = growthCount(6, d.unlock);
+  // 以玩家为中心 5R 内随机撒点，圈与圈保持 2R 间距
+  const pts = scatterMarks({
+    count: n,
+    minR: 0,
+    maxR: d.radius * 5,
+    gap: d.radius * 2,
+    pinned: true,
+  });
+  for (let i = 0; i < pts.length; i++) {
+    d.bolts.push({
+      x: pts[i].x + (i === 0 ? rand(-10, 10) : 0),
+      y: pts[i].y + (i === 0 ? rand(-10, 10) : 0),
+      born: d.t,
+      r: d.radius,
+    });
+  }
+}
+
+function stepLightning(d) {
+  d.bolts = d.bolts.filter((b) => d.t - b.born < 1.5);
+  while (d.nextWave < 3 && d.t >= d.nextWave) {
+    spawnLightningWave(d);
+    d.nextWave++;
+  }
+}
+
+function drawLightning(d) {
+  const ctx = d.ctx;
+  const warn = 0.55;
+  const flash = 0.18;
+  for (const b of d.bolts) {
+    const age = d.t - b.born;
+    const x = CX + b.x;
+    const y = CY + b.y;
+    if (age < warn) {
+      const p = age / warn;
+      ctx.save();
+      ctx.setLineDash([8, 7]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = `rgba(150,170,255,${0.5 + 0.4 * p})`;
+      ctx.beginPath();
+      ctx.arc(x, y, b.r, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(110,130,255,${0.08 + 0.14 * p})`;
+      ctx.fill();
+      ctx.restore();
+    } else if (age < warn + flash) {
+      const p = (age - warn) / flash;
+      ctx.save();
+      ctx.shadowBlur = 30;
+      ctx.shadowColor = '#9fb4ff';
+      ctx.fillStyle = `rgba(235,242,255,${0.85 * (1 - p * 0.55)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, b.r * (0.85 + 0.3 * p), 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(180,200,255,.95)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(x, y, b.r + 8, 0, TAU);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(230,240,255,.95)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(x, y - b.r * 0.9);
+      ctx.lineTo(x + 7, y - b.r * 0.3);
+      ctx.lineTo(x - 7, y + b.r * 0.1);
+      ctx.lineTo(x, y + b.r * 0.85);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const p = Math.min(1, (age - warn - flash) / 0.2);
+      ctx.save();
+      ctx.strokeStyle = `rgba(140,160,255,${0.45 * (1 - p)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x, y, b.r, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  drawPlayer(ctx, d.time, '#9fb4ff');
+}
+
+/* ===================== 熔岩 · 火墙 ===================== */
+function setupLava(d) {
+  const m = sizeMul(d.unlock);
+  d.len = 320 * m;
+  d.wid = 120 * m;
+  d.widMax = 200 * m;
+  const n = growthCount(4, d.unlock);
+  // 落点不设上限：半径由墙长与段数反推
+  const ringR = ringRadius(n, d.len * 1.5);
+  const pts = placeMarks({
+    count: n,
+    minDist: ringR,
+    maxDist: ringR * 1.3,
+    // 间距 = 墙长 × 1.5，避免多段墙首尾叠在一起
+    gap: () => d.len * 1.5,
+    baseAngle: Math.random() * TAU,
+  });
+  d.marks = pts.map((p) => {
+    const a = Math.atan2(p.y, p.x);
+    return {
+      x: p.x,
+      y: p.y,
+      angle: a + Math.PI / 2,
+      driftSign: Math.random() < 0.5 ? -1 : 1,
+      drift: 0,
+    };
+  });
+  updateLive(
+    d,
+    `本次 ${n} 段 · 长 ${Math.round(d.len)} · 宽 ${Math.round(d.wid)}→${Math.round(d.widMax)} · 间距 ${Math.round(d.len * 1.5)}`
+  );
+}
+
+function stepLava(d, dt) {
+  if (d.t > 0.65) {
+    for (const w of d.marks) w.drift += 140 * w.driftSign * dt;
+  }
+}
+
+function drawLava(d) {
+  const ctx = d.ctx;
+  const warn = 0.65;
+  const dur = 4.5;
+  const t = d.t;
+  for (const w of d.marks) {
+    const nx = Math.cos(w.angle + Math.PI / 2);
+    const ny = Math.sin(w.angle + Math.PI / 2);
+    const x = CX + w.x + nx * w.drift;
+    const y = CY + w.y + ny * w.drift;
+    if (t < warn) {
+      const pulse = 0.35 + 0.35 * Math.sin(t * 16 + w.x * 0.01);
+      ctx.save();
+      ctx.setLineDash([12, 9]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = `rgba(255,150,70,${pulse})`;
+      withRot(ctx, x, y, w.angle, () => {
+        ctx.strokeRect(-d.len / 2, -Math.max(20, d.wid * 0.32) / 2, d.len, Math.max(20, d.wid * 0.32));
+      });
+      ctx.setLineDash([]);
+      ctx.restore();
+    } else if (t < warn + dur) {
+      const p = (t - warn) / dur;
+      const wid = d.wid + (d.widMax - d.wid) * p;
+      const flick = 0.85 + 0.15 * Math.sin(t * 22 + w.x * 0.02);
+      ctx.save();
+      ctx.shadowBlur = 24;
+      ctx.shadowColor = 'rgba(255,80,60,.8)';
+      withRot(ctx, x, y, w.angle, () => {
+        const g = ctx.createLinearGradient(0, -wid / 2, 0, wid / 2);
+        g.addColorStop(0, 'rgba(255,70,60,0)');
+        g.addColorStop(0.28, `rgba(255,90,50,${0.85 * flick})`);
+        g.addColorStop(0.5, `rgba(255,205,90,${0.95 * flick})`);
+        g.addColorStop(0.72, `rgba(255,90,50,${0.85 * flick})`);
+        g.addColorStop(1, 'rgba(255,70,60,0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(-d.len / 2, -wid / 2, d.len, wid);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = `rgba(255,246,190,${0.9 * flick})`;
+        ctx.fillRect(-d.len / 2, -wid * 0.12, d.len, wid * 0.24);
+      });
+      ctx.restore();
+    }
+  }
+  drawPlayer(ctx, d.time, '#ff7a5c');
+}
+
+/* ===================== 毒雾 · 扩散 ===================== */
+function setupPoison(d) {
+  const m = sizeMul(d.unlock);
+  d.radius = 120 * m;
+  d.radiusMax = 240 * m;
+  const n = growthCount(6, d.unlock);
+  // 以玩家为中心 5R 内随机撒点，雾区之间保持 2R 间距
+  d.marks = scatterMarks({
+    count: n,
+    minR: 0,
+    maxR: d.radius * 5,
+    gap: d.radius * 2,
+    pinned: true,
+  });
+  updateLive(
+    d,
+    `本次 ${n} 片 · 半径 ${Math.round(d.radius)}→${Math.round(d.radiusMax)} · 间距 ${Math.round(d.radius * 2)}（2R）· 落点 ≤ ${Math.round(d.radius * 5)}`
+  );
+}
+
+function drawPoison(d) {
+  const ctx = d.ctx;
+  const warn = 0.55;
+  const dur = 6;
+  const t = d.t;
+  for (const p of d.marks) {
+    const x = CX + p.x;
+    const y = CY + p.y;
+    if (t < warn) {
+      const pulse = 0.35 + 0.4 * Math.sin(t * 18 + p.x * 0.02);
+      ctx.save();
+      ctx.setLineDash([10, 8]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = `rgba(110,255,150,${pulse})`;
+      ctx.beginPath();
+      ctx.arc(x, y, d.radius, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = `rgba(80,220,120,${0.06 + 0.08 * pulse})`;
+      ctx.fill();
+      ctx.restore();
+    } else if (t < warn + dur) {
+      // 扩张速度比原版快 80%
+      const prog = Math.min(1, ((t - warn) / dur) * 1.8);
+      const r = d.radius + (d.radiusMax - d.radius) * prog;
+      const g = ctx.createRadialGradient(x, y, r * 0.12, x, y, r);
+      g.addColorStop(0, 'rgba(90,255,150,.20)');
+      g.addColorStop(0.65, 'rgba(60,220,120,.14)');
+      g.addColorStop(1, 'rgba(40,190,100,.03)');
+      ctx.save();
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+      const rim = 0.45 + 0.3 * Math.sin(t * 6 + p.x * 0.02);
+      ctx.strokeStyle = `rgba(140,255,180,${rim})`;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([12, 10]);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+  }
+  drawPlayer(ctx, d.time, '#6dffa0');
+}
+
+/* ===================== 滚石 · 碾过 ===================== */
+function setupBoulder(d) {
+  const m = sizeMul(d.unlock);
+  d.radius = 56 * m;
+  d.speed = 305;
+  d.spawnDist = SHORT * 0.5 + 20;
+  d.travel = d.spawnDist * 2 + 240;
+  const n = growthCount(6, d.unlock);
+  // 以玩家为中心 5R 内随机撒点，瞄准点之间保持 2R 间距
+  const aims = scatterMarks({
+    count: n,
+    minR: 0,
+    maxR: d.radius * 5,
+    gap: d.radius * 2,
+  });
+  d.rocks = aims.map((p) => {
+    const len = Math.hypot(p.x, p.y) || 1;
+    const ux = p.x / len;
+    const uy = p.y / len;
+    return {
+      aimX: p.x,
+      aimY: p.y,
+      sx: p.x + ux * d.spawnDist,
+      sy: p.y + uy * d.spawnDist,
+      ux: -ux,
+      uy: -uy,
+      spin: Math.random() * TAU,
+    };
+  });
+  updateLive(
+    d,
+    `本次 ${n} 颗 · 半径 ${Math.round(d.radius)} · 瞄准点 ≤ ${Math.round(d.radius * 5)} · 间距 ${Math.round(d.radius * 2)}（2R）`
+  );
+}
+
+function drawBoulder(d) {
+  const ctx = d.ctx;
+  const warn = 0.45;
+  const t = d.t;
+  for (const r of d.rocks) {
+    const sx = CX + r.sx;
+    const sy = CY + r.sy;
+    if (t < warn) {
+      const pulse = 0.3 + 0.3 * Math.sin(t * 16 + r.sx * 0.01);
+      ctx.save();
+      ctx.setLineDash([12, 10]);
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = `rgba(220,180,120,${pulse})`;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + r.ux * d.travel, sy + r.uy * d.travel);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = `rgba(240,210,160,${pulse})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(CX + r.aimX, CY + r.aimY, 12 + pulse * 4, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      const k = (t - warn) * d.speed;
+      if (k > d.travel) continue;
+      const px = sx + r.ux * k;
+      const py = sy + r.uy * k;
+      // 拖尾
+      for (let j = 4; j >= 1; j--) {
+        const kt = k - j * 26;
+        if (kt < 0) continue;
+        const tx = sx + r.ux * kt;
+        const ty = sy + r.uy * kt;
+        ctx.save();
+        ctx.fillStyle = `rgba(180,140,100,${0.10 * (5 - j)})`;
+        ctx.beginPath();
+        ctx.arc(tx, ty, d.radius * (0.55 + 0.1 * j), 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
+      // 石体
+      ctx.save();
+      ctx.shadowBlur = 22;
+      ctx.shadowColor = 'rgba(200,160,110,.7)';
+      const g = ctx.createRadialGradient(
+        px - d.radius * 0.3, py - d.radius * 0.3, d.radius * 0.2,
+        px, py, d.radius
+      );
+      g.addColorStop(0, '#d8b98c');
+      g.addColorStop(0.55, '#a9805a');
+      g.addColorStop(1, '#5f4530');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(px, py, d.radius, 0, TAU);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+      // 旋转裂纹
+      ctx.strokeStyle = 'rgba(70,48,32,.75)';
+      ctx.lineWidth = 3;
+      const spin = r.spin + k * 0.02;
+      for (let j = 0; j < 3; j++) {
+        const a = spin + (j * TAU) / 3;
+        ctx.beginPath();
+        ctx.moveTo(px + Math.cos(a) * d.radius * 0.25, py + Math.sin(a) * d.radius * 0.25);
+        ctx.lineTo(px + Math.cos(a) * d.radius * 0.85, py + Math.sin(a) * d.radius * 0.85);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  drawPlayer(ctx, d.time, '#e2b98a');
+}
+
+/* ===================== 组装与主循环 ===================== */
+function createDemo({ name, sub, unlock, cycle, setup, step, draw }) {
+  return {
+    name,
+    sub,
+    unlock,
+    cycle,
+    canvas: document.createElement('canvas'),
+    ctx: null,
+    fit: null,
+    liveEl: null,
+    t: 0,
+    time: 0,
+    reset() {
+      this.t = 0;
+      setup(this);
+    },
+    update(dt) {
+      this.time += dt;
+      this.t += dt;
+      if (step) step(this, dt);
+      if (this.t >= this.cycle) {
+        this.t = 0;
+        setup(this);
+      }
+    },
+    draw() {
+      draw(this);
+    },
+  };
+}
+
+const demos = [
+  createDemo({
+    name: '地火 · 喷口',
+    sub: '预警线标出火柱方向，喷发后火焰左右摆动',
+    unlock: 2,
+    cycle: 5.2,
+    setup: setupFlame,
+    draw: drawFlame,
+  }),
+  createDemo({
+    name: '天雷 · 落雷',
+    sub: '雷圈锁定后逐波落下，首圈必定落在脚下',
+    unlock: 3,
+    cycle: 4.8,
+    setup: setupLightning,
+    step: stepLightning,
+    draw: drawLightning,
+  }),
+  createDemo({
+    name: '熔岩 · 火墙',
+    sub: '多段短墙错开生成，激活后变宽并沿法线漂移',
+    unlock: 4,
+    cycle: 6.6,
+    setup: setupLava,
+    step: stepLava,
+    draw: drawLava,
+  }),
+  createDemo({
+    name: '毒雾 · 扩散',
+    sub: '雾区持续扩张，首片落在脚下，尽快离开',
+    unlock: 5,
+    cycle: 8.2,
+    setup: setupPoison,
+    draw: drawPoison,
+  }),
+  createDemo({
+    name: '滚石 · 碾过',
+    sub: '从屏幕外切入，预警路径后直线碾过',
+    unlock: 6,
+    cycle: 5.8,
+    setup: setupBoulder,
+    draw: drawBoulder,
+  }),
+];
+
+const grid = document.getElementById('grid');
+for (const d of demos) {
+  const card = document.createElement('section');
+  card.className = 'card';
+  const h2 = document.createElement('h2');
+  h2.textContent = d.name;
+  const tag = document.createElement('span');
+  tag.className = 'tag';
+  tag.textContent = `Lv${d.unlock} 解锁`;
+  h2.appendChild(tag);
+  const desc = document.createElement('p');
+  desc.className = 'desc';
+  desc.textContent = d.sub;
+  const live = document.createElement('p');
+  live.className = 'live';
+  d.liveEl = live;
+  card.appendChild(h2);
+  card.appendChild(desc);
+  card.appendChild(live);
+  card.appendChild(d.canvas);
+  grid.appendChild(card);
+  d.card = card;
+}
+
+function fitDemo(d) {
+  const canvas = d.canvas;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const rect = canvas.getBoundingClientRect();
+  const w = Math.max(1, rect.width);
+  const h = Math.max(1, rect.height);
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  const k = Math.min(w / FIELD_W, h / FIELD_H);
+  d.fit = {
+    dpr,
+    k,
+    ox: (w - FIELD_W * k) / 2,
+    oy: (h - FIELD_H * k) / 2,
+  };
+  d.ctx = canvas.getContext('2d');
+  applyFit(d);
+}
+
+function applyFit(d) {
+  const f = d.fit;
+  d.ctx.setTransform(f.k * f.dpr, 0, 0, f.k * f.dpr, f.ox * f.dpr, f.oy * f.dpr);
+}
+
+function clearCanvas(d) {
+  d.ctx.setTransform(1, 0, 0, 1, 0, 0);
+  d.ctx.clearRect(0, 0, d.canvas.width, d.canvas.height);
+  applyFit(d);
+}
+
+function drawField(ctx) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,255,255,.05)';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0, 0, FIELD_W, FIELD_H);
+  ctx.restore();
+}
+
+const threatSlider = document.getElementById('threat');
+const threatValue = document.getElementById('threatVal');
+
+function syncThreat() {
+  threat = Number(threatSlider.value);
+  threatValue.textContent = String(threat);
+  for (const d of demos) {
+    d.reset();
+    d.card.classList.toggle('locked', threat < d.unlock);
+  }
+}
+
+threatSlider.addEventListener('input', syncThreat);
+
+function resizeAll() {
+  for (const d of demos) fitDemo(d);
+}
+
+window.addEventListener('resize', resizeAll);
+
+// 初始化
+syncThreat();
+resizeAll();
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  for (const d of demos) {
+    d.update(dt);
+    clearCanvas(d);
+    drawField(d.ctx);
+    d.draw();
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
