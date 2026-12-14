@@ -32,6 +32,8 @@ import { RARE_CARD_CHANCE } from '../game/rareCards';
 import type { UltimateDef } from '../game/types';
 import { DISABLED_WEAPONS } from '../game/upgrades';
 import { fmtNum } from './dom';
+import { mechanicSections } from './startMechanics';
+import type { DocSection } from './startMechanics';
 
 /** 武器基础数值的中文标签；未列出的扩展字段不展示 */
 const WEAPON_STAT_LABELS: Record<string, string> = {
@@ -122,170 +124,200 @@ const ULT_NAMES: Readonly<Record<number, string>> = {
 /** 数字展示：整数直出，小数最多两位 */
 const statVal = (v: number): string => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))));
 
-/** 武器卡：折叠展示基础数值与三条升级轨的全部等级效果；已停用武器在标签位注明 */
-const weaponCard = (def: (typeof WEAPONS)[number]): string => {
-  const stats = Object.entries(def.base)
-    .filter(([k, v]) => typeof v === 'number' && WEAPON_STAT_LABELS[k])
-    .map(
-      ([k, v]) => `<span class="wstat">${WEAPON_STAT_LABELS[k]} <b>${statVal(v as number)}</b></span>`
-    )
-    .join('');
-  const tracks = def.tracks
-    .map(
-      (t) => `<details class="wtrack">
-        <summary>${t.name}</summary>
-        ${t.levels
-          .map((lv, i) => `<div class="wlv"><i>Lv.${i + 1}</i><span>${lv.desc}</span></div>`)
-          .join('')}
-      </details>`
-    )
-    .join('');
-  const off = DISABLED_WEAPONS.has(def.id);
-  return `<details class="wcard">
-    <summary>
-      <span class="wicon">${def.icon}</span>
-      <span class="wname">${def.name}</span>
-      <span class="wtag">${off ? '已停用 · ' : ''}${def.tag}</span>
-    </summary>
-    <div class="wdesc">${def.desc}</div>
-    <div class="wbase">${stats}</div>
-    ${tracks}
-  </details>`;
-};
+/** 折叠卡：图鉴统一形态，默认收起，点开后看描述与数值 */
+const fold = (icon: string, name: string, tag: string, body: string): string => `<details class="fold">
+  <summary><span class="fi">${icon}</span>${name}${tag ? `<span class="ftag">${tag}</span>` : ''}</summary>
+  <div class="fbody">${body}</div>
+</details>`;
 
-/** 进化卡：显示来源武器与进化效果；来源武器已停用时一并注明 */
-const evoCard = (def: (typeof EVOLUTIONS)[number]): string => {
-  const weapon = WEAPONS.find((w) => w.id === def.weaponId);
-  const name = weapon?.name ?? def.weaponId;
-  return `<div class="ecard">
-    <div class="ehead"><b>${def.name}</b><span class="eid">${
-      DISABLED_WEAPONS.has(def.weaponId) ? `${name} · 已停用` : name
-    }</span></div>
-    <div class="etip">${def.desc}</div>
-  </div>`;
-};
+/** 折叠卡内部的数值条：键值对按顺序平铺 */
+const stats = (pairs: ReadonlyArray<readonly string[]>): string =>
+  `<div class="fstats">${pairs.map(([k, v]) => `<span>${k} <b>${v}</b></span>`).join('')}</div>`;
 
-/** 怪物图鉴卡：基础数值 + 行为速览 + 威胁 / 同屏限制 */
-const enemyCard = (def: (typeof ENEMIES)[number]): string => {
+/** 怪物折叠卡：基础数值 + 行为速览 + 威胁 / 同屏限制 */
+const enemyFold = (def: (typeof ENEMIES)[number]): string => {
   const tags = [
-    def.minThreat !== undefined ? `威胁 ≥${def.minThreat} 解锁` : '',
+    def.minThreat !== undefined ? `威胁 ≥${def.minThreat}` : '',
     def.maxOnScreen !== undefined ? `同屏 ≤${def.maxOnScreen}` : '',
   ]
     .filter(Boolean)
-    .map((t) => `<span class="etag">${t}</span>`)
+    .join(' · ');
+  return fold(
+    def.name.slice(0, 1),
+    def.name,
+    tags || (def.id === 'boss' ? '首领' : ''),
+    `${ENEMY_TIPS[def.id] ?? ''}${stats([
+      ['生命', fmtNum(def.hp)],
+      ['伤害', fmtNum(def.dmg)],
+      ['移速', String(Math.round(def.speed))],
+      ['经验', String(def.xp)],
+      ['金币', String(def.coins)],
+    ])}`
+  );
+};
+
+/** 武器折叠卡：基础数值与三条升级轨的全部等级效果；已停用武器在标签位注明 */
+const weaponFold = (def: (typeof WEAPONS)[number]): string => {
+  const base = stats(
+    Object.entries(def.base)
+      .filter(([k, v]) => typeof v === 'number' && WEAPON_STAT_LABELS[k])
+      .map(([k, v]) => [WEAPON_STAT_LABELS[k], statVal(v as number)] as const)
+  );
+  const tracks = def.tracks
+    .map(
+      (t) =>
+        `<div class="wtrack"><b class="wtname">${t.name}</b>${t.levels
+          .map((lv, i) => `<div class="wlv"><i>Lv.${i + 1}</i><span>${lv.desc}</span></div>`)
+          .join('')}</div>`
+    )
     .join('');
-  return `<div class="ecard">
-    <div class="ehead"><b>${def.name}</b><span class="eid">${def.id}</span></div>
-    <div class="etags">${tags}</div>
-    <div class="etip">${ENEMY_TIPS[def.id] ?? ''}</div>
-    <div class="estats">
-      <span>生命 <b>${fmtNum(def.hp)}</b></span>
-      <span>伤害 <b>${fmtNum(def.dmg)}</b></span>
-      <span>移速 <b>${Math.round(def.speed)}</b></span>
-      <span>经验 <b>${def.xp}</b></span>
-      <span>金币 <b>${def.coins}</b></span>
-    </div>
-  </div>`;
+  const off = DISABLED_WEAPONS.has(def.id);
+  return fold(def.icon, def.name, `${off ? '已停用 · ' : ''}${def.tag}`, `${def.desc}${base}${tracks}`);
 };
 
-/** 属性卡图鉴：属性、层数上限与等级门槛 */
-const upgradeCard = (def: (typeof UPGRADES)[number]): string => `<div class="ecard">
-    <div class="ehead"><b>${def.name}</b><span class="eid">${STAT_LABELS[def.stat] ?? def.stat} · ${def.max} 层</span></div>
-    <div class="etip">${def.desc}</div>
-  </div>`;
+/** 进化折叠卡：来源武器与进化效果，来源武器已停用时注明 */
+const evoFold = (def: (typeof EVOLUTIONS)[number]): string => {
+  const weapon = WEAPONS.find((w) => w.id === def.weaponId);
+  const name = weapon?.name ?? def.weaponId;
+  return fold(
+    weapon?.icon ?? '超',
+    def.name,
+    `源自 ${name}${DISABLED_WEAPONS.has(def.weaponId) ? ' · 已停用' : ''}`,
+    def.desc
+  );
+};
 
-/** 稀有卡图鉴：解锁威胁与叠层上限，未解锁置灰 */
-const rareCard = (def: (typeof RARE_CARDS)[number], level: number): string => {
+/** 属性卡折叠卡：属性、层数上限与等级门槛 */
+const upgradeFold = (def: (typeof UPGRADES)[number]): string =>
+  fold(def.name.slice(0, 1), def.name, `${STAT_LABELS[def.stat] ?? def.stat} · ${def.max} 层`, def.desc);
+
+/** 稀有卡折叠卡：解锁威胁与叠层上限，未解锁置灰 */
+const rareFold = (def: (typeof RARE_CARDS)[number], level: number): string => {
   const locked = level < def.unlockThreat;
-  return `<div class="ecard${locked ? ' locked' : ''}">
-    <div class="ehead"><b>${def.icon} ${def.name}</b><span class="eid">${
+  return `<details class="fold${locked ? ' locked' : ''}">
+    <summary><span class="fi">${def.icon}</span>${def.name}<span class="ftag">稀有 · ${
       def.maxStacks > 1 ? `最多 ${def.maxStacks} 层` : '唯一'
-    }</span></div>
-    <div class="etags"><span class="etag">威胁 Lv.${def.unlockThreat} 解锁</span><span class="etag">单张 ${(
-      RARE_CARD_CHANCE * 100
-    ).toFixed(1)}%</span></div>
-    <div class="etip">${def.desc}</div>
-  </div>`;
+    }</span></summary>
+    <div class="fbody">${def.desc}${stats([
+      ['解锁', `威胁 Lv.${def.unlockThreat}`],
+      ['概率', `${(RARE_CARD_CHANCE * 100).toFixed(1)}%`],
+    ])}</div>
+  </details>`;
 };
 
-/** 大招图鉴：效果与持续时间 */
-const ultEntry = (def: UltimateDef): string => `<div class="ecard">
-  <div class="ehead"><b>${def.icon} ${def.name}</b><span class="eid">${
-    def.duration > 0 ? `持续 ${def.duration} 秒` : '瞬发'
-  }</span></div>
-  <div class="etip">${def.desc}</div>
-</div>`;
+/** 大招折叠卡：效果与持续时间 */
+const ultFold = (def: UltimateDef): string =>
+  fold(def.icon, def.name, def.duration > 0 ? `持续 ${def.duration} 秒` : '瞬发', def.desc);
 
-/** 地形事件图鉴：解锁威胁与独立冷却 */
-const eventCard = (def: (typeof THREAT_EVENTS)[number]): string => `<div class="ecard">
-  <div class="ehead"><b>${def.label}</b><span class="eid">威胁 ≥${def.unlockThreat}</span></div>
-  <div class="etip">${def.sub}</div>
-  <div class="estats"><span>单事件冷却 <b>${def.cooldown} 秒</b></span></div>
-</div>`;
+/** 地形事件折叠卡：解锁威胁与独立冷却 */
+const eventFold = (def: (typeof THREAT_EVENTS)[number]): string =>
+  fold(def.label.slice(0, 1), def.label, `威胁 ≥${def.unlockThreat}`, `${def.sub}${stats([
+    ['单事件冷却', `${def.cooldown} 秒`],
+  ])}`);
 
-/** 图鉴页：首领、怪物、武器、进化、属性卡、稀有卡、大招、地形事件、词缀与诅咒 */
-export function codexPane(threatLv: number): string {
+/** 图鉴分节：首领、怪物、地形事件、武器、进化、卡牌、大招、词缀与诅咒 */
+export function codexSections(threatLv: number): DocSection[] {
   const monsters = ENEMIES.filter((e) => e.id !== 'boss');
   const bosses = ENEMIES.filter((e) => e.id === 'boss');
-  return `
-    <h3 class="mup-title">首领（${bosses.length}）</h3>
-    <p class="mech-p">首只 ${BOSS_TIMES[0] / 60} 分钟出现，之后每 ${
-      BOSS_ENDLESS_INTERVAL / 60
-    } 分钟再出一只。每多一只首领解锁 ${BOSS_ULT_PER_BOSS} 种专属大招，威胁每 +1 级再额外解锁 1 种；当前威胁 Lv.${threatLv} 下累计 ${
-      bossUnlockedSkillCount(1, threatLv)
-    } 种威胁额外大招。</p>
-    <div class="mech-grid">${bosses.map(enemyCard).join('')}
-      ${bossSkillGuides()
-        .map(
-          (s) =>
-            `<div class="ecard"><div class="ehead"><b>${s.name}</b><span class="eid">常驻</span></div><div class="etip">${s.desc}</div></div>`
-        )
-        .join('')}
-    </div>
-    <div class="mech-list">
-      ${BOSS_ULTIMATE_TIERS.map(
-        (skills, i) =>
-          `<div class="mech-row"><b>第 ${i + 2} 只首领</b><span>${skills
-            .map((s) => ULT_NAMES[s] ?? `技能 ${s}`)
-            .join('、')}</span></div>`
-      ).join('')}
-    </div>
-    <h3 class="mup-title">怪物图鉴（${monsters.length}）</h3>
-    <p class="mech-p">以下为基础数值，实际生命 / 伤害还会被时间、威胁与事件倍率放大。</p>
-    <div class="mech-grid">${monsters.map(enemyCard).join('')}</div>
-    <h3 class="mup-title">武器（${WEAPONS.length - DISABLED_WEAPONS.size} 可用 · 共 ${WEAPONS.length}）</h3>
-    <p class="mech-p">基础数值为 1 级状态；每把 ${WEAPONS[0].tracks.length} 条轨 × 每条 ${
-      WEAPONS[0].tracks[0].levels.length
-    } 级，展开可查看逐级效果。标注「已停用」的武器数据保留但不会进入卡池。</p>
-    <div class="mech-grid">${WEAPONS.map(weaponCard).join('')}</div>
-    <h3 class="mup-title">进化超武 · ${WEAPONS[0].tracks.length} 条轨合计 ${EVO_LEVELS_REQUIRED} 级自动进化（${
-      EVOLUTIONS.length - EVOLUTIONS.filter((e) => DISABLED_WEAPONS.has(e.weaponId)).length
-    } 可用）</h3>
-    <div class="mech-grid">${EVOLUTIONS.map(evoCard).join('')}</div>
-    <h3 class="mup-title">属性卡（${UPGRADES.length}）</h3>
-    <p class="mech-p">升级四选一与掉落即时卡共用这一套属性卡。</p>
-    <div class="mech-grid">${UPGRADES.map(upgradeCard).join('')}</div>
-    <h3 class="mup-title">稀有卡（${RARE_CARDS.length}）</h3>
-    <p class="mech-p">混在普通卡池里，每张卡的出现概率固定为 ${(
-      RARE_CARD_CHANCE * 100
-    ).toFixed(1)}%；不可叠的卡抽到后永久移出卡池，其他卡的概率不受影响。</p>
-    <div class="mech-grid">${RARE_CARDS.map((c) => rareCard(c, threatLv)).join('')}</div>
-    <h3 class="mup-title">大招（${ULTIMATES.length}）</h3>
-    <div class="mech-grid">${ULTIMATES.map(ultEntry).join('')}</div>
-    <h3 class="mup-title">地形事件（${THREAT_EVENTS.length}）</h3>
-    <div class="mech-grid">${THREAT_EVENTS.map(eventCard).join('')}</div>
-    <h3 class="mup-title">精英词缀</h3>
-    <div class="mech-grid">${AFFIXES.map(
-      (a) => `<div class="ecard">
-        <div class="ehead"><b>${a.name}</b><span class="eid">${a.id}</span></div>
-        <div class="etip">${a.desc}</div>
-      </div>`
-    ).join('')}</div>
-    <h3 class="mup-title">诅咒</h3>
-    <div class="mech-grid">${CURSES.map(
-      (c) => `<div class="ecard">
-        <div class="ehead"><b>${c.name}</b><span class="eid">最多 ${c.max} 层</span></div>
-        <div class="etip">${c.desc}</div>
-      </div>`
-    ).join('')}</div>`;
+  const usableEvo = EVOLUTIONS.length - EVOLUTIONS.filter((e) => DISABLED_WEAPONS.has(e.weaponId)).length;
+  return [
+    {
+      id: 'terrain',
+      title: '地形事件',
+      count: `${THREAT_EVENTS.length} 种 · 按威胁逐级解锁`,
+      note: '每个地形事件有各自的单事件冷却，触发后该条目在冷却期内不会被再次抽到。',
+      body: `<div class="cdx-grid">${THREAT_EVENTS.map(eventFold).join('')}</div>`,
+    },
+    {
+      id: 'boss',
+      title: '首领',
+      count: `首只 ${BOSS_TIMES[0] / 60} 分钟 · 之后每 ${BOSS_ENDLESS_INTERVAL / 60} 分钟`,
+      note: `第 3 只后询问是否结算。每多一只首领解锁 ${BOSS_ULT_PER_BOSS} 种专属大招，威胁每 +1 级再额外解锁 1 种；当前威胁 Lv.${threatLv} 下累计 ${bossUnlockedSkillCount(
+        1,
+        threatLv
+      )} 种威胁额外大招。`,
+      body: `<div class="cdx-grid">${bosses.map(enemyFold).join('')}${bossSkillGuides()
+        .map((s) => fold('招', s.name, '常驻', s.desc))
+        .join('')}</div>
+        <div class="mech-list">${BOSS_ULTIMATE_TIERS.map(
+          (skills, i) =>
+            `<div class="mech-row"><b>第 ${i + 2} 只首领</b><span>${skills
+              .map((s) => ULT_NAMES[s] ?? `技能 ${s}`)
+              .join('、')}</span></div>`
+        ).join('')}</div>`,
+    },
+    {
+      id: 'enemy',
+      title: '怪物',
+      count: `${monsters.length} 种`,
+      note: '以下为基础数值，实际生命 / 伤害还会被时间、威胁与事件倍率放大。',
+      body: `<div class="cdx-grid">${monsters.map(enemyFold).join('')}</div>`,
+    },
+    {
+      id: 'weapon',
+      title: '武器',
+      count: `${WEAPONS.length - DISABLED_WEAPONS.size} 可用 · 共 ${WEAPONS.length}`,
+      note: `基础数值为 1 级状态；每把 ${WEAPONS[0].tracks.length} 条轨 × 每条 ${WEAPONS[0].tracks[0].levels.length} 级，展开可查看逐级效果。标注「已停用」的武器数据保留但不会进入卡池。`,
+      body: `<div class="cdx-grid">${WEAPONS.map(weaponFold).join('')}</div>`,
+    },
+    {
+      id: 'evo',
+      title: '进化超武',
+      count: `${EVOLUTIONS.length} 条 · 可用 ${usableEvo}`,
+      note: `${WEAPONS[0].tracks.length} 条轨合计 ${EVO_LEVELS_REQUIRED} 级自动进化，不占卡牌位。`,
+      body: `<div class="cdx-grid">${EVOLUTIONS.map(evoFold).join('')}</div>`,
+    },
+    {
+      id: 'card',
+      title: '卡牌',
+      count: `属性 ${UPGRADES.length} · 稀有 ${RARE_CARDS.length}`,
+      note: '升级四选一与掉落即时卡共用这套属性卡；稀有卡混在普通卡池里，单张概率固定。',
+      body: `<h4 class="cdx-h4">属性卡</h4>
+        <div class="cdx-grid">${UPGRADES.map(upgradeFold).join('')}</div>
+        <h4 class="cdx-h4">稀有卡</h4>
+        <p class="mech-p">每张卡的出现概率固定为 ${(RARE_CARD_CHANCE * 100).toFixed(
+          1
+        )}%；不可叠的卡抽到后永久移出卡池，其他卡的概率不受影响。</p>
+        <div class="cdx-grid">${RARE_CARDS.map((c) => rareFold(c, threatLv)).join('')}</div>`,
+    },
+    {
+      id: 'ult',
+      title: '大招',
+      count: `${ULTIMATES.length} 种 · 每局 1 个`,
+      body: `<div class="cdx-grid">${ULTIMATES.map(ultFold).join('')}</div>`,
+    },
+    {
+      id: 'affix',
+      title: '精英词缀与诅咒',
+      count: `词缀 ${AFFIXES.length} · 诅咒 ${CURSES.length}`,
+      note: '精英词缀随时间提高出现概率，诅咒卡在升级面板里以负面代价换取强力收益。',
+      body: `<h4 class="cdx-h4">精英词缀</h4>
+        <div class="cdx-grid">${AFFIXES.map((a) => fold(a.name.slice(0, 1), a.name, '词缀', a.desc)).join('')}</div>
+        <h4 class="cdx-h4">诅咒</h4>
+        <div class="cdx-grid">${CURSES.map((c) =>
+          fold(c.icon, c.name, `诅咒 · 最多 ${c.max} 层`, c.desc)
+        ).join('')}</div>`,
+    },
+  ];
+}
+
+/** 资料页：机制分节 + 图鉴分节合成一套左侧锚点导航 */
+export function docsPane(threat: number): string {
+  const sections = [...mechanicSections(threat), ...codexSections(threat)];
+  return `<div class="codex-layout">
+    <nav class="codex-nav">${sections
+      .map(
+        (s, i) => `<button class="${i === 0 ? 'sel' : ''}" data-sec="${s.id}">${s.title}</button>`
+      )
+      .join('')}</nav>
+    <div class="codex-content">${sections
+      .map(
+        (s) => `<div class="cdx-sec" id="cdx-${s.id}" data-sec="${s.id}">
+          <h3>${s.title}${s.count ? `<span class="cnt">${s.count}</span>` : ''}</h3>
+          ${s.note ? `<p class="mech-p">${s.note}</p>` : ''}
+          ${s.body}
+        </div>`
+      )
+      .join('')}</div>
+  </div>`;
 }

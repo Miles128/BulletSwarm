@@ -1,15 +1,14 @@
-import { ACHIEVEMENTS } from '../game/config';
+import { ACHIEVEMENTS, WEAPONS } from '../game/config';
 import { achievementMaxedCount } from '../game/meta';
 import type { MetaProgress } from '../game/meta';
 import type { AchievementCategory, CharacterDef, UltimateDef } from '../game/types';
 import { ULTIMATE_MAX_CD_LEVEL, ultimateCdCost } from '../game/ultimates';
-import { threatProgress, ultimateCooldown } from '../game/rules';
+import { threatProgress, threatScaling, ultimateCooldown } from '../game/rules';
 import { ULT_UNLOCK_COST } from '../game/constants';
 import { sfx } from '../audio/sfx';
 import { fmtNum, fmtTime } from './dom';
 import { achievementsPane } from './startAchievements';
-import { codexPane } from './startCodex';
-import { mechanicsPane } from './startMechanics';
+import { docsPane } from './startCodex';
 import { upgradePane } from './startUpgrades';
 import type { Hud } from './hud';
 import type { Overlay } from './overlay';
@@ -28,10 +27,13 @@ export interface StartPanelHandlers {
   onUltSelect: (id: string) => void;
 }
 
-/** 开始页分栏 */
-type StartTab = 'play' | 'upgrade' | 'mechanics' | 'codex' | 'achievements';
+/** 开始页分栏：出战 / 强化 / 资料，成就从顶栏入口进入 */
+type StartTab = 'play' | 'upgrade' | 'docs' | 'achievements';
 
-/** 开始页：开始游戏、局外强化、机制、图鉴、成就五个分栏；图鉴文案在 startCodex.ts */
+/** 起手武器名：角色表里存的是武器 id，展示时换成中文名 */
+const weaponName = (id: string): string => WEAPONS.find((w) => w.id === id)?.name ?? id;
+
+/** 开始页：出战、强化、资料三分栏，成就与图鉴文案在各自模块里 */
 export class StartPanel {
   constructor(
     private readonly overlay: Overlay,
@@ -52,13 +54,36 @@ export class StartPanel {
       selectedUlt && meta.ultimateUnlocks.includes(selectedUlt)
         ? selectedUlt
         : (ultimates.find((u) => meta.ultimateUnlocks.includes(u.id))?.id ?? null);
-    // 开始页分栏：开始游戏（选角色 / 大招）、升级（局外强化）、机制（规则）、图鉴（数据）、成就
     let tab: StartTab = 'play';
     /** 成就面板当前的分类筛选 */
     let achCat: AchievementCategory | 'all' = 'all';
     this.overlay.element.classList.add('show');
 
-    /** 大招格：未解锁显示解锁价，已解锁显示降温价与当前冷却 */
+    /** 角色横卡：图标 + 名称 / 说明 + 选中标记，未解锁置灰并提示解锁条件 */
+    const charCard = (def: CharacterDef, m: MetaProgress): string => {
+      const locked = m.lifetimeCoins < def.unlock;
+      const on = def.id === sel;
+      return `<button class="char ${on ? 'sel' : ''}${locked ? ' locked' : ''}" data-id="${def.id}" ${
+        locked ? 'disabled' : ''
+      }>
+        <span class="cicon">${def.icon}</span>
+        <span class="cmain">
+          <b>${def.name}</b>
+          <i>${locked ? `累计 ${fmtNum(def.unlock)} 金币解锁` : def.desc}</i>
+        </span>
+        <span class="ctag">${locked ? '未解锁' : on ? '已选' : ''}</span>
+      </button>`;
+    };
+
+    /** 已解锁大招的胶囊：图标 + 名称 + 当前冷却 */
+    const ultChip = (def: UltimateDef, m: MetaProgress): string => {
+      const lv = m.ultimateCdLevels[def.id] ?? 0;
+      return `<button class="uchip ${def.id === selUlt ? 'sel' : ''}" data-chip="${def.id}">
+        <span class="ui">${def.icon}</span>${def.name}<i>${fmtTime(ultimateCooldown(lv))}</i>
+      </button>`;
+    };
+
+    /** 大招商店格：未解锁显示解锁价，已解锁显示降温价与当前冷却 */
     const ultCard = (def: UltimateDef, m: MetaProgress): string => {
       const unlocked = m.ultimateUnlocks.includes(def.id);
       const lv = m.ultimateCdLevels[def.id] ?? 0;
@@ -87,63 +112,77 @@ export class StartPanel {
 
     const render = (m: MetaProgress): void => {
       const { level: threat } = threatProgress(m.threatPoints);
+      const ts = threatScaling(threat);
+      const pct = (mul: number): number => Math.round((mul - 1) * 100);
+      const unlockedChars = characters.filter((c) => m.lifetimeCoins >= c.unlock).length;
+      const unlockedUlts = ultimates.filter((u) => m.ultimateUnlocks.includes(u.id));
+      const curChar = characters.find((c) => c.id === sel) ?? characters[0];
+      const curUlt = ultimates.find((u) => u.id === selUlt) ?? null;
+      const cdLevel = curUlt ? (m.ultimateCdLevels[curUlt.id] ?? 0) : 0;
       this.overlay.element.innerHTML = `
         <div class="panel start-panel">
           <div class="start-head">
-            <div class="start-tabs">
-              <button class="start-tab ${tab === 'play' ? 'sel' : ''}" data-tab="play">开始游戏</button>
-              <button class="start-tab ${tab === 'upgrade' ? 'sel' : ''}" data-tab="upgrade">升级</button>
-              <button class="start-tab ${tab === 'mechanics' ? 'sel' : ''}" data-tab="mechanics">机制</button>
-              <button class="start-tab ${tab === 'codex' ? 'sel' : ''}" data-tab="codex">图鉴</button>
-              <button class="start-tab ${tab === 'achievements' ? 'sel' : ''}" data-tab="achievements">成就</button>
+            <h1>弹幕幸存者</h1>
+            <div class="start-stats">
+              <span class="threat-badge">威胁 Lv.<b>${threat}</b></span>
+              <span class="sep">·</span>
+              <span>钱包 <b>${fmtNum(m.wallet)}</b></span>
+              <span class="sep">·</span>
+              <span>累计 <b>${fmtNum(m.lifetimeCoins)}</b></span>
+              <span class="sep">·</span>
+              <span>最佳 <b>${fmtTime(m.bestTime)}</b></span>
+              <span class="sep">·</span>
+              <button class="stat-link" data-goto="achievements">成就 <b>${achievementMaxedCount(m)}/${ACHIEVEMENTS.length}</b></button>
             </div>
-            <div class="start-title-row">
-              <h1>弹幕幸存者</h1>
-              <div class="start-stats">
-                <span class="threat-badge">威胁 Lv.<b>${threat}</b></span>
-                <span>钱包 <b>${fmtNum(m.wallet)}</b></span>
-                <span>累计 <b>${fmtNum(m.lifetimeCoins)}</b></span>
-                <span>最佳 <b>${fmtTime(m.bestTime)}</b></span>
-                <span class="stat-link" data-goto="achievements">成就 <b>${achievementMaxedCount(m)}/${ACHIEVEMENTS.length}</b></span>
-              </div>
+            <div class="start-tabs">
+              <button class="start-tab ${tab === 'play' ? 'sel' : ''}" data-tab="play">出战</button>
+              <button class="start-tab ${tab === 'upgrade' ? 'sel' : ''}" data-tab="upgrade">强化</button>
+              <button class="start-tab ${tab === 'docs' ? 'sel' : ''}" data-tab="docs">资料</button>
             </div>
           </div>
           <div class="start-body">
             <section class="start-pane ${tab === 'play' ? 'active' : ''}" data-pane="play">
-              <h3 class="mup-title">角色</h3>
-              <div class="chars">
-                ${characters
-                  .map((c) => {
-                    const locked = m.lifetimeCoins < c.unlock;
-                    return `<button class="char ${c.id === sel ? 'sel' : ''} ${locked ? 'locked' : ''}" data-id="${
-                      c.id
-                    }" ${locked ? 'disabled' : ''}>
-                      <div class="cicon">${c.icon}</div>
-                      <div class="cname">${c.name}</div>
-                      <div class="cdesc">${locked ? `累计 ${c.unlock} 金币解锁` : c.desc}</div>
-                    </button>`;
-                  })
-                  .join('')}
+              <div class="play-grid">
+                <div>
+                  <h3 class="sec-title">角色 <span class="cnt">${unlockedChars} / ${characters.length} 已解锁</span></h3>
+                  <div class="chars">${characters.map((c) => charCard(c, m)).join('')}</div>
+                  <h3 class="sec-title">
+                    大招 <span class="cnt">已解锁 ${unlockedUlts.length} / ${ultimates.length}</span>
+                    <span class="spacer"></span>
+                    <button class="go" data-jump="upgrade">解锁更多 →</button>
+                  </h3>
+                  <div class="ult-chips">${
+                    unlockedUlts.length
+                      ? unlockedUlts.map((def) => ultChip(def, m)).join('')
+                      : '<span class="uchip empty">尚未解锁大招 · 去强化页解锁</span>'
+                  }</div>
+                </div>
+                <aside class="run-summary">
+                  <h4>本局配置</h4>
+                  <div class="sum-row"><span>角色</span><b class="cy" id="sum-char">${curChar.name}</b></div>
+                  <div class="sum-row"><span>起手武器</span><b id="sum-weapon">${weaponName(curChar.weapon)}</b></div>
+                  <div class="sum-row"><span>大招</span><b class="cy" id="sum-ult">${curUlt ? curUlt.name : '未解锁'}</b></div>
+                  <div class="sum-row"><span>冷却</span><b id="sum-cd">${curUlt ? fmtTime(ultimateCooldown(cdLevel)) : '—'}</b></div>
+                  <div class="sum-row"><span>威胁</span><b class="orange">Lv.${threat}</b></div>
+                  <p class="sum-note">敌人生命 / 伤害 +${pct(ts.hp)}%，刷怪速度 +${pct(
+                    ts.spawn
+                  )}%；「强化」页可查看完整口径。</p>
+                  <button class="btn-start" id="btn-start">开始游戏</button>
+                  <div class="sum-hint">开始后 WASD 移动 · 空格冲刺 · R 大招</div>
+                </aside>
               </div>
-              <h3 class="mup-title">大招 · 每局 1 个</h3>
-              <div class="ult-grid">${ultimates.map((def) => ultCard(def, m)).join('')}</div>
             </section>
             <section class="start-pane ${tab === 'upgrade' ? 'active' : ''}" data-pane="upgrade">
               ${upgradePane(m)}
+              <h3 class="mup-title">大招 · 解锁与降温</h3>
+              <div class="ult-grid">${ultimates.map((def) => ultCard(def, m)).join('')}</div>
             </section>
-            <section class="start-pane ${tab === 'mechanics' ? 'active' : ''}" data-pane="mechanics">
-              ${mechanicsPane(threat)}
-            </section>
-            <section class="start-pane ${tab === 'codex' ? 'active' : ''}" data-pane="codex">
-              ${codexPane(threat)}
+            <section class="start-pane ${tab === 'docs' ? 'active' : ''}" data-pane="docs">
+              ${docsPane(threat)}
             </section>
             <section class="start-pane ${tab === 'achievements' ? 'active' : ''}" data-pane="achievements">
               ${achievementsPane(m, achCat)}
             </section>
-          </div>
-          <div class="start-foot">
-            <div class="hint">WASD 移动 · 空格冲刺 · R 大招 · ESC 暂停</div>
-            <button class="btn" id="btn-start">开始游戏</button>
           </div>
         </div>`;
 
@@ -157,19 +196,51 @@ export class StartPanel {
           .forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
       };
       const tabOf = (v: string | undefined): StartTab =>
-        v === 'upgrade' || v === 'mechanics' || v === 'codex' || v === 'achievements' ? v : 'play';
+        v === 'upgrade' || v === 'docs' || v === 'achievements' ? v : 'play';
       this.overlay.element.querySelectorAll<HTMLButtonElement>('.start-tab').forEach((btn) => {
         btn.onclick = () => {
           switchTab(tabOf(btn.dataset.tab));
           sfx.play('click');
         };
       });
-      // 顶栏「成就 x/y」是快捷入口，点击直接跳到成就页
-      this.overlay.element.querySelectorAll<HTMLElement>('.stat-link').forEach((el) => {
+      // 顶栏「成就 x/y」与出战页的「解锁更多 →」都是快捷入口
+      this.overlay.element.querySelectorAll<HTMLElement>('[data-goto]').forEach((el) => {
         el.onclick = () => {
-          switchTab('achievements');
+          switchTab(tabOf(el.dataset.goto));
           sfx.play('click');
         };
+      });
+      this.overlay.element.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach((btn) => {
+        btn.onclick = () => {
+          switchTab(tabOf(btn.dataset.jump));
+          sfx.play('click');
+        };
+      });
+      // 资料页左侧锚点：点击滚动到分节，滚动时高亮当前分节
+      const bodyEl = this.overlay.element.querySelector<HTMLElement>('.start-body');
+      const navBtns = Array.from(
+        this.overlay.element.querySelectorAll<HTMLButtonElement>('.codex-nav button')
+      );
+      const secEls = Array.from(this.overlay.element.querySelectorAll<HTMLElement>('.cdx-sec'));
+      const markSec = (id: string): void => {
+        navBtns.forEach((b) => b.classList.toggle('sel', b.dataset.sec === id));
+      };
+      navBtns.forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.dataset.sec;
+          if (!id) return;
+          secEls.find((s) => s.dataset.sec === id)?.scrollIntoView({ block: 'start' });
+          markSec(id);
+          sfx.play('click');
+        };
+      });
+      bodyEl?.addEventListener('scroll', () => {
+        const top = bodyEl.getBoundingClientRect().top;
+        let current = secEls[0]?.dataset.sec;
+        for (const sec of secEls) {
+          if (sec.getBoundingClientRect().top - top <= 28) current = sec.dataset.sec;
+        }
+        if (current) markSec(current);
       });
       this.overlay.element.querySelectorAll<HTMLButtonElement>('.ach-chip').forEach((btn) => {
         btn.onclick = () => {
@@ -185,7 +256,37 @@ export class StartPanel {
           sel = btn.dataset.id ?? sel;
           this.overlay.element
             .querySelectorAll<HTMLButtonElement>('.char')
+            .forEach((b) => {
+              b.classList.toggle('sel', b === btn);
+              const tag = b.querySelector<HTMLElement>('.ctag');
+              if (tag) tag.textContent = b === btn ? '已选' : '';
+            });
+          const picked = characters.find((c) => c.id === sel);
+          const sumChar = document.getElementById('sum-char');
+          const sumWeapon = document.getElementById('sum-weapon');
+          if (picked && sumChar && sumWeapon) {
+            sumChar.textContent = picked.name;
+            sumWeapon.textContent = weaponName(picked.weapon);
+          }
+          sfx.play('click');
+        };
+      });
+      this.overlay.element.querySelectorAll<HTMLButtonElement>('.uchip[data-chip]').forEach((btn) => {
+        btn.onclick = () => {
+          const id = btn.dataset.chip;
+          if (!id) return;
+          selUlt = id;
+          handlers.onUltSelect(id);
+          this.overlay.element
+            .querySelectorAll<HTMLButtonElement>('.uchip[data-chip]')
             .forEach((b) => b.classList.toggle('sel', b === btn));
+          const def = ultimates.find((u) => u.id === id);
+          const sumUlt = document.getElementById('sum-ult');
+          const sumCd = document.getElementById('sum-cd');
+          if (def && sumUlt && sumCd) {
+            sumUlt.textContent = def.name;
+            sumCd.textContent = fmtTime(ultimateCooldown(m.ultimateCdLevels[id] ?? 0));
+          }
           sfx.play('click');
         };
       });
@@ -225,15 +326,17 @@ export class StartPanel {
           render(next);
         };
       });
-      const startBtn = document.getElementById('btn-start') as HTMLButtonElement;
-      startBtn.onclick = () => {
-        sfx.unlock();
-        sfx.play('click');
-        if (selUlt) handlers.onUltSelect(selUlt);
-        this.overlay.hide();
-        this.hud.show();
-        handlers.onStart(sel);
-      };
+      const startBtn = document.getElementById('btn-start') as HTMLButtonElement | null;
+      if (startBtn) {
+        startBtn.onclick = () => {
+          sfx.unlock();
+          sfx.play('click');
+          if (selUlt) handlers.onUltSelect(selUlt);
+          this.overlay.hide();
+          this.hud.show();
+          handlers.onStart(sel);
+        };
+      }
     };
 
     render(meta);

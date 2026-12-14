@@ -3,13 +3,21 @@ import type { MetaProgress } from '../game/meta';
 import type { MetaUpgradeDef } from '../game/types';
 import { metaLevel, metaStatText, metaUpgradeCost } from '../game/metaUpgrades';
 import { threatProgress, threatScaling } from '../game/rules';
-import { THREAT_POINTS_PER_RUN, THREAT_XP_PER_POINT } from '../game/constants';
+import { THREAT_POINTS_PER_RUN } from '../game/constants';
+import { fmtNum } from './dom';
 
 /** 局外升级累计加成文案：数值与局内结算共用 metaUpgrades.ts 的同一份口径 */
 const metaTotalText = (def: MetaUpgradeDef, lv: number): string =>
   metaStatText(def.stat, def.value * lv, lv);
 
-/** 局外升级格：显示等级、累计加成与下一级价格，余额不足或满级置灰 */
+/** 强化分组：按作用归类，未列出的 id 落到「经济与成长」 */
+const MUP_GROUPS: ReadonlyArray<{ title: string; ids: readonly string[] }> = [
+  { title: '生存', ids: ['vitality', 'regen', 'resist', 'undying'] },
+  { title: '输出', ids: ['edge', 'haste', 'multipick', 'swift'] },
+  { title: '经济与成长', ids: ['study', 'headstart', 'legacy'] },
+];
+
+/** 局外升级格：图标 + 等级 / 说明 / 累计加成 + 下一级价格，余额不足或满级置灰 */
 const metaCard = (def: MetaUpgradeDef, m: MetaProgress): string => {
   const lv = metaLevel(m, def.id);
   const maxed = lv >= def.max;
@@ -17,29 +25,43 @@ const metaCard = (def: MetaUpgradeDef, m: MetaProgress): string => {
   const afford = !maxed && m.wallet >= cost;
   const lvText = Number.isFinite(def.max) ? `${lv}/${def.max}` : `${lv}`;
   return `<button class="mup ${maxed ? 'maxed' : ''}" data-up="${def.id}" ${afford ? '' : 'disabled'}>
-    <div class="micon">${def.icon}</div>
-    <div class="mname">${def.name} <b>${lvText}</b></div>
-    <div class="mdesc">${def.desc}</div>
-    <div class="mtotal">${metaTotalText(def, lv)}</div>
-    <div class="mcost">${maxed ? '已满级' : `${cost} 金币`}</div>
+    <span class="mi">${def.icon}</span>
+    <span class="mm">
+      <b>${def.name}<i>Lv.${lvText}</i></b>
+      <i>${def.desc}</i>
+      <em>${metaTotalText(def, lv)}</em>
+    </span>
+    <span class="mc">${maxed ? '已满级' : `${fmtNum(cost)} 金币`}</span>
   </button>`;
 };
 
-/** 升级页：当前威胁进度 + 局外强化卡片 */
+/** 升级页：威胁进度卡 + 按作用分组的局外强化格 */
 export function upgradePane(m: MetaProgress): string {
   const { level: threat, into, need } = threatProgress(m.threatPoints);
   const ts = threatScaling(threat);
   const pct = (mul: number): number => Math.round((mul - 1) * 100);
-  // 局数换算：单局约得 10 × 刷怪倍率 点（威胁越高单局经验越多）
+  const percent = Math.min(100, Math.round((into / need) * 100));
+  // 局数换算：单局约得 THREAT_POINTS_PER_RUN × 刷怪倍率 点（威胁越高单局经验越多）
   const perRun = THREAT_POINTS_PER_RUN * ts.spawn;
   const remain = (Math.max(0, need - into) / perRun).toFixed(1);
-  const threatLine =
-    threat > 0
-      ? `威胁 Lv.<b>${threat}</b> · 敌人生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 刷怪 +${pct(
-          ts.spawn
-        )}% · 还差 ${remain} 局升级`
-      : `威胁 Lv.0 · 每 ${THREAT_XP_PER_POINT} 点经验积累威胁 · 还差 ${remain} 局升级`;
-  return `<div class="threat-line">${threatLine}</div>
-    <h3 class="mup-title">局外强化</h3>
-    <div class="mup-grid">${META_UPGRADES.map((def) => metaCard(def, m)).join('')}</div>`;
+  return `<div class="threat-card">
+      <div class="threat-head">
+        <b>威胁 Lv.${threat}</b>
+        <span>进度 ${percent}% · 还差 ${remain} 局升级</span>
+      </div>
+      <div class="tbar"><i style="width:${percent}%"></i></div>
+      <div class="tbadges">
+        <span class="tbadge">敌人生命 +${pct(ts.hp)}%</span>
+        <span class="tbadge">敌人伤害 +${pct(ts.dmg)}%</span>
+        <span class="tbadge">刷怪速度 +${pct(ts.spawn)}%</span>
+        <span class="tbadge neutral">移速不变 · 无金币加成</span>
+      </div>
+    </div>
+    ${MUP_GROUPS.map((group) => {
+      const defs = META_UPGRADES.filter((d) => group.ids.includes(d.id));
+      return `<div class="mup-group">
+        <h4>${group.title}</h4>
+        <div class="mup-grid">${defs.map((def) => metaCard(def, m)).join('')}</div>
+      </div>`;
+    }).join('')}`;
 }
