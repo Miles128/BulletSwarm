@@ -11,31 +11,12 @@
     "pattern": "flame_vent",
     "params": {
       "count": 11,
-      "length": 140,
+      "length": 210,
       "width": 32,
       "warn": 0.75,
       "duration": 2.5,
       "tickDmg": 7,
       "tickInterval": 0.5
-    }
-  },
-  {
-    "id": "lightning_storm",
-    "label": "天雷 · 落雷",
-    "sub": "雷圈锁定后立刻离开",
-    "icon": "电",
-    "color": 9425919,
-    "unlockThreat": 3,
-    "weight": 1,
-    "cooldown": 140,
-    "pattern": "lightning",
-    "params": {
-      "waves": 3,
-      "count": 6,
-      "radius": 64,
-      "warn": 0.55,
-      "interval": 1,
-      "tickDmg": 12
     }
   },
   {
@@ -71,9 +52,9 @@
     "cooldown": 180,
     "pattern": "poison_fog",
     "params": {
-      "count": 6,
+      "count": 7,
       "radius": 120,
-      "radiusMax": 240,
+      "radiusMax": 288,
       "warn": 0.55,
       "duration": 6,
       "tickDmg": 8,

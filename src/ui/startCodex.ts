@@ -110,7 +110,6 @@ const ULT_NAMES: Readonly<Record<number, string>> = {
   [BS.METEOR_WINDUP]: '陨石·天降',
   [BS.SWEEP_WINDUP]: '旋光扫射',
   [BS.TERRAIN_LAVA]: '熔岩火墙',
-  [BS.TERRAIN_LIGHTNING]: '天罚落雷',
   [BS.TERRAIN_FLAME]: '地火喷口',
   [BS.SOUL_WINDUP]: '追魂光球',
   [BS.PHANTOM_WINDUP]: '幻影合击',

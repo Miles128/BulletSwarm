@@ -15,10 +15,9 @@ export const BS = {
   PHANTOM_WINDUP: 11,
   TWIN_WINDUP: 12,
   TERRAIN_LAVA: 13,
-  TERRAIN_LIGHTNING: 14,
-  TERRAIN_FLAME: 15,
-  TERRAIN_POISON: 16,
-  TERRAIN_BOULDER: 17,
+  TERRAIN_FLAME: 14,
+  TERRAIN_POISON: 15,
+  TERRAIN_BOULDER: 16,
 } as const;
 
 /** 首领常驻四招 */
@@ -31,14 +30,14 @@ const BASE_SKILLS: readonly number[] = [
 
 /** 第 2 只首领起解锁的专属大招 */
 const TIER2_SKILLS: readonly number[] = [BS.METEOR_WINDUP, BS.SWEEP_WINDUP];
-/** 第 3 只起：两个地形大招（熔岩火墙 / 天罚落雷） */
-const TIER3_SKILLS: readonly number[] = [BS.TERRAIN_LAVA, BS.TERRAIN_LIGHTNING];
-/** 第 4 只起：地火喷口与追魂光球 */
-const TIER4_SKILLS: readonly number[] = [BS.TERRAIN_FLAME, BS.SOUL_WINDUP];
-/** 第 5 只起：幻影合击与双生幻影 */
-const TIER5_SKILLS: readonly number[] = [BS.PHANTOM_WINDUP, BS.TWIN_WINDUP];
-/** 第 6 只起：毒雾与滚石 */
-const TIER6_SKILLS: readonly number[] = [BS.TERRAIN_POISON, BS.TERRAIN_BOULDER];
+/** 第 3 只起：两个地形大招（熔岩火墙 / 地火喷口） */
+const TIER3_SKILLS: readonly number[] = [BS.TERRAIN_LAVA, BS.TERRAIN_FLAME];
+/** 第 4 只起：追魂光球与幻影合击 */
+const TIER4_SKILLS: readonly number[] = [BS.SOUL_WINDUP, BS.PHANTOM_WINDUP];
+/** 第 5 只起：双生幻影与毒雾扩散 */
+const TIER5_SKILLS: readonly number[] = [BS.TWIN_WINDUP, BS.TERRAIN_POISON];
+/** 第 6 只起：滚石碾过 */
+const TIER6_SKILLS: readonly number[] = [BS.TERRAIN_BOULDER];
 
 /** 专属大招分层：每多一只首领解锁一组，图鉴按此顺序展示，改分组即可同步 */
 export const BOSS_ULTIMATE_TIERS: ReadonlyArray<readonly number[]> = [
@@ -87,7 +86,6 @@ export function bossUnlockedSkillCount(bossNo: number, threat: number): number {
  */
 export const BOSS_TERRAIN_EVENT: Readonly<Record<number, string>> = {
   [BS.TERRAIN_LAVA]: 'lava_wall',
-  [BS.TERRAIN_LIGHTNING]: 'lightning_storm',
   [BS.TERRAIN_FLAME]: 'flame_vent',
   [BS.TERRAIN_POISON]: 'poison_fog',
   [BS.TERRAIN_BOULDER]: 'boulder',

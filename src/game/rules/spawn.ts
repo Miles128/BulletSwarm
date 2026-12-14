@@ -2,7 +2,7 @@ import { ENEMIES } from '../config';
 import { EVENT_TUNING } from '../eventTuning';
 import type { EnemyDef, EnemyKindId, EventKindId } from '../types';
 import { bossHp } from './boss';
-import { BOSS_CONTACT_DMG, BOSS_HP_PER_MIN, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_LEAD, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, SPAWN_EARLY_BASE, SPAWN_EARLY_HALF_LIFE, SPAWN_EARLY_THREAT_ADD, SPAWN_QUAD_SOFT_CAP, THREAT_SPAWN_CAP, THREAT_SPAWN_CAP_MAX, THREAT_SPAWN_RATE } from '../constants';
+import { BOSS_CONTACT_DMG, BOSS_HP_PER_MIN, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_LEAD, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, SPAWN_EARLY_BASE, SPAWN_EARLY_HALF_LIFE, SPAWN_EARLY_THREAT_ADD, SPAWN_QUAD_SOFT_CAP, THREAT_SPAWN_CAP, THREAT_SPAWN_RATE } from '../constants';
 
 
 /**
@@ -50,11 +50,11 @@ export function enemyTable(elapsed: number, threat = 0): { id: EnemyKindId; w: n
 }
 
 /**
- * 高威胁怪的同屏总上限：普通阶段占同屏上限的 25%，终局潮放宽到 30%。
+ * 高威胁怪的同屏总上限：占同屏上限的 25%。
  * 单独限流，避免后期五种高威胁怪一起刷满把普通怪全部挤出屏幕。
  */
-export const highThreatCap = (cap: number, endgame = false): number =>
-  Math.ceil(Math.max(0, cap) * (endgame ? 0.3 : 0.25));
+export const highThreatCap = (cap: number): number =>
+  Math.ceil(Math.max(0, cap) * 0.25);
 
 /** 追击兽提速倍率：持续贴身每秒 +gain，最多 +max */
 export const huntSpeedMul = (seconds: number, gain: number, max: number): number =>
@@ -98,7 +98,7 @@ export interface SpawnTuning {
 /**
  * 每秒刷怪数量：前段接近线性、后段平滑收敛。
  * 二次项按 1-e^(-x/软上限) 走饱和，前 4 分钟与原来的二次曲线基本一致，
- * 10 分钟约 10 只/秒（原 19），每分钟增量不再逐分钟放大。
+ * 10 分钟约 8 只/秒（原 10、更早 19），每分钟增量不再逐分钟放大。
  * 威胁等级叠加一个全局乘区，同时放大开局与后期速率。
  * 开局速率单独按「1 + 0.25×等级」线性计算：全局乘区已贡献一部分，剩余部分作为开局补足项，
  * 按 60 秒半衰期衰减，10 分钟速率仍回到原曲线的 ×(1+0.05×等级)。
@@ -116,6 +116,39 @@ export function spawnRate(elapsed: number, threat = 0): number {
   return base * mul + earlyAdd;
 }
 
+export interface SpawnQuotaResult {
+  /** 结算后的配额余量（秒） */
+  acc: number;
+  /** 本帧应刷出的数量 */
+  spawns: number;
+}
+
+/**
+ * 常规刷怪配额推进：时间累加到 acc，攒够一个间隔就刷一只。
+ * 满员（room ≤ 0）时直接暂停刷怪并把配额清零——不平滑囤积、也不做「清一只补一只」的即时补位，
+ * 空位出现后必须重新攒满一个间隔才会补刷，刷怪节奏始终由 interval 控制。
+ * 单帧最多刷 maxPerFrame 只，且不超过当前空位，满员前不会突破同屏上限。
+ */
+export function spawnQuotaStep(
+  acc: number,
+  dt: number,
+  step: number,
+  room: number,
+  maxPerFrame = 4
+): SpawnQuotaResult {
+  if (room <= 0) return { acc: 0, spawns: 0 };
+  const stepNow = Math.max(1e-6, step);
+  let left = Math.max(0, acc) + Math.max(0, dt);
+  const limit = Math.min(Math.max(0, maxPerFrame), room);
+  let spawns = 0;
+  while (left >= stepNow && spawns < limit) {
+    left -= stepNow;
+    spawns++;
+  }
+  // 不囤积配额：剩余最多保留一个间隔，避免卡帧后一次性爆发
+  return { acc: Math.min(left, stepNow), spawns };
+}
+
 /**
  * 血量增速：小怪与 Boss 共用同一条曲线，以 0 分钟为基准每分钟等比累乘。
  * 共用一份口径，避免小怪线性 / Boss 指数导致的中后期强度错位。
@@ -131,8 +164,8 @@ export function spawnTuning(elapsed: number, threat = 0): SpawnTuning {
   // 刷怪呼吸感：两个不同周期的正弦叠加，快相位约 1.8 倍、慢相位约 0.55 倍
   const breath = 1 + 0.45 * Math.sin(elapsed * 0.33) + 0.3 * Math.sin(elapsed * 0.11 + 1.3);
   const wave = Math.min(1.8, Math.max(0.55, breath));
-  // 威胁只抬高后期硬顶，开局仍由 70 的上限曲线控制，避免前 20 秒直接压满
-  const capCeil = Math.min(ENEMY_CAP_BASE + lv * THREAT_SPAWN_CAP, THREAT_SPAWN_CAP_MAX);
+  // 威胁每级直接抬高硬顶，开局仍由 70 的上限曲线控制，避免前 20 秒直接压满
+  const capCeil = ENEMY_CAP_BASE + lv * THREAT_SPAWN_CAP;
   return {
     tier,
     interval: 1 / (spawnRate(elapsed, lv) * wave),

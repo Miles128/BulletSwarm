@@ -111,7 +111,7 @@ export interface BossHazard {
   /** 陨石会额外画一条从天而降的拖尾 */
   meteor?: boolean;
   /** 危险区形态：省略时按一次性爆炸处理 */
-  kind?: 'blast' | 'flame' | 'lightning' | 'lava' | 'poison' | 'boulder';
+  kind?: 'blast' | 'flame' | 'lava' | 'poison' | 'boulder';
   /** 地火喷口：火柱方向（生成时锁定）、长度与宽度 */
   angle?: number;
   length?: number;

@@ -85,7 +85,7 @@
     "icon": "环",
     "tag": "持续 · 近身",
     "desc": "刀刃环绕自身，持续切割",
-    "base": { "dmg": 30, "cd": 0.6, "range": 188, "width": 60, "count": 2 },
+    "base": { "dmg": 40, "cd": 0.6, "range": 188, "width": 60, "count": 2 },
     "tracks": [
       {
         "id": "ring",

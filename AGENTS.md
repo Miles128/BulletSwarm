@@ -35,9 +35,9 @@ npm run build   # tsc --noEmit + vite build
 | `src/game/weapons.ts` | 武器状态 / 升级 / 进化、投射物推进与命中、环绕与无人机调度、特效绘制（`WeaponsHost` 注入） |
 | `src/game/weaponsFire.ts` | 12 种武器开火、爆炸与 AOE 结算、地雷 / 无人机 / 环绕行为（`WeaponsCore` 注入） |
 | `src/game/enemies.ts` | 敌人 / 敌弹对象池、主循环编排、Boss 技能与危险区结算、空间哈希（`EnemyHost` 注入） |
-| `src/game/enemySpawn.ts` | 刷怪节奏、精英、终局潮、首领时间表与 `spawnEnemy` 工厂（`SpawnEnv` 注入） |
+| `src/game/enemySpawn.ts` | 刷怪节奏、精英、首领时间表与 `spawnEnemy` 工厂（`SpawnEnv` 注入） |
 | `src/game/enemyBehaviors.ts` | 行为登记表 + 10 种怪行为（`BehaviorCore` 注入），新增怪种必须在此补键 |
-| `src/game/terrainEvents.ts` | 地形特殊事件：落点规划、威胁波次、落雷 / 陨石雨（`TerrainEnv` 注入） |
+| `src/game/terrainEvents.ts` | 地形特殊事件：前摇预判落点规划、威胁波次、陨石雨（`TerrainEnv` 注入） |
 | `src/game/enemyDraw.ts` | 预警层与血条绘制（前摇、词缀光环、危险区、事件落点，纯绘制无状态） |
 | `src/game/player.ts` | 玩家移动 / 冲刺 / 回血 / 烫伤 / 受击 / 全部大招（`PlayerHost` 注入） |
 | `src/game/loot.ts` | 金币（合并经验）与怪物宝物的掉落、磁吸、拾取结算（`LootHost` 注入） |
@@ -113,7 +113,7 @@ npm run build   # tsc --noEmit + vite build
 - 武器只改 `weapons.ts`，敌人只改 `enemies.ts`，通过 `WeaponsHost` / `EnemyHost` 取场景能力，不要绕回 `GameScene` 直接操作内部数组。
 - 对象池 `pop()` 后重置 `visible / active / alpha / tint / rotation / scale`。
 - 重开固定走 `resetRun()` 的 `releaseRunObjects()` → `resetRunState()` → `applyRunSetup()`；新增字段同步 `RunState` 与 `createRunState()`。
-- 敌人常规上限 340、终局潮 380，跨局威胁可把同屏硬顶抬到 500；金币 240、掉落 40、粒子 120 / 180。提高前先评估帧率。
+- 敌人同屏上限基准 500，跨局威胁每级 +4 且不设硬顶；金币 240、掉落 40、粒子 120 / 180。提高前先评估帧率。
 - 玩家指数成长、敌人血量按 `hpGrowth()` 每分钟等比累乘（小怪与 Boss 共用 `BOSS_HP_PER_MIN`），调整增速只改这一个常量。
 - AOE 半径只吃射程提升量的 25%，环形刀刃环绕半径吃 50%，线性射程与索敌吃 100%。
 - `dist/` 是构建产物，不要手改。

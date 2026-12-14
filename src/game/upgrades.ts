@@ -197,9 +197,9 @@ export function buildUpgradePool(state: UpgradeState, includeNewWeapons = true):
     });
   }
 
-  // 吸血：击杀敌人回复最大生命的 0.25% / 层，精英 / 首领击杀有倍率，每秒回血另有上限
+  // 吸血：击杀敌人回复「初始生命」的 0.2% / 层，精英 / 首领击杀有倍率，每秒回血另有上限
   if (state.leechStacks < LEECH_MAX) {
-    const pct = Number((((state.leechStacks + 1) * LEECH_KILL_RATIO) * 100).toFixed(2));
+    const pct = Number((((state.leechStacks + 1) * LEECH_KILL_RATIO) * 100).toFixed(3));
     pool.push({
       opt: {
         kind: 'leech',
@@ -207,7 +207,7 @@ export function buildUpgradePool(state: UpgradeState, includeNewWeapons = true):
         name: '吸血',
         icon: '血',
         tag: '成长',
-        desc: `击杀回复 ${pct}% 生命（精英 ×${LEECH_ELITE_MULT}、首领 ×${LEECH_BOSS_MULT}；${leechCapDesc(state.leechStacks + 1)}）`,
+        desc: `击杀回复 ${pct}% 初始生命（精英 ×${LEECH_ELITE_MULT}、首领 ×${LEECH_BOSS_MULT}；${leechCapDesc(state.leechStacks + 1)}）`,
         meta: `${state.leechStacks} / ${LEECH_MAX}`,
         pips: state.leechStacks,
         total: LEECH_MAX,

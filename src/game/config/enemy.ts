@@ -12,7 +12,6 @@ import type {
   FlameVentParams,
   HuntConfig,
   LavaWallParams,
-  LightningParams,
   LobConfig,
   MeteorRainParams,
   PoisonFogParams,
@@ -284,13 +283,6 @@ function validateFlameVent(p: FlameVentParams, path: string): void {
   }
 }
 
-function validateLightning(p: LightningParams, path: string): void {
-  if (p.waves <= 0 || p.count <= 0) fail(`${path}.params`, '波次与每波数量必须大于 0');
-  if (p.radius <= 0) fail(`${path}.params.radius`, '必须大于 0');
-  if (p.warn <= 0 || p.interval <= 0) fail(`${path}.params`, '预警与波次间隔必须大于 0');
-  if (p.tickDmg <= 0) fail(`${path}.params.tickDmg`, '必须大于 0');
-}
-
 function validateLavaWall(p: LavaWallParams, path: string): void {
   if (p.length <= 0 || p.width <= 0) fail(`${path}.params`, '火墙尺寸必须大于 0');
   if (p.widthMax < p.width) fail(`${path}.params.widthMax`, '必须不小于初始宽度');
@@ -361,19 +353,6 @@ export function parseThreatEvents(raw: unknown): ThreatEventDef[] {
         tickInterval: numOf(p, 'tickInterval', `${path}.params`),
       };
       validateFlameVent(params, path);
-      return { ...base, pattern, params };
-    }
-
-    if (pattern === 'lightning') {
-      const params: LightningParams = {
-        waves: intOf(p, 'waves', `${path}.params`),
-        count: intOf(p, 'count', `${path}.params`),
-        radius: numOf(p, 'radius', `${path}.params`),
-        warn: numOf(p, 'warn', `${path}.params`),
-        interval: numOf(p, 'interval', `${path}.params`),
-        tickDmg: numOf(p, 'tickDmg', `${path}.params`),
-      };
-      validateLightning(params, path);
       return { ...base, pattern, params };
     }
 

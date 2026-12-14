@@ -727,8 +727,8 @@ export function updateDrone(sys: WeaponsCore, w: WeaponState, lv: WeaponLevel, d
 }
 
 export function updateOrbit(sys: WeaponsCore, w: WeaponState, lv: WeaponLevel, dt: number): void {
-  // 角速度 4.2 rad/s；进化「剑刃风暴」×1.5，攻速同样转化为旋速（不再有每怪固定冷却）
-  w.angle += (4.2 * (lv.spinMul ?? 1) * dt) / sys.host.cdMul();
+  // 角速度 3 rad/s（原 4.2 的约 71%）；进化「剑刃风暴」×1.5，攻速同样转化为旋速（不再有每怪固定冷却）
+  w.angle += (3 * (lv.spinMul ?? 1) * dt) / sys.host.cdMul();
   const p = sys.host.playerPos();
   // 环绕半径按全局射程卡提升量的 50% 折算，避免刀刃被甩出屏幕
   const radius = lv.range * orbitRadiusMul(sys.host.areaMul());

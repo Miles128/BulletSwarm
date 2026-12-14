@@ -56,28 +56,8 @@ describe('威胁特殊事件调度', () => {
     expect(pickEventCandidate(normal, [a, b], () => 0.99)).toEqual({ type: 'special', def: b });
   });
 
-  it('事件卡时长覆盖地形事件本身：地火 / 火墙取预警，落雷取全部波次', () => {
+  it('事件卡时长覆盖地形事件本身：普通地形取预警，陨石雨取全部波次', () => {
     expect(specialEventAlertSeconds(def('a'))).toBe(1);
-    const storm: ThreatEventDef = {
-      id: 'storm',
-      label: 'storm',
-      sub: 'storm',
-      icon: '雷',
-      color: 0xffffff,
-      unlockThreat: 3,
-      weight: 1,
-      cooldown: 10,
-      pattern: 'lightning',
-      params: {
-        waves: 3,
-        count: 4,
-        radius: 56,
-        warn: 0.6,
-        interval: 1,
-        tickDmg: 12,
-      },
-    };
-    expect(specialEventAlertSeconds(storm)).toBeCloseTo(2.6);
     const wall: ThreatEventDef = {
       id: 'wall',
       label: 'wall',

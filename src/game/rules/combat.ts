@@ -108,9 +108,9 @@ export function lifestealCap(maxHp: number, stacks: number): number {
   return maxHp * LEECH_CAP_PER_STACK * Math.max(0, stacks);
 }
 
-/** 击杀回血：每层回复最大生命的 0.25%，精英 / 首领按倍率加成 */
-export function lifestealKillHeal(maxHp: number, stacks: number, mult = 1): number {
-  return maxHp * LEECH_KILL_RATIO * Math.max(0, stacks) * mult;
+/** 击杀回血：每层回复「初始生命」的 0.2%，不随升级后的生命上限成长；精英 / 首领按倍率加成 */
+export function lifestealKillHeal(baseHp: number, stacks: number, mult = 1): number {
+  return baseHp * LEECH_KILL_RATIO * Math.max(0, stacks) * mult;
 }
 
 /** 回血额度按秒恢复，最多攒满 1 秒的额度（防止长时间不挨打攒出爆发） */

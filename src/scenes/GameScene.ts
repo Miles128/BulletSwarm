@@ -698,7 +698,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     if (best.hp <= 0) this.killEnemy(best);
   }
 
-  /** 吸血：击杀时按最大生命比例攒进血池（精英 / 首领有倍率），攒满 1 点才回血；每秒最多回「层数 × 1%」最大生命 */
+  /** 吸血：击杀时按「初始生命」比例攒进血池（精英 / 首领有倍率），攒满 1 点才回血；每秒最多回「层数 × 1%」当前最大生命 */
   private applyLifestealOnKill(e: Enemy): void {
     const run = this.run;
     if (run.leechStacks <= 0) return;
@@ -716,7 +716,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       return;
     }
     const mult = e.kind === 'boss' ? LEECH_BOSS_MULT : e.kind === 'elite' ? LEECH_ELITE_MULT : 1;
-    run.leechPool += lifestealKillHeal(run.maxHp, run.leechStacks, mult);
+    run.leechPool += lifestealKillHeal(run.baseStats.maxHp, run.leechStacks, mult);
     if (run.leechPool < 1) return;
     const tick = lifestealHeal(run.leechPool, run.leechBudget);
     run.leechPool = tick.pool;

@@ -29,6 +29,7 @@ import {
   rollDamage,
   sampleSpawnAngle,
   spawnBias,
+  spawnQuotaStep,
   spawnRate,
   spawnTuning,
   surroundCount,
@@ -120,11 +121,11 @@ describe('吸血结算', () => {
     expect(lifestealCap(300, 8)).toBeCloseTo(24, 5);
   });
 
-  it('击杀回血：每层回复最大生命 0.25%，精英 / 首领按倍率加成', () => {
-    expect(lifestealKillHeal(120, 1)).toBeCloseTo(0.3, 5);
-    expect(lifestealKillHeal(120, 8)).toBeCloseTo(2.4, 5);
-    expect(lifestealKillHeal(120, 8, 2)).toBeCloseTo(4.8, 5);
-    expect(lifestealKillHeal(300, 8)).toBeCloseTo(6, 5);
+  it('击杀回血：每层回复初始生命 0.2%，不随生命上限成长，精英 / 首领按倍率加成', () => {
+    expect(lifestealKillHeal(120, 1)).toBeCloseTo(0.24, 5);
+    expect(lifestealKillHeal(120, 8)).toBeCloseTo(1.92, 5);
+    expect(lifestealKillHeal(120, 8, 2)).toBeCloseTo(3.84, 5);
+    expect(lifestealKillHeal(300, 8)).toBeCloseTo(4.8, 5);
   });
 
   it('额度按秒恢复且最多攒满 1 秒，长时间不挨打也不会攒出爆发', () => {
@@ -148,7 +149,7 @@ describe('吸血结算', () => {
     let pool = 0;
     let budget = 0;
     let healed = 0;
-    // 每 50 毫秒击杀一只、8 层吸血每次 6 点，累计 120 点，远超每秒 24 点上限
+    // 每 50 毫秒击杀一只、8 层吸血每次 4.8 点，累计 96 点，远超每秒 24 点上限
     for (let i = 0; i < 20; i++) {
       budget = lifestealAccrue(budget, cap, 0.05);
       pool += lifestealKillHeal(maxHp, 8);
@@ -226,8 +227,7 @@ describe('刷怪规则', () => {
 
   it('高威胁怪同屏上限按同屏总上限折算', () => {
     expect(highThreatCap(340)).toBe(85);
-    expect(highThreatCap(340, true)).toBe(102);
-    expect(highThreatCap(380, true)).toBe(114);
+    expect(highThreatCap(500)).toBe(125);
     expect(highThreatCap(0)).toBe(0);
     expect(highThreatCap(-5)).toBe(0);
   });
@@ -276,6 +276,49 @@ describe('刷怪规则', () => {
     expect(Math.max(...early) / Math.min(...early)).toBeGreaterThan(1.8);
     expect(avg(late)).toBeGreaterThan(avg(early) * 2);
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
+  });
+
+  it('10 分钟常规刷怪速率约 8 只/秒', () => {
+    expect(spawnRate(600)).toBeGreaterThan(7.5);
+    expect(spawnRate(600)).toBeLessThan(8.5);
+    // 前 2 分钟几乎不受后期封顶影响
+    expect(spawnRate(120)).toBeGreaterThan(2);
+    expect(spawnRate(120)).toBeLessThan(2.4);
+  });
+
+  it('满员时刷怪配额清零，空位出现后重新攒满一个间隔才补刷', () => {
+    const step = 0.5;
+    // 满员：不刷，且配额被清零（不囤积）
+    expect(spawnQuotaStep(10, 1, step, 0)).toEqual({ acc: 0, spawns: 0 });
+    expect(spawnQuotaStep(0, 1, step, -3)).toEqual({ acc: 0, spawns: 0 });
+    // 刚清出一个空位：只有一帧的 dt，不足以刷出，继续按节奏等
+    const first = spawnQuotaStep(0, 0.1, step, 1);
+    expect(first.spawns).toBe(0);
+    expect(first.acc).toBeCloseTo(0.1);
+    // 攒满一个间隔后才补一只
+    const second = spawnQuotaStep(first.acc + 0.4, 0, step, 1);
+    expect(second.spawns).toBe(1);
+    expect(second.acc).toBeCloseTo(0);
+  });
+
+  it('未满员时按时间刷怪，单帧最多 4 只且不突破空位与上限', () => {
+    const step = 0.1;
+    // 卡帧积累大量时间：单帧最多 4 只，剩余配额只保留一个间隔
+    const burst = spawnQuotaStep(0, 10, step, 100);
+    expect(burst.spawns).toBe(4);
+    expect(burst.acc).toBeCloseTo(step);
+    // 空位不足时按空位截断，不会刷到超过上限
+    const room = spawnQuotaStep(0, 10, step, 2);
+    expect(room.spawns).toBe(2);
+    // 正常节奏：每 step 时间刷一只
+    let acc = 0;
+    let total = 0;
+    for (let i = 0; i < 100; i++) {
+      const r = spawnQuotaStep(acc, 0.05, step, 100);
+      acc = r.acc;
+      total += r.spawns;
+    }
+    expect(total).toBe(50);
   });
 });
 
@@ -400,10 +443,11 @@ describe('跨局威胁', () => {
     expect(threatScaling(10).spawn).toBeCloseTo(1.5);
   });
 
-  it('同屏上限硬顶抬到 500，10 分钟仍受时间曲线限制', () => {
-    expect(spawnTuning(600, 10).cap).toBe(380);
-    expect(spawnTuning(600, 40).cap).toBe(430);
-    expect(spawnTuning(1200, 40).cap).toBe(500);
+  it('同屏上限基准 500，威胁每级 +4 无硬顶，10 分钟仍受时间曲线限制', () => {
+    expect(spawnTuning(600, 0).cap).toBe(430);
+    expect(spawnTuning(600, 10).cap).toBe(430);
+    expect(spawnTuning(1200, 0).cap).toBe(500);
+    expect(spawnTuning(1200, 40).cap).toBe(660);
   });
 
   it('合围与多精英事件数量每级提高 5%', () => {
@@ -421,12 +465,12 @@ describe('跨局威胁', () => {
     expect(nextXp(1, -3)).toBe(nextXp(1, 0));
   });
 
-  it('每次升级固定 +2 生命上限并回复等量生命', () => {
-    // 满血升级：上限与当前生命同步 +2，仍然满血
-    expect(levelUpVitals(120, 120)).toEqual({ maxHp: 122, hp: 122 });
-    // 残血升级：同样回复 2 点，不会超过新上限
-    expect(levelUpVitals(120, 50)).toEqual({ maxHp: 122, hp: 52 });
-    expect(levelUpVitals(120, 121)).toEqual({ maxHp: 122, hp: 122 });
+  it('每次升级固定 +5 生命上限并回复等量生命', () => {
+    // 满血升级：上限与当前生命同步 +5，仍然满血
+    expect(levelUpVitals(120, 120)).toEqual({ maxHp: 125, hp: 125 });
+    // 残血升级：同样回复 5 点，不会超过新上限
+    expect(levelUpVitals(120, 50)).toEqual({ maxHp: 125, hp: 55 });
+    expect(levelUpVitals(120, 124)).toEqual({ maxHp: 125, hp: 125 });
   });
 });
 

@@ -148,11 +148,9 @@ describe('数据配置', () => {
     ).toThrow(/affixes\[0\]\.dashWindup/);
   });
 
-  it('威胁事件只允许已实现的地形形态，地火 / 落雷 / 火墙参数自洽', () => {
+  it('威胁事件只允许已实现的地形形态，地火 / 火墙参数自洽', () => {
     const vent = THREAT_EVENTS.find((e) => e.id === 'flame_vent');
     expect(vent?.pattern).toBe('flame_vent');
-    const storm = THREAT_EVENTS.find((e) => e.id === 'lightning_storm');
-    expect(storm?.pattern).toBe('lightning');
     const wall = THREAT_EVENTS.find((e) => e.id === 'lava_wall');
     expect(wall?.pattern).toBe('lava_wall');
     const fog = THREAT_EVENTS.find((e) => e.id === 'poison_fog');
@@ -177,19 +175,6 @@ describe('数据配置', () => {
         duration: 2,
         tickDmg: 8,
         tickInterval: 0.5,
-      },
-    };
-    const lightning = {
-      ...base,
-      unlockThreat: 3,
-      pattern: 'lightning',
-      params: {
-        waves: 3,
-        count: 4,
-        radius: 56,
-        warn: 0.6,
-        interval: 1,
-        tickDmg: 12,
       },
     };
     const lava = {
@@ -242,9 +227,6 @@ describe('数据配置', () => {
       parseThreatEvents([{ ...base, params: { ...base.params, tickInterval: 0 } }])
     ).toThrow(/threatEvents\[0\]\.params/);
     expect(() => parseThreatEvents([{ ...base, weight: 0 }])).toThrow(/threatEvents\[0\]\.weight/);
-    expect(() => parseThreatEvents([{ ...lightning, params: { ...lightning.params, waves: 0 } }])).toThrow(
-      /threatEvents\[0\]\.params/
-    );
     expect(() => parseThreatEvents([{ ...lava, params: { ...lava.params, width: 0 } }])).toThrow(
       /threatEvents\[0\]\.params/
     );

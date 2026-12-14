@@ -46,7 +46,7 @@ describe('升级卡池', () => {
   it('吸血 8 层封顶后不再出现，卡面显示下一层的击杀回血比例', () => {
     const first = buildUpgradePool(state()).filter((p) => p.opt.kind === 'leech');
     expect(first).toHaveLength(1);
-    expect(first[0].opt.desc).toContain('击杀回复 0.25%');
+    expect(first[0].opt.desc).toContain('击杀回复 0.2%');
     expect(first[0].opt.total).toBe(8);
     expect(buildUpgradePool(state({ leechStacks: 8 })).some((p) => p.opt.kind === 'leech')).toBe(
       false

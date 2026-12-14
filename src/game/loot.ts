@@ -11,7 +11,7 @@ import {
 } from './drops';
 import { ObjectPool, hideSprite } from './pool';
 import { coinGain, comboXpBonus } from './rules';
-import { GEM_BONUS, HEAL_MIN, HEAL_RATIO } from './constants';
+import { GEM_BONUS, HEAL_MIN, HEAL_RATIO, MEDKIT_HEAL_RATIO } from './constants';
 import { UPGRADES } from './config';
 import type { RunState } from './runState';
 import type { FxSystem } from './fx';
@@ -282,7 +282,8 @@ export class LootSystem {
     const run = this.host.run();
     const player = this.host.playerPos();
     if (p.kind === 'heal') {
-      const heal = Math.round(run.maxHp * 0.2);
+      // 医疗包固定按「初始生命」结算，不随升级后的生命上限膨胀
+      const heal = Math.round(run.baseStats.maxHp * MEDKIT_HEAL_RATIO);
       run.hp = Math.min(run.maxHp, run.hp + heal);
       this.host.fx.text(player.x, player.y - 28, `+${heal}`, '#7bd88f');
       this.host.fx.ring(player.x, player.y, 54, 0x7bd88f);

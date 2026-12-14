@@ -52,10 +52,9 @@ export interface AffixDef {
   dashMul: number;
 }
 
-/** 威胁特殊事件的地形形态：地火喷口、落雷、熔岩火墙、毒雾、滚石、陨石雨 */
+/** 威胁特殊事件的地形形态：地火喷口、熔岩火墙、毒雾、滚石、陨石雨 */
 export const THREAT_EVENT_PATTERNS = [
   'flame_vent',
-  'lightning',
   'lava_wall',
   'poison_fog',
   'boulder',
@@ -91,28 +90,9 @@ export interface FlameVentParams {
   tickInterval: number;
 }
 
-/** 落雷：分波次在玩家周围落下雷圈，每圈单次结算 */
-export interface LightningParams {
-  /** 波次数量 */
-  waves: number;
-  /** 每波落雷数量 */
-  count: number;
-  radius: number;
-  /** 单圈预警时长 */
-  warn: number;
-  /** 波次间隔 */
-  interval: number;
-  tickDmg: number;
-}
-
 export interface FlameVentDef extends ThreatEventBase {
   pattern: 'flame_vent';
   params: FlameVentParams;
-}
-
-export interface LightningDef extends ThreatEventBase {
-  pattern: 'lightning';
-  params: LightningParams;
 }
 
 /** 熔岩火墙：横贯战场的长条危险区，持续跳伤 */
@@ -190,7 +170,6 @@ export interface MeteorRainDef extends ThreatEventBase {
 /** 威胁等级解锁的特殊事件：数据驱动，解锁、权重、冷却与地形参数全在 JSON */
 export type ThreatEventDef =
   | FlameVentDef
-  | LightningDef
   | LavaWallDef
   | PoisonFogDef
   | BoulderDef

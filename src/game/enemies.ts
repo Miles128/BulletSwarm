@@ -93,6 +93,7 @@ import {
   BOSS_TWIN_WINDUP,
   BOSS_WINDUP_MOVE,
   CONTACT_PAD,
+  ENEMY_CAP_BASE,
   ENEMY_PROJ_MAX,
   SPECIAL_POISON_GROW_MUL,
   ULT_SLOW_BOSS_RATIO,
@@ -164,7 +165,6 @@ const BOSS_WARN: Record<number, { kind: string; seconds: number }> = {
   [BS.PHANTOM_WINDUP]: { kind: 'phantom', seconds: BOSS_PHANTOM_WINDUP },
   [BS.TWIN_WINDUP]: { kind: 'twin', seconds: BOSS_TWIN_WINDUP },
   [BS.TERRAIN_LAVA]: { kind: 'terrain', seconds: BOSS_TERRAIN_WINDUP },
-  [BS.TERRAIN_LIGHTNING]: { kind: 'terrain', seconds: BOSS_TERRAIN_WINDUP },
   [BS.TERRAIN_FLAME]: { kind: 'terrain', seconds: BOSS_TERRAIN_WINDUP },
   [BS.TERRAIN_POISON]: { kind: 'terrain', seconds: BOSS_TERRAIN_WINDUP },
   [BS.TERRAIN_BOULDER]: { kind: 'terrain', seconds: BOSS_TERRAIN_WINDUP },
@@ -251,7 +251,7 @@ export class EnemySystem {
   private pendingEvent: PendingEvent | null = null;
   /** 威胁特殊事件：单个事件的独立冷却 */
   private readonly specialCd = new Map<string, number>();
-  /** 地形波次队列：落雷与陨石雨到点后在玩家当前位置重新取点 */
+  /** 地形波次队列：陨石雨到点后在玩家预判位置重新取点 */
   private readonly threatWaves: ThreatWave[] = [];
   /** 雷电兽雷击光弧：只做短暂表现，伤害在触发瞬间已结算 */
   readonly zaps: { x1: number; y1: number; x2: number; y2: number; t: number }[] = [];
@@ -261,8 +261,6 @@ export class EnemySystem {
   private readonly spawnState: SpawnState = {
     acc: 0,
     eliteAt: 55,
-    endgameAcc: 0,
-    endgameAnnounced: false,
     nextBossAt: BOSS_TIMES[0],
     bossIdx: 0,
   };
@@ -288,6 +286,7 @@ export class EnemySystem {
       hazards: this.hazards,
       waves: this.threatWaves,
       playerPos: this.posOf,
+      playerVel: () => ({ x: this.playerVx, y: this.playerVy }),
       banner: (title, sub) => this.host.banner(title, sub),
       width: () => this.scene.scale.width,
       height: () => this.scene.scale.height,
@@ -329,8 +328,6 @@ export class EnemySystem {
     this.specialCd.clear();
     this.spawnState.acc = 0;
     this.spawnState.eliteAt = 55;
-    this.spawnState.endgameAcc = 0;
-    this.spawnState.endgameAnnounced = false;
     this.spawnState.nextBossAt = BOSS_TIMES[0];
     this.spawnState.bossIdx = 0;
     this.lastPlayerX = 0;
@@ -387,7 +384,7 @@ export class EnemySystem {
     this.rebuildHash();
   }
 
-  /** 常规刷怪 + 精英 + 终局潮（实现在 enemySpawn.ts，顺序不变） */
+  /** 常规刷怪 + 精英（实现在 enemySpawn.ts，顺序不变） */
   private spawnEnemies(dt: number): void {
     spawnEnemies(this.spawnEnv, dt);
   }
@@ -459,13 +456,13 @@ export class EnemySystem {
     if (picked.type === 'special') {
       const def = picked.def;
       this.specialCd.set(def.id, elapsed + def.cooldown);
-      // 特殊事件自带地面预警；事件卡时长要覆盖落雷的全部波次
+      // 特殊事件自带地面预警；事件卡时长要覆盖陨石雨的全部波次
       const ctx = this.terrainCtx(def);
       this.host.eventAlert(
         'special',
         def.label,
         def.sub,
-        specialEventAlertSeconds(def, threat),
+        specialEventAlertSeconds(def),
         def.icon,
         def.color
       );
@@ -549,7 +546,7 @@ export class EnemySystem {
   private triggerEvent(kind: EventKind, marks: EventMark[]): void {
     sfx.play('event');
     const p = this.host.playerPos();
-    const room = Math.max(0, 340 - this.enemies.length);
+    const room = Math.max(0, ENEMY_CAP_BASE - this.enemies.length);
     const info = EVENT_INFO[kind];
     // 事件强度随时间的成长
     const scaling = eventScaling(this.host.elapsed());
@@ -1042,7 +1039,6 @@ export class EnemySystem {
         this.host.banner('首领 · 双生幻影', '幻影追击 8 秒，结束时可能交换位置');
         break;
       case BS.TERRAIN_LAVA:
-      case BS.TERRAIN_LIGHTNING:
       case BS.TERRAIN_FLAME:
       case BS.TERRAIN_POISON:
       case BS.TERRAIN_BOULDER: {
@@ -1139,7 +1135,6 @@ export class EnemySystem {
         this.armBigLock(e);
         break;
       case BS.TERRAIN_LAVA:
-      case BS.TERRAIN_LIGHTNING:
       case BS.TERRAIN_FLAME:
       case BS.TERRAIN_POISON:
       case BS.TERRAIN_BOULDER: {
@@ -1512,16 +1507,15 @@ export class EnemySystem {
         continue;
       }
       if (h.t > 0) continue;
-      const lightning = h.kind === 'lightning';
       this.host.fx.ring(h.x, h.y, h.radius, h.color);
-      // 落点爆炸的火花：外圈词缀色、内层白核，落雷与陨石多撒两颗
-      for (let j = 0; j < (lightning || h.meteor ? 5 : 3); j++) {
+      // 落点爆炸的火花：外圈词缀色、内层白核，陨石多撒两颗
+      for (let j = 0; j < (h.meteor ? 5 : 3); j++) {
         this.host.fx.spark(h.x, h.y, j % 2 === 0 ? 0xffffff : h.color, 0.9, 0.35);
       }
-      // 落雷每波都震屏会太吵，顿帧只留给 Boss 陨石与裂隙
-      if (!lightning) this.host.addHitstop(0.03, 120);
-      // 陨石与落雷用短爆音（连续多次不糊成一片），裂隙 / 爆裂沿用大爆炸
-      sfx.play(lightning || h.meteor ? 'bossMeteorHit' : 'explode');
+      // 顿帧只留给 Boss 陨石与裂隙
+      if (!h.meteor) this.host.addHitstop(0.03, 120);
+      // 陨石用短爆音（连续多次不糊成一片），裂隙 / 爆裂沿用大爆炸
+      sfx.play(h.meteor ? 'bossMeteorHit' : 'explode');
       const p = this.host.playerPos();
       if (Math.hypot(p.x - h.x, p.y - h.y) < h.radius && !this.host.playerInvulnerable()) {
         this.host.damagePlayer(h.dmg);

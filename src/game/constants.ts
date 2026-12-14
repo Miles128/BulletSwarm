@@ -20,8 +20,8 @@ export const REGEN_MAX = 6;
  * 开局（角色 cdMul × 局外急速）与局内急速卡共用，防止攻速无限滚雪球。
  */
 export const CD_MUL_FLOOR = 0.4;
-/** 吸血：每层击杀敌人回复最大生命的 0.25%，最多 8 层 */
-export const LEECH_KILL_RATIO = 0.0025;
+/** 吸血：每层击杀敌人回复「初始生命」的 0.2%，最多 8 层 */
+export const LEECH_KILL_RATIO = 0.002;
 export const LEECH_MAX = 8;
 /** 精英 / 首领击杀的吸血倍率 */
 export const LEECH_ELITE_MULT = 5;
@@ -54,7 +54,7 @@ export const XP_COST_OFFSET = 20;
  */
 export const THREAT_XP_COST = 0.05;
 /** 局内每次升级固定获得的额外生命上限（同时回复等量生命） */
-export const LEVEL_UP_HP_GAIN = 2;
+export const LEVEL_UP_HP_GAIN = 5;
 
 /** 连杀窗口（秒） */
 export const COMBO_WINDOW = 2.0;
@@ -163,7 +163,7 @@ export const BOSS_SLAM_CD = BOSS.slam.cd;
 export const BOSS_SLAM_DMG = BOSS.slam.dmg;
 /** 血量阶段阈值：仅保留给纯规则 nextBossPhase 使用 */
 export const BOSS_RAGE_HP = bossRageHp();
-/** Boss 存活期间常规刷怪与终局潮的速率倍率：0.5 表示间隔翻倍，把注意力留给首领战 */
+/** Boss 存活期间常规刷怪的速率倍率：0.5 表示间隔翻倍，把注意力留给首领战 */
 export const BOSS_SPAWN_RATE_MUL = BOSS.body.spawnRateMul;
 /** 冲锋：前摇锁定方向，随后以数倍于玩家的速度突进 */
 export const BOSS_CHARGE_WINDUP = BOSS.charge.windup;
@@ -255,6 +255,8 @@ export const GEM_BONUS = 0.02;
 /** 紧急补给：至少回复 25 点，或最大生命的 35%（升级卡与宝石溢出共用） */
 export const HEAL_MIN = 25;
 export const HEAL_RATIO = 0.35;
+/** 医疗包掉落：回复初始生命上限（开局生命）的 25% */
+export const MEDKIT_HEAL_RATIO = 0.25;
 
 /**
  * 新武器卡在卡池中的目标占比：开局 25%，按指数衰减（半衰期 50 秒）收敛到 3% 下限。
@@ -285,9 +287,9 @@ export const SPAWN_BIAS_SPREAD_END = 0.55;
 
 /**
  * 出怪速度二次项的软上限：二次项按 1-e^(-x/cap) 收敛，
- * 前期几乎不变、后期不再加速，10 分钟从 19 只/秒压到约 10 只/秒。
+ * 前期几乎不变、后期不再加速，10 分钟压到约 8 只/秒（原 10、更早 19）。
  */
-export const SPAWN_QUAD_SOFT_CAP = 7;
+export const SPAWN_QUAD_SOFT_CAP = 4.2;
 
 /**
  * 开局刷怪速率：基础 1 只/秒，每级威胁直接线性 +0.25 只/秒（不做百分比叠乘）。
@@ -297,15 +299,8 @@ export const SPAWN_EARLY_BASE = 1;
 export const SPAWN_EARLY_THREAT_ADD = 0.25;
 export const SPAWN_EARLY_HALF_LIFE = 60;
 
-/** 终局潮：9 分钟后持续额外刷怪，继续挑战时同样生效 */
-export const ENDGAME_TIME = 540;
-/** 终局潮额外刷怪间隔（秒）：随时间从 1.4 秒收紧到 0.7 秒 */
-export const ENDGAME_INTERVAL = 1.4;
-export const ENDGAME_INTERVAL_MIN = 0.7;
-/** 常规同屏上限：常规刷怪的基准硬顶，威胁等级在此基础上继续抬升 */
-export const ENEMY_CAP_BASE = 340;
-/** 终局潮同屏上限：允许在常规上限之上再压 40 只，最终阶段持续生效 */
-export const ENDGAME_CAP = 380;
+/** 同屏上限基准：常规刷怪共用，威胁等级在此基础上每级继续抬升 */
+export const ENEMY_CAP_BASE = 500;
 /** 空投补给加入普通事件池的时间（秒），由 rules/spawn.ts 的事件池读取 */
 export const EVENT_SUPPLY_AT = 240;
 
@@ -329,9 +324,8 @@ export const THREAT_MIN_SECONDS = 120;
  * 门槛公式会同步乘上该倍率，抵消「单局经验变多」带来的加速，保证实际局数符合设计。
  */
 export const THREAT_SPAWN_RATE = 0.05;
-/** 威胁等级对同屏上限的抬升：每级 +4，硬顶 500（终局潮上限 380，威胁后期可继续抬升） */
+/** 威胁等级对同屏上限的抬升：每级 +4，不设硬顶 */
 export const THREAT_SPAWN_CAP = 4;
-export const THREAT_SPAWN_CAP_MAX = 500;
 /**
  * 每级威胁：敌人生命与伤害各 +10%，移速保持不变。
  * 加速会让后期变成「被追着打」，压力应该来自血量与伤害而不是跑不掉。
@@ -387,8 +381,11 @@ export const SPECIAL_MARK_GAP_MUL = 1.5;
 export const SPECIAL_FLAME_SPIN = Math.PI;
 /** 毒雾扩张速度倍率：1.8 = 比原速度加快 80% */
 export const SPECIAL_POISON_GROW_MUL = 1.8;
-/** 落雷：威胁达到该等级后每轮多一波 */
-export const SPECIAL_LIGHTNING_EXTRA_WAVE_THREAT = 8;
+/**
+ * 地形事件的前摇预判：按玩家当前速度 × 前摇时长推算落点，
+ * 提前量封顶 260px，避免冲刺瞬间把整片落点甩到战场外。
+ */
+export const TERRAIN_LEAD_MAX = 260;
 
 /** 精英词缀概率：开局 30%，随时间线性升到 10 分钟的 85%（白板精英依然可能出现） */
 export const ELITE_AFFIX_BASE = 0.3;

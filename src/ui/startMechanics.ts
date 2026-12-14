@@ -14,7 +14,6 @@ import {
   ELITE_AFFIX_BASE,
   ELITE_AFFIX_RAMP,
   ELITE_AFFIX_RAMP_SECONDS,
-  ENDGAME_CAP,
   ENEMY_CAP_BASE,
   EVO_LEVELS_REQUIRED,
   EVENT_SUPPLY_AT,
@@ -35,7 +34,6 @@ import {
   TERRAIN_THREAT_SIZE,
   THREAT_DROP_RATE,
   THREAT_MIN_SECONDS,
-  THREAT_SPAWN_CAP_MAX,
   THREAT_XP_PER_POINT,
 } from '../game/constants';
 import { BOSS_DROPS } from '../game/drops';
@@ -133,7 +131,7 @@ export function mechanicsPane(threat: number): string {
         ${row('敌人强化', `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；刷怪速度 +${pct(ts.spawn)}%。`)}
         ${row(
           '同屏上限',
-          `常规 ${ENEMY_CAP_BASE}，终局潮 ${ENDGAME_CAP}，威胁等级会把硬顶逐步抬到 ${THREAT_SPAWN_CAP_MAX}。`
+          `同屏上限基准 ${ENEMY_CAP_BASE}，随时间曲线与威胁等级（每级 +4）逐步抬高。`
         )}
         ${row('金币', '威胁不提供金币或经验收益加成。')}
         ${row(

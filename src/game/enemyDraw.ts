@@ -45,7 +45,6 @@ export const BOSS_SKILL_TINT: Record<number, number> = {
   [BS.PHANTOM_WINDUP]: 0x6bd6ff,
   [BS.TWIN_WINDUP]: 0xff5d8f,
   [BS.TERRAIN_LAVA]: 0xff5252,
-  [BS.TERRAIN_LIGHTNING]: 0x4fc3ff,
   [BS.TERRAIN_FLAME]: 0xff7a45,
   [BS.TERRAIN_POISON]: 0x9adf6b,
   [BS.TERRAIN_BOULDER]: 0xb0a48f,
@@ -399,10 +398,6 @@ function drawHazardTelegraphs(
   hazards: readonly BossHazard[]
 ): void {
   for (const h of hazards) {
-    if (h.kind === 'lightning') {
-      drawLightningHazard(g, h, pulse);
-      continue;
-    }
     if (h.kind === 'flame' || h.kind === 'lava') {
       drawBeamHazard(g, h, pulse);
       continue;
@@ -434,27 +429,6 @@ function drawHazardTelegraphs(
       g.lineStyle(2, h.color, 0.4 + 0.4 * k).strokeCircle(hx, hy, 12 + 6 * k);
     }
   }
-}
-
-/** 落雷：地面雷圈 + 固定的折线闪电，越接近落点越亮 */
-function drawLightningHazard(g: Phaser.GameObjects.Graphics, h: BossHazard, pulse: number): void {
-  const k = Phaser.Math.Clamp(1 - h.t / h.delay, 0, 1);
-  g.fillStyle(h.color, 0.08 + 0.12 * pulse).fillCircle(h.x, h.y, h.radius);
-  g.lineStyle(4, h.color, 0.45 + 0.4 * pulse).strokeCircle(h.x, h.y, h.radius);
-  g.lineStyle(2, HAZARD_STYLE.ring, 0.65 + 0.25 * k).strokeCircle(h.x, h.y, h.radius * (1 - k) + 6);
-  // 固定折线避免每帧随机抖动；从目标上方劈到圆心
-  const top = h.y - h.radius - 120;
-  g.lineStyle(4, h.color, 0.3 + 0.6 * k);
-  g.beginPath();
-  g.moveTo(h.x + 18, top);
-  g.lineTo(h.x + 22, top + 30);
-  g.lineTo(h.x - 18, top + 60);
-  g.lineTo(h.x + 14, top + 90);
-  g.lineTo(h.x - 8, top + 120);
-  g.lineTo(h.x, h.y);
-  g.strokePath();
-  g.lineStyle(1.5, HAZARD_STYLE.ring, 0.3 + 0.5 * k);
-  g.strokeCircle(h.x, h.y, h.radius * 0.35);
 }
 
 /** 毒雾：多层半透明圆模拟扩散，预警画外圈与收缩环，激活后加毒泡 */

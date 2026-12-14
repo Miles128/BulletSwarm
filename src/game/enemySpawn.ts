@@ -4,11 +4,6 @@ import {
   BOSS_ENDLESS_INTERVAL,
   BOSS_SPAWN_RATE_MUL,
   BOSS_TIMES,
-  ENDGAME_CAP,
-  ENDGAME_INTERVAL,
-  ENDGAME_INTERVAL_MIN,
-  ENDGAME_TIME,
-  THREAT_SPAWN_RATE,
 } from './constants';
 import { AFFIX_BY_ID, ENEMY_BY_ID } from './config';
 import type { AffixDef, AffixId, EnemyDef, EnemyKindId } from './types';
@@ -22,6 +17,7 @@ import {
   pickEnemyKind,
   rangedPressure,
   sampleSpawnAngle,
+  spawnQuotaStep,
   spawnTuning,
 } from './rules';
 import { sfx } from '../audio/sfx';
@@ -38,9 +34,6 @@ export interface SpawnState {
   acc: number;
   /** 下一只精英的出场时间 */
   eliteAt: number;
-  /** 终局潮累加器与一次性提示标记 */
-  endgameAcc: number;
-  endgameAnnounced: boolean;
   /** 下一只首领的出场时间与已出场数量 */
   nextBossAt: number;
   bossIdx: number;
@@ -66,59 +59,23 @@ export function spawnEnemies(env: SpawnEnv, dt: number): void {
   const { interval, cap } = spawnTuning(elapsed, threat);
   // Boss 存活期间常规刷怪减半，把注意力留给首领战
   const step = env.getBoss() ? interval / BOSS_SPAWN_RATE_MUL : interval;
-  env.state.acc += dt;
-  let guard = 0;
-  while (env.state.acc >= step && guard++ < 4) {
-    env.state.acc -= step;
-    if (env.enemies.length >= cap) break;
+  // 满员时配额清零：刷怪暂停，空位出现后重新攒满一个间隔才会补刷
+  const quota = spawnQuotaStep(env.state.acc, dt, step, cap - env.enemies.length);
+  env.state.acc = quota.acc;
+  for (let i = 0; i < quota.spawns; i++) {
     let kind = pickEnemyKind(elapsed, threat);
     // 远程怪同屏有上限，超出时退回史莱姆，避免后期弹幕过载
     if (kind === 'caster' && countKind(env, 'caster') >= casterLimit(env, elapsed)) kind = 'slime';
     if (kind === 'mortar' && MORTAR_RANGED && countKind(env, 'mortar') >= MORTAR_RANGED.maxCasters) {
       kind = 'slime';
     }
-    spawnBiased(env, gateHighThreat(env, kind, cap, false), elapsed);
+    spawnBiased(env, gateHighThreat(env, kind, cap), elapsed);
   }
-  // 满员时不再囤积刷怪配额，避免清出一个空位就被瞬间补满（单帧最多补 4 只）
-  env.state.acc = Math.min(env.state.acc, step);
   if (elapsed >= env.state.eliteAt) {
     spawnEnemy(env, 'tank', true);
     // 精英出现间隔随时间缩短，威胁等级再额外压缩
     env.state.eliteAt += eliteInterval(elapsed, threat);
   }
-  spawnEndgame(env, dt, elapsed, cap);
-}
-
-/** 终局潮：9 分钟起持续额外刷怪，间隔随时间收紧，无尽阶段同样生效 */
-export function spawnEndgame(env: SpawnEnv, dt: number, elapsed: number, cap: number): void {
-  if (elapsed < ENDGAME_TIME) return;
-  if (!env.state.endgameAnnounced) {
-    env.state.endgameAnnounced = true;
-    env.host.banner('终局 · 无尽潮', '坚持到最后即可获胜');
-    sfx.play('warning');
-  }
-  const k = Math.min(1, (elapsed - ENDGAME_TIME) / 60);
-  // 终局潮同样吃威胁的刷怪倍率，后期压力不会因为常规刷怪封顶而停滞
-  const rateMul = 1 + env.host.threatLevel() * THREAT_SPAWN_RATE;
-  const base = (ENDGAME_INTERVAL + (ENDGAME_INTERVAL_MIN - ENDGAME_INTERVAL) * k) / rateMul;
-  // 终局潮同样受 Boss 存活减速影响
-  const interval = env.getBoss() ? base / BOSS_SPAWN_RATE_MUL : base;
-  env.state.endgameAcc += dt;
-  let guard = 0;
-  // 普通刷怪可能已经贴住 340 上限，终局潮单独放宽到 ENDGAME_CAP
-  const capNow = Math.max(cap, ENDGAME_CAP);
-  while (env.state.endgameAcc >= interval && guard++ < 4) {
-    env.state.endgameAcc -= interval;
-    if (env.enemies.length >= capNow) break;
-    const kind = gateHighThreat(env, 
-      pickEnemyKind(elapsed, env.host.threatLevel()),
-      capNow,
-      true
-    );
-    spawnBiased(env, kind, elapsed);
-  }
-  // 与常规刷怪一致：不囤积配额，清出空位后按正常节奏补充
-  env.state.endgameAcc = Math.min(env.state.endgameAcc, interval);
 }
 
 /** 常规刷怪：方向走带偏差的抽样，让某段时间固定一侧更密 */
@@ -148,12 +105,11 @@ export function countHighThreat(env: SpawnEnv): number {
 export function gateHighThreat(
   env: SpawnEnv,
   kind: EnemyKindId,
-  cap: number,
-  endgame: boolean
+  cap: number
 ): EnemyKindId {
   const def = ENEMY_BY_ID.get(kind);
   if (!def || !def.minThreat) return kind;
-  if (countHighThreat(env) >= highThreatCap(cap, endgame)) return 'slime';
+  if (countHighThreat(env) >= highThreatCap(cap)) return 'slime';
   if (def.maxOnScreen && countKind(env, kind) >= def.maxOnScreen) return 'slime';
   return kind;
 }

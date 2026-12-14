@@ -2,29 +2,20 @@ import {
   BOSS_TERRAIN_DMG_PER_BOSS,
   BOSS_TERRAIN_SIZE_PER_BOSS,
   SPECIAL_FLAME_SPIN,
-  SPECIAL_LIGHTNING_EXTRA_WAVE_THREAT,
   TERRAIN_THREAT_COUNT,
   TERRAIN_THREAT_DMG,
   TERRAIN_THREAT_DMG_MAX,
   TERRAIN_THREAT_SIZE,
 } from './constants';
 import type { EventKindId } from './rules';
-import type { LightningDef, ThreatEventDef } from './types';
+import type { ThreatEventDef } from './types';
 
-/** 事件卡持续时间：地火 / 火墙 / 毒雾 / 滚石只覆盖预警，落雷与陨石雨要覆盖全部波次 */
-export function specialEventAlertSeconds(def: ThreatEventDef, threat = 0): number {
-  if (def.pattern === 'lightning') {
-    return def.params.warn + (specialLightningWaves(def, threat) - 1) * def.params.interval;
-  }
+/** 事件卡持续时间：地火 / 火墙 / 毒雾 / 滚石只覆盖预警，陨石雨要覆盖全部波次 */
+export function specialEventAlertSeconds(def: ThreatEventDef): number {
   if (def.pattern === 'meteor_rain') {
     return def.params.warn + (def.params.waves - 1) * def.params.waveGap;
   }
   return def.params.warn;
-}
-
-/** 落雷波次：威胁达到阈值后每轮多一波 */
-export function specialLightningWaves(def: LightningDef, threat: number): number {
-  return def.params.waves + (threat >= SPECIAL_LIGHTNING_EXTRA_WAVE_THREAT ? 1 : 0);
 }
 
 /** 地形事件尺寸倍率：从解锁等级起，每多 1 级威胁，长度 / 半径 +5% */

@@ -1,7 +1,4 @@
-import {
-  SPECIAL_LIGHTNING_EXTRA_WAVE_THREAT,
-  SPECIAL_MARK_GAP_MUL,
-} from './constants';
+import { SPECIAL_MARK_GAP_MUL, TERRAIN_LEAD_MAX } from './constants';
 import type { BossHazard, EventMark } from './entities';
 import type { ThreatEventDef } from './types';
 import {
@@ -22,11 +19,9 @@ export interface TerrainContext {
   sizeMul: number;
   countMul: number;
   dmgMul: number;
-  /** 落雷是否额外多一波（威胁 8 级起），Boss 大招固定不额外 */
-  extraLightningWave?: boolean;
 }
 
-/** 地形波次：落雷与陨石雨到点后在玩家当前位置重新取点 */
+/** 地形波次：陨石雨到点后在玩家预判位置重新取点 */
 export interface ThreatWave {
   t: number;
   def: ThreatEventDef;
@@ -39,27 +34,44 @@ export interface TerrainEnv {
   hazards: BossHazard[];
   waves: ThreatWave[];
   playerPos: () => { x: number; y: number };
+  /** 玩家当前速度（像素 / 秒）：地形落点按前摇时长预判提前量 */
+  playerVel: () => { x: number; y: number };
   banner: (title: string, sub: string) => void;
   width: () => number;
   height: () => number;
 }
 
-/** 特殊事件落点：地火喷口围绕玩家生成，方向在预警时锁定 */
-export function planSpecialMarks(env: TerrainEnv, def: ThreatEventDef, ctx: TerrainContext): EventMark[] {
+/**
+ * 前摇预判：以玩家当前速度推算前摇结束时的位置，落点铺在预判位置而不是当前位置，
+ * 直冲会被预判吃到，必须在前摇里变向。提前量封顶，防止冲刺把落点甩出战场。
+ */
+export function predictedCenter(env: TerrainEnv, warn: number): { x: number; y: number } {
   const p = env.playerPos();
+  const v = env.playerVel();
+  const dx = v.x * warn;
+  const dy = v.y * warn;
+  const d = Math.hypot(dx, dy);
+  if (d <= TERRAIN_LEAD_MAX || d <= 0) return { x: p.x + dx, y: p.y + dy };
+  const k = TERRAIN_LEAD_MAX / d;
+  return { x: p.x + dx * k, y: p.y + dy * k };
+}
+
+/** 特殊事件落点：全部以「前摇结束时的预判位置」为中心铺开，地火方向在预警时锁定 */
+export function planSpecialMarks(env: TerrainEnv, def: ThreatEventDef, ctx: TerrainContext): EventMark[] {
+  const p = predictedCenter(env, def.params.warn);
   const marks: EventMark[] = [];
   const short = Math.min(env.width(), env.height());
   if (def.pattern === 'flame_vent') {
     const sizeMul = ctx.sizeMul;
     const n = scaledCount(def.params.count, ctx.countMul);
     const len = def.params.length * sizeMul;
-    // 环形带内随机撒点：距玩家 1.5L ~ 3L，点与点间距不小于半个火柱长度
+    // 环形带内随机撒点：距玩家 1.05L ~ 2.1L，点与点间距不小于半个火柱长度
     const pts = scatterMarks({
       cx: p.x,
       cy: p.y,
       count: n,
-      minR: len * 1.5,
-      maxR: len * 3,
+      minR: len * 1.05,
+      maxR: len * 2.1,
       gap: len * 0.5,
     });
     // 所有喷口统一顺时针或统一逆时针偏折，避免互相交叉
@@ -143,7 +155,6 @@ export function terrainCtx(threat: number, def: ThreatEventDef): TerrainContext 
     sizeMul: terrainSizeMul(threat, def.unlockThreat),
     countMul: terrainCountMul(threat, def.unlockThreat),
     dmgMul: terrainDamageMul(threat),
-    extraLightningWave: threat >= SPECIAL_LIGHTNING_EXTRA_WAVE_THREAT,
   };
 }
 
@@ -154,7 +165,6 @@ export function bossTerrainCtx(bossNo: number): TerrainContext {
     sizeMul: mul,
     countMul: mul,
     dmgMul: bossTerrainDamageMul(bossNo),
-    extraLightningWave: false,
   };
 }
 
@@ -192,12 +202,8 @@ export function triggerSpecial(
         tickInterval: def.params.tickInterval,
       });
     }
-  } else if (def.pattern === 'lightning') {
-    // 第一波立刻开始预警，后续波次由 updateThreatWaves 按间隔排队
-    const waves = def.params.waves + (ctx.extraLightningWave ? 1 : 0);
-    env.waves.push({ t: 0, def, left: waves, ctx });
   } else if (def.pattern === 'meteor_rain') {
-    // 与陨石雨首领技能一致：每波都以玩家当前位置重新取点
+    // 每波以玩家前摇结束时的预判位置重新取点
     env.waves.push({ t: 0, def, left: def.params.waves, ctx });
   } else if (def.pattern === 'lava_wall') {
     // 每段短墙各自漂移，方向随机，散开后覆盖更多走位路线
@@ -276,66 +282,29 @@ export function triggerSpecial(
   sfx.play('event');
 }
 
-/** 推进地形波次：落雷与陨石雨每波都在玩家当前位置重新取点 */
+/** 推进地形波次：陨石雨每波都在玩家预判位置重新取点 */
 export function updateThreatWaves(env: TerrainEnv, dt: number): void {
   for (let i = env.waves.length - 1; i >= 0; i--) {
     const w = env.waves[i];
     w.t -= dt;
     if (w.t > 0) continue;
-    if (w.def.pattern === 'lightning') spawnLightningWave(env, w.def, w.ctx);
-    else if (w.def.pattern === 'meteor_rain') spawnMeteorRainWave(env, w.def, w.ctx);
+    if (w.def.pattern === 'meteor_rain') spawnMeteorRainWave(env, w.def, w.ctx);
     w.left -= 1;
     if (w.left <= 0) env.waves.splice(i, 1);
     else w.t += terrainWaveGap(w.def);
   }
 }
 
-/** 地形波次间隔：落雷用 interval，陨石雨用 waveGap */
+/** 地形波次间隔：目前只有陨石雨的 waveGap */
 export function terrainWaveGap(def: ThreatEventDef): number {
-  if (def.pattern === 'lightning') return def.params.interval;
   if (def.pattern === 'meteor_rain') return def.params.waveGap;
   return 0;
 }
 
-/** 单波落雷：以玩家当前位置为圆心均匀撒点，保证不会全部落在同一侧 */
-export function spawnLightningWave(env: TerrainEnv, def: ThreatEventDef, ctx: TerrainContext): void {
-  if (def.pattern !== 'lightning') return;
-  const p = env.playerPos();
-  // 雷圈半径与每波数量按上下文倍率成长
-  const radius = def.params.radius * ctx.sizeMul;
-  const count = scaledCount(def.params.count, ctx.countMul);
-  const dmg = Math.max(1, Math.round(def.params.tickDmg * ctx.dmgMul));
-  // 以玩家为中心 5R 内随机撒点，圈与圈保持 2R 间距
-  const pts = scatterMarks({
-    cx: p.x,
-    cy: p.y,
-    count,
-    minR: 0,
-    maxR: radius * 5,
-    gap: radius * 2,
-    pinned: true,
-  });
-  for (let i = 0; i < pts.length; i++) {
-    // 首圈只在玩家位置附近 ±10px，站桩必定吃一发，逼迫移动
-    const jx = i === 0 ? (Math.random() - 0.5) * 20 : 0;
-    const jy = i === 0 ? (Math.random() - 0.5) * 20 : 0;
-    env.hazards.push({
-      kind: 'lightning',
-      x: pts[i].x + jx,
-      y: pts[i].y + jy,
-      t: def.params.warn,
-      delay: def.params.warn,
-      radius,
-      dmg,
-      color: def.color,
-    });
-  }
-}
-
-/** 单波陨石雨：每波都以玩家当前位置重新取点，落点之间留出 2R 间距 */
+/** 单波陨石雨：以玩家前摇结束时的预判位置取点，落点之间留出 2R 间距 */
 export function spawnMeteorRainWave(env: TerrainEnv, def: ThreatEventDef, ctx: TerrainContext): void {
   if (def.pattern !== 'meteor_rain') return;
-  const p = env.playerPos();
+  const p = predictedCenter(env, def.params.warn);
   const radius = def.params.radius * ctx.sizeMul;
   const count = scaledCount(def.params.count, ctx.countMul);
   const dmg = Math.max(1, Math.round(def.params.tickDmg * ctx.dmgMul));

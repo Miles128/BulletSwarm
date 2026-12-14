@@ -341,7 +341,7 @@ export function statRows(host: CardsHost): StatRow[] {
     });
   }
   if (run.leechStacks > 0) {
-    const pct = Number((run.leechStacks * LEECH_KILL_RATIO * 100).toFixed(2));
+    const pct = Number((run.leechStacks * LEECH_KILL_RATIO * 100).toFixed(3));
     rows.push({ name: '吸血', value: `${pct}%/杀`, delta: '', up: true });
   }
   return rows;
