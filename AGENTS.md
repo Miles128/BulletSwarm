@@ -54,11 +54,11 @@ npm run build   # tsc --noEmit + vite build
 | `src/ui/hud.ts` | HUD 刷新：顶栏、属性面板、连杀、Boss 血条、大招按钮、低血量 / 静音 / 皮肤文案 |
 | `src/ui/alerts.ts` | 横幅、toast、特殊事件预警、Boss 前摇脉冲 |
 | `src/ui/panels.ts` | 局内覆盖层：升级四选一、暂停、结算询问、复活、最终结算 |
-| `src/ui/start.ts` | 开始页骨架：分栏切换、选角 / 大招、图鉴与全部点击回调 |
-| `src/ui/startUpgrades.ts` | 开始页升级分栏：威胁进度与局外强化卡片 |
-| `src/ui/startMechanics.ts` | 开始页机制分栏：玩法、威胁、事件池、精英与掉落规则 |
-| `src/ui/startCodex.ts` | 开始页图鉴分栏：首领招式、怪物、武器、进化、属性 / 稀有卡、大招、地形事件、词缀与诅咒 |
-| `src/ui/startAchievements.ts` | 开始页成就分栏：分类筛选、多级成就卡与完成度统计 |
+| `src/ui/start.ts` | 开始页骨架：出战 / 强化 / 资料三分栏、选角与大招、本局配置摘要与全部点击回调 |
+| `src/ui/startUpgrades.ts` | 开始页强化分栏：威胁进度卡与按生存 / 输出 / 经济分组的局外强化卡片 |
+| `src/ui/startMechanics.ts` | 开始页资料页机制分节（`DocSection`）：玩法、威胁、事件池、精英与掉落规则 |
+| `src/ui/startCodex.ts` | 开始页资料页图鉴分节与折叠卡；`docsPane()` 合并机制 + 图鉴并渲染左侧锚点导航 |
+| `src/ui/startAchievements.ts` | 开始页成就分栏：分类筛选、多级成就卡与完成度统计（从顶栏入口进入） |
 | `src/ui/analysis.ts` | 结算分析 HTML：武器伤害排行、清怪速率柱状图、平衡建议 |
 | `src/ui/overlay.ts` | 覆盖层显隐、清空与数字键监听回收 |
 | `src/audio/sfx.ts` | WebAudio 程序化音效 |
