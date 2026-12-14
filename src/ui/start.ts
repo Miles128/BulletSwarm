@@ -125,13 +125,9 @@ export class StartPanel {
             <h1>弹幕幸存者</h1>
             <div class="start-stats">
               <span class="threat-badge">威胁 Lv.<b>${threat}</b></span>
-              <span class="sep">·</span>
               <span>钱包 <b>${fmtNum(m.wallet)}</b></span>
-              <span class="sep">·</span>
               <span>累计 <b>${fmtNum(m.lifetimeCoins)}</b></span>
-              <span class="sep">·</span>
               <span>最佳 <b>${fmtTime(m.bestTime)}</b></span>
-              <span class="sep">·</span>
               <button class="stat-link" data-goto="achievements">成就 <b>${achievementMaxedCount(m)}/${ACHIEVEMENTS.length}</b></button>
             </div>
             <div class="start-tabs">

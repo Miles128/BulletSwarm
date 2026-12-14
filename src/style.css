@@ -1805,14 +1805,18 @@ body.theme-pixel .char {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 10px;
+  gap: 4px 8px;
   margin-top: 6px;
   font-size: 14.5px;
   color: var(--muted);
 }
 
-.start-stats .sep {
+/* 分隔点跟随右侧条目，换行时不会在行尾留下孤零零的「·」 */
+.start-stats > * + *::before {
+  content: "·";
+  margin-right: 8px;
   color: #3c5568;
+  font-weight: 400;
 }
 
 .start-stats b {

@@ -20,8 +20,11 @@ const game = new Phaser.Game({
   scale: {
     mode: Phaser.Scale.RESIZE,
     autoCenter: Phaser.Scale.CENTER_BOTH,
-    width: window.innerWidth,
-    height: window.innerHeight,
+    width: Math.max(1, window.innerWidth),
+    height: Math.max(1, window.innerHeight),
+    // 预览面板收起 / 标签页隐藏时父容器会瞬间变成 0×0，WebGL 帧缓冲不接受 0 尺寸，
+    // 会把渲染器卡死在 Framebuffer status: Incomplete Attachment，这里把下限钳到 1×1
+    min: { width: 1, height: 1 },
   },
   render: {
     antialias: true,
