@@ -1,0 +1,7 @@
+{
+  // Cloudflare Pages 项目配置：产物目录与 Pages Git 集成保持一致
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bullet-swarm",
+  "pages_build_output_dir": "./dist",
+  "compatibility_date": "2025-01-01"
+}
