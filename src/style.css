@@ -337,17 +337,18 @@ body {
   display: flex;
 }
 
-/* 主界面：底下画布在跑演示。整层是均匀压暗的深色，没有任何矩形边框；
-   越靠边越暗（而不是越亮），浅色主题下也不会出现发白的边缘 */
+/* 主界面：底下画布在跑演示。整屏只有一层均匀的 30% 压暗，不磨砂、不渐变、无边框；
+   阅读页把同一层压到 78%，保证长文可读 */
 #overlay:has(.start-panel) {
-  background: radial-gradient(
-    130% 112% at 50% 46%,
-    rgba(4, 8, 12, 0.8) 0%,
-    rgba(4, 8, 12, 0.87) 60%,
-    rgba(3, 6, 10, 0.94) 100%
-  );
-  -webkit-backdrop-filter: blur(5px) saturate(0.82) brightness(0.66);
-  backdrop-filter: blur(5px) saturate(0.82) brightness(0.66);
+  --scrim: 0.3;
+  background: rgba(3, 7, 11, var(--scrim));
+  /* 取消 #overlay 基础规则里的全屏磨砂，背景保持演示的原始清晰度 */
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+#overlay.start-dense:has(.start-panel) {
+  --scrim: 0.78;
 }
 
 .panel {
@@ -1788,6 +1789,8 @@ body.theme-pixel #app::after {
   overflow: visible;
   padding: 0 22px 12px;
   text-align: left;
+  /* 只压 30% 后文字直接压在演示上，用阴影兜住对比度 */
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
   /* 舞台底色固定为深色，字色也在本地锁死，与全局统一表面色保持一致 */
   --text: #e8f2f8;
   --muted: #93a9b8;
@@ -1800,54 +1803,12 @@ body.theme-pixel #app::after {
   --hud-panel: rgba(18, 31, 42, 0.86);
   --hud-panel-soft: rgba(18, 31, 42, 0.8);
   --btn-ink: #06212a;
-  /* 光晕不透明度：出战页留一点透，让演示隐约可见；阅读页由 start-dense 压得更实 */
-  --stage-core: 0.9;
-  --stage-mid: 0.86;
   background: none;
   box-shadow: none;
   border-radius: 0;
 }
 
-/* 无边界底衬：一团中心厚、四周散尽的暗光晕，四边没有任何直线边界 */
-.panel.start-panel::after {
-  content: "";
-  position: absolute;
-  inset: -7% -5%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(46% 40% at 22% 6%, rgba(79, 209, 197, 0.1), transparent 72%),
-    radial-gradient(44% 36% at 82% 8%, rgba(255, 138, 92, 0.08), transparent 74%),
-    radial-gradient(120% 80% at 50% 112%, rgba(96, 124, 255, 0.09), transparent 72%),
-    linear-gradient(
-      180deg,
-      rgba(10, 19, 27, var(--stage-core)) 0%,
-      rgba(6, 12, 18, var(--stage-mid)) 100%
-    );
-  /* 蒙版同时羽化底色与磨砂；saturate 压在 1 以下，避免把底下的浅色亮度抬起来 */
-  -webkit-backdrop-filter: blur(20px) saturate(0.86);
-  backdrop-filter: blur(20px) saturate(0.86);
-  -webkit-mask-image: radial-gradient(
-    62% 60% at 50% 46%,
-    #000 50%,
-    rgba(0, 0, 0, 0.55) 82%,
-    transparent 100%
-  );
-  mask-image: radial-gradient(
-    62% 60% at 50% 46%,
-    #000 50%,
-    rgba(0, 0, 0, 0.55) 82%,
-    transparent 100%
-  );
-}
-
-/* 强化 / 资料 / 成就页：演示已暂停，光晕压得更实，长文更好读 */
-#overlay.start-dense .panel.start-panel {
-  --stage-core: 0.96;
-  --stage-mid: 0.94;
-}
-
-/* 阅读页把舞台内漂浮的怪也压暗：光晕已经不透，这些贴图会直接压在正文上 */
+/* 阅读页把舞台内漂浮的怪也压暗：正文直接压在演示上，这些贴图会干扰阅读 */
 #overlay.start-dense .stage-art {
   opacity: 0.3;
 }
