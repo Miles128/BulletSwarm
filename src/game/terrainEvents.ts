@@ -1,4 +1,4 @@
-import { SPECIAL_MARK_GAP_MUL, TERRAIN_LEAD_MAX } from './constants';
+import { SPECIAL_LAVA_RING_MUL, SPECIAL_MARK_GAP_MUL, TERRAIN_LEAD_MAX } from './constants';
 import type { BossHazard, EventMark } from './entities';
 import type { ThreatEventDef } from './types';
 import {
@@ -65,12 +65,13 @@ export function planSpecialMarks(env: TerrainEnv, def: ThreatEventDef, ctx: Terr
     const sizeMul = ctx.sizeMul;
     const n = scaledCount(def.params.count, ctx.countMul);
     const len = def.params.length * sizeMul;
-    // 环形带内随机撒点：距玩家 1.05L ~ 2.1L，点与点间距不小于半个火柱长度
+    // 环形带内随机撒点：距玩家 0.5L ~ 2.1L，点与点间距不小于半个火柱长度。
+    // 内圈收到半个火柱长度，火柱根部贴近玩家、火身扫过玩家站位，站桩不再能白躲
     const pts = scatterMarks({
       cx: p.x,
       cy: p.y,
       count: n,
-      minR: len * 1.05,
+      minR: len * 0.5,
       maxR: len * 2.1,
       gap: len * 0.5,
     });
@@ -88,8 +89,8 @@ export function planSpecialMarks(env: TerrainEnv, def: ThreatEventDef, ctx: Terr
     const n = scaledCount(def.params.count, ctx.countMul);
     const baseA = Math.random() * Math.PI * 2;
     const gap = def.params.length * sizeMul * SPECIAL_MARK_GAP_MUL;
-    // 落点不设上限：半径由墙长与段数反推
-    const ringR = ringRadius(n, gap);
+    // 半径由墙长与段数反推后再收 33%：火墙圈贴到玩家近身，必须主动破圈
+    const ringR = ringRadius(n, gap) * SPECIAL_LAVA_RING_MUL;
     const pts = spreadMarks({
       cx: p.x,
       cy: p.y,

@@ -66,7 +66,7 @@
     "ultCdPerThreat": 0.02,
     "eventResumeGap": 8
   },
-  "soul": { "windup": 0.9, "cd": 16, "count": 6, "speedMul": 0.85, "turn": 1.1, "life": 7, "dmg": 18 },
+  "soul": { "windup": 0.9, "cd": 16, "count": 6, "speedMul": 1.8, "turn": 1.1, "life": 7, "dmg": 18 },
   "phantom": {
     "windup": 0.9,
     "cd": 18,
