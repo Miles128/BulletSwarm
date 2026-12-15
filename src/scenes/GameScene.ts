@@ -72,6 +72,7 @@ import {
   updateMeters as cardsUpdateMeters,
 } from './sceneCards';
 import type { CardsHost } from './sceneCards';
+import { StartDemo } from './startDemo';
 
 /** 触屏短按也走的最小步长时间（毫秒），避免轻点点不出位移 */
 /** 场外特效表现层（火花 / 拖尾 / 冲击环 / 飘字）自行创建，掉落物磁吸参数见 loot.ts */
@@ -93,6 +94,9 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   private playerCtl!: PlayerController;
   /** 掉落物（金币合并经验、宝物、空投补给） */
   loot!: LootSystem;
+
+  /** 开始页背景的慢速游玩演示（纯表现层，开局即销毁） */
+  private demo!: StartDemo;
 
   /** 特效表现层（火花 / 拖尾 / 冲击环 / 飘字），自带对象池 */
   fx!: FxSystem;
@@ -174,12 +178,17 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       this.bg.setSize(size.width, size.height);
     });
 
+    this.demo = new StartDemo({ scene: this, tex: (base) => this.tex(base) });
+
     this.showStart();
   }
 
   /** 展示开始页并等待玩家选角开局 */
   private showStart(): void {
     this.resetRun();
+    // 画布交给演示层：正式对局的玩家先收起来，避免和演示的玩家重影
+    this.player.setVisible(false);
+    this.demo.start();
     // 已解锁但没选（或选中的已失效）时，自动装备第一个已解锁的大招
     if (!this.ultimateId || !ultimateUnlocked(this.meta, this.ultimateId)) {
       const first = this.meta.ultimateUnlocks.find((id) => ULTIMATE_BY_ID.has(id));
@@ -188,6 +197,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.showStart(this.meta, CHARACTERS, this.characterId, ULTIMATES, this.ultimateId, {
       onStart: (charId) => {
         this.characterId = charId;
+        // 正式对局接管画布，演示层连同补间一起清掉
+        this.demo.stop();
         this.resetRun();
         this.running = true;
         this.updateHud();
@@ -195,6 +206,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
         // 选角确认后立刻开始局外「开局」抽卡
         cardsOpenStartPick(this);
       },
+      // 阅读型分页（强化 / 资料 / 成就）冻结背景演示，回到出战页再继续
+      onTab: (tab) => this.demo.setPaused(tab !== 'play'),
       onBuy: (id) => {
         // 购买局外升级后立刻按新等级重算开局数值，返回新存档供面板刷新
         const next = buyMetaUpgrade(this.meta, id);
@@ -427,6 +440,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.fx.setTextStroke(def.textStroke);
     this.fx.setFontFamily(def.font);
     this.ui.setTheme(id);
+    // 演示层贴在画布上，切肤后要按新主题重铺一遍
+    this.demo.refresh();
     this.ui.toast(`皮肤 · ${def.name}`);
   }
 
@@ -501,7 +516,12 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   }
 
   update(_time: number, delta: number): void {
-    if (!this.running || this.run.over) return;
+    // 还没开局：画布交给演示层（自动走位躲怪、固定节奏刷怪）
+    if (!this.running) {
+      this.demo.update(delta);
+      return;
+    }
+    if (this.run.over) return;
     const dt = Math.min(delta, 40) / 1000;
 
     // 命中顿帧：暂停玩法更新，保留画面与 HUD

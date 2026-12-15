@@ -117,11 +117,14 @@ export function mechanicSections(threat: number): DocSection[] {
     {
       id: 'basic',
       title: '基础玩法',
-      note: `在怪潮中生存并不断变强。击杀掉落的金币同时提供经验，经验满后暂停并 ${OPTION_COUNT} 选一升级；首只首领在 ${mins(
+      note: `金币同时提供经验，经验满后暂停并 ${OPTION_COUNT} 选一升级；首只首领在 ${mins(
         BOSS_TIMES[0]
       )} 分钟出现。`,
       body: rows(
-        row('操作', 'WASD / 方向键移动，空格或 Shift 冲刺，R 释放大招；触屏按住屏幕朝该点移动，独立按钮冲刺。升级面板内 R 为重抽，T 换皮肤、M 静音、Esc 暂停。'),
+        row(
+          '操作',
+          'WASD / 方向键移动，空格或 Shift 冲刺，R 大招；触屏点屏移动。升级面板内 R 重抽，T 换肤，M 静音，Esc 暂停。'
+        ),
         row(
           '升级',
           `升级时从 ${OPTION_COUNT} 张卡中选一张（局外「多选」有概率变 ${OPTION_COUNT + 1} 选一）；武器卡每条 ${levelsPerTrack} 级，属性卡提升伤害、攻速、射程、暴击、生命等。`
@@ -166,7 +169,7 @@ export function mechanicSections(threat: number): DocSection[] {
           '同屏上限',
           `同屏上限基准 ${ENEMY_CAP_BASE}，随时间曲线与威胁等级（每级 +4）逐步抬高。`
         ),
-        row('金币', '威胁不提供金币或经验收益加成。'),
+        row('金币', '威胁不加金币与经验。'),
         row(
           '宝物掉落',
           `非首领怪物的非金币掉落每级 ×${(1 - THREAT_DROP_RATE).toFixed(2)} 累乘下降；首领固定掉落不受影响。`
@@ -183,7 +186,7 @@ export function mechanicSections(threat: number): DocSection[] {
       id: 'event',
       title: '事件池',
       count: `每 ${gapMin}–${gapMax} 秒一次 · ${THREAT_EVENTS.length} 种地形事件`,
-      note: '普通事件与已解锁地形事件共用一个池子，每个条目概率完全相同，不区分地形 / 非地形，也不按权重倾斜。',
+      note: '普通与地形事件共用一个池，全部等概率。',
       body: rows(
         row('普通事件', `合围、宝箱虫、多精英开局即可出现；空投补给在 ${mins(EVENT_SUPPLY_AT)} 分钟后加入。`),
         row('地形事件', `共 ${THREAT_EVENTS.length} 种，按跨局威胁等级逐个解锁；具体形态与预警见下方「地形事件」。`),
@@ -202,9 +205,9 @@ export function mechanicSections(threat: number): DocSection[] {
       body: rows(
         row(
           '精英',
-          `精英拥有更高血量与伤害；词缀概率随时间从 ${p(ELITE_AFFIX_BASE)}% 升到 ${p(
+          `血量与伤害更高；词缀概率从 ${p(ELITE_AFFIX_BASE)}% 升到 ${p(
             ELITE_AFFIX_BASE + ELITE_AFFIX_RAMP
-          )}%（${mins(ELITE_AFFIX_RAMP_SECONDS)} 分钟），始终可能刷出白板精英。`
+          )}%（${mins(ELITE_AFFIX_RAMP_SECONDS)} 分钟），白板精英始终可能出现。`
         ),
         row(
           '普通掉落',

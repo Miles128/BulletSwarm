@@ -32,6 +32,7 @@ import { RARE_CARD_CHANCE } from '../game/rareCards';
 import type { UltimateDef } from '../game/types';
 import { DISABLED_WEAPONS } from '../game/upgrades';
 import { fmtNum } from './dom';
+import { ULT_ART, WEAPON_ART, spriteSpan } from './sprites';
 import { mechanicSections } from './startMechanics';
 import type { DocSection } from './startMechanics';
 
@@ -142,7 +143,7 @@ const enemyFold = (def: (typeof ENEMIES)[number]): string => {
     .filter(Boolean)
     .join(' · ');
   return fold(
-    def.name.slice(0, 1),
+    spriteSpan(def.id) || def.name.slice(0, 1),
     def.name,
     tags || (def.id === 'boss' ? '首领' : ''),
     `${ENEMY_TIPS[def.id] ?? ''}${stats([
@@ -171,7 +172,12 @@ const weaponFold = (def: (typeof WEAPONS)[number]): string => {
     )
     .join('');
   const off = DISABLED_WEAPONS.has(def.id);
-  return fold(def.icon, def.name, `${off ? '已停用 · ' : ''}${def.tag}`, `${def.desc}${base}${tracks}`);
+  return fold(
+    spriteSpan(WEAPON_ART[def.id]) || def.icon,
+    def.name,
+    `${off ? '已停用 · ' : ''}${def.tag}`,
+    `${def.desc}${base}${tracks}`
+  );
 };
 
 /** 进化折叠卡：来源武器与进化效果，来源武器已停用时注明 */
@@ -179,7 +185,7 @@ const evoFold = (def: (typeof EVOLUTIONS)[number]): string => {
   const weapon = WEAPONS.find((w) => w.id === def.weaponId);
   const name = weapon?.name ?? def.weaponId;
   return fold(
-    weapon?.icon ?? '超',
+    spriteSpan(WEAPON_ART[def.weaponId]) || weapon?.icon || '超',
     def.name,
     `源自 ${name}${DISABLED_WEAPONS.has(def.weaponId) ? ' · 已停用' : ''}`,
     def.desc
@@ -206,7 +212,12 @@ const rareFold = (def: (typeof RARE_CARDS)[number], level: number): string => {
 
 /** 大招折叠卡：效果与持续时间 */
 const ultFold = (def: UltimateDef): string =>
-  fold(def.icon, def.name, def.duration > 0 ? `持续 ${def.duration} 秒` : '瞬发', def.desc);
+  fold(
+    spriteSpan(ULT_ART[def.id]) || def.icon,
+    def.name,
+    def.duration > 0 ? `持续 ${def.duration} 秒` : '瞬发',
+    def.desc
+  );
 
 /** 地形事件折叠卡：解锁威胁与独立冷却 */
 const eventFold = (def: (typeof THREAT_EVENTS)[number]): string =>

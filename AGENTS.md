@@ -30,6 +30,7 @@ npm run build   # tsc --noEmit + vite build
 | `src/scenes/sceneInput.ts` | 键盘 / 触屏方向输入、暂停键与切后台自动暂停（`InputHost` 注入） |
 | `src/scenes/runFlow.ts` | 单局生命周期（清场 / 复位 / 局外加成）与死亡 / 复活 / 结算流程（`RunFlowHost` 注入） |
 | `src/scenes/sceneCards.ts` | 升级卡域：卡池抽取、四选一面板、属性 / 稀有 / 诅咒结算、开局与额外抽卡（`CardsHost` 注入） |
+| `src/scenes/startDemo.ts` | 开始页背景的开局演示：玩家自动躲怪 + 自动开火，刷怪节奏恒定、怪无伤害、无升级；由 `GameScene.update()` 在未开局时驱动，切阅读分页时冻结 |
 | `src/game/runState.ts` | 单局数值 / 进度 / 面板状态 `RunState`，重开时整体替换 |
 | `src/game/rules/` | 纯规则目录：`combat`（伤害 / 吸血 / 连杀）、`progression`（经验 / 威胁 / 升级）、`spawn`（刷怪 / 缩放）、`boss`、`evolution`；`index.ts` 对外聚合 |
 | `src/game/weapons.ts` | 武器状态 / 升级 / 进化、投射物推进与命中、环绕与无人机调度、特效绘制（`WeaponsHost` 注入） |
@@ -73,6 +74,7 @@ npm run build   # tsc --noEmit + vite build
 - **TypeScript strict**：不用 `any`、不关类型检查、不写 `@ts-ignore`。
 - **依赖克制**：除 Phaser 外不新增运行时依赖。
 - **零美术资源**：贴图一律在 `BootScene.drawTheme()` 用 `Graphics` 绘制；新贴图同步补 `theme.ts` 调色板，贴纸厚边加 `STICKER_HALO`。
+- **字体**：界面与局内飘字统一用 `src/assets/fusion-pixel.woff2`（缝合像素字体 12px，OFL-1.1），`@font-face` 在 `style.css`，字体族常量 `theme.ts` 的 `UI_FONT`；改字号时注意像素字体是等宽半角拉丁，长文案容易多折一行。
 - **数值进 JSON**：武器、属性、敌人、角色、诅咒、进化放 `src/data/`；平衡常量放 `constants.ts`，纯规则放 `rules.ts`。
 - **数据先校验**：`config.ts` 启动校验；新增数据后先跑 `npm test`。
 - **对象池优先**：高频实体复用现有池，归还用 `hideSprite`；每帧循环里不要 `new` 对象或建 tween。

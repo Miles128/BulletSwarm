@@ -77,6 +77,9 @@ export interface Palette {
  * 各武器使用独立色相：飞刀金、飞镖珊瑚、火球橙红、刀刃银白、回旋镖青柠、
  * 地雷钢灰 + 红芯、无人机天蓝、导弹钢灰 + 琥珀尾焰。
  */
+/** 全局字体：缝合像素字体 12px（OFL-1.1），与 style.css 的 @font-face 同名 */
+export const UI_FONT = '"Fusion Pixel", "PingFang SC", system-ui, sans-serif';
+
 export const WEAPON_FX = {
   outline: 0x22323d,
   dagger: 0xffd166,
@@ -135,7 +138,7 @@ export interface ThemeDef {
   sticker: boolean;
   /** 像素主题：贴图生成后降采样再整倍放大，得到硬边像素块 */
   pixel?: boolean;
-  /** 飘字字体（像素主题用等宽字体对齐像素风，缺省为系统字体） */
+  /** 飘字字体：与 DOM 界面共用同一套像素字体，保证局内外观一致 */
   font?: string;
   /** 浅色主题：飘字换成深色填充 */
   darkText: boolean;
@@ -153,6 +156,7 @@ const CANDY: ThemeDef = {
   textStroke: '#fffdf5',
   addBlend: false,
   sticker: false,
+  font: UI_FONT,
   darkText: true,
   sparks: [0xff5fa2, 0xffd400, 0x2ee6ff, 0xa26bff],
   palette: {
@@ -217,6 +221,7 @@ const NEON: ThemeDef = {
   textStroke: '#0b1116',
   addBlend: true,
   sticker: false,
+  font: UI_FONT,
   darkText: false,
   sparks: [0x7cf9ff, 0xffd400, 0x9d6bff, 0xff5fa2],
   palette: {
@@ -281,6 +286,7 @@ const STICKER: ThemeDef = {
   textStroke: '#ffffff',
   addBlend: false,
   sticker: true,
+  font: UI_FONT,
   darkText: true,
   sparks: [0xff5d8f, 0x7be089, 0xffb347, 0x9b7bff, 0x5eead4],
   palette: {
@@ -346,7 +352,7 @@ const PIXEL: ThemeDef = {
   addBlend: false,
   sticker: false,
   pixel: true,
-  font: 'ui-monospace, Menlo, Consolas, monospace',
+  font: UI_FONT,
   darkText: false,
   sparks: [0x5eead4, 0xffd166, 0xff5d73, 0x9d6bff],
   palette: {
@@ -528,40 +534,45 @@ export function stickerShadow(def: ThemeDef): string {
   return rotateHex('#6c1b64', def.hueShift ?? 0);
 }
 
+/** 界面统一底色：所有面板 / 卡片 / 按钮共用同一套深色表面，主题只改强调色 */
+const UI_BG = '#0b141c';
+const UI_PANEL = '#121f2a';
+const UI_PANEL_2 = '#0d1822';
+const UI_SUNK = '#0a1218';
+const UI_TEXT = '#e8f2f8';
+const UI_MUTED = '#93a9b8';
+
 /** 按调色板推导 HUD 变量：四套预设的漂移态与随机主题共用同一套映射 */
 function themeCssVars(def: ThemeDef): Record<string, string> {
   const p = def.palette;
-  const light = def.darkText;
   const rgba = (hex: string, a: number): string => {
     const c = toNum(hex);
     return `rgba(${(c >> 16) & 255}, ${(c >> 8) & 255}, ${c & 255}, ${a})`;
   };
-  const outline = toHex(p.outline);
-  const panel = light ? mixHex(def.bg, '#ffffff', 0.5) : mixHex(def.bg, '#ffffff', 0.07);
-  const text = light ? outline : '#e8f2f8';
   const accent = toHex(p.orb);
   return {
-    '--bg': def.bg,
-    '--panel': panel,
-    '--panel-2': light ? mixHex(def.bg, '#ffffff', 0.25) : mixHex(def.bg, '#000000', 0.18),
-    '--border': light ? mixHex(outline, '#ffffff', 0.72) : mixHex(def.bg, '#ffffff', 0.2),
-    '--text': text,
-    '--muted': light ? mixHex(text, '#ffffff', 0.42) : '#93a9b8',
+    '--bg': UI_BG,
+    '--panel': UI_PANEL,
+    '--panel-2': UI_PANEL_2,
+    '--panel-hi': '#1a2b3a',
+    '--border': '#1c2d3b',
+    '--text': UI_TEXT,
+    '--muted': UI_MUTED,
     '--accent': accent,
     '--hp': toHex(p.elite),
     '--xp': toHex(p.orb),
     '--coin': toHex(p.coin),
-    '--hud-panel': rgba(panel, 0.88),
-    '--hud-panel-strong': rgba(panel, 0.94),
-    '--hud-panel-soft': rgba(panel, 0.82),
-    '--chip-bg': light ? mixHex(def.bg, '#ffffff', 0.18) : mixHex(def.bg, '#000000', 0.28),
-    '--bar-bg': light ? mixHex(def.bg, '#000000', 0.08) : mixHex(def.bg, '#000000', 0.38),
-    '--pips-off': light ? mixHex(outline, '#ffffff', 0.75) : mixHex(def.bg, '#ffffff', 0.14),
-    '--tag-bg': light ? mixHex(accent, '#ffffff', 0.82) : mixHex(def.bg, accent, 0.28),
-    '--tag-border': light ? accent : mixHex(accent, def.bg, 0.45),
-    '--overlay-bg': rgba(def.bg, light ? 0.62 : 0.72),
-    '--btn-ink': light ? '#ffffff' : '#06121a',
-    '--sticker-border': outline,
+    '--hud-panel': rgba(UI_PANEL, 0.88),
+    '--hud-panel-strong': rgba(UI_PANEL, 0.94),
+    '--hud-panel-soft': rgba(UI_PANEL, 0.82),
+    '--chip-bg': UI_SUNK,
+    '--bar-bg': '#091117',
+    '--pips-off': '#2c4557',
+    '--tag-bg': mixHex(UI_PANEL_2, accent, 0.24),
+    '--tag-border': mixHex(accent, UI_PANEL_2, 0.45),
+    '--overlay-bg': 'rgba(6, 12, 18, 0.82)',
+    '--btn-ink': '#06121a',
+    '--sticker-border': toHex(p.outline),
     '--sticker-shadow': stickerShadow(def),
   };
 }

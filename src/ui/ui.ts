@@ -7,6 +7,7 @@ import type { HudState } from './hud';
 import { Overlay } from './overlay';
 import { Panels } from './panels';
 import type { GameOverSummary, RerollContext } from './panels';
+import { setSpriteTheme } from './sprites';
 import { StartPanel } from './start';
 import type { StartPanelHandlers } from './start';
 import type { CharacterDef, UltimateDef, UpgradeOption } from '../game/types';
@@ -69,6 +70,8 @@ export class Ui {
 
   setTheme(id: ThemeId): void {
     this.hud.setTheme(id);
+    // 主界面贴图跟着换肤走，避免主界面沿用旧主题的配色
+    setSpriteTheme(id);
   }
 
   showHud(): void {

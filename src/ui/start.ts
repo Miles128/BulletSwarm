@@ -7,6 +7,7 @@ import { threatProgress, threatScaling, ultimateCooldown } from '../game/rules';
 import { ULT_UNLOCK_COST } from '../game/constants';
 import { sfx } from '../audio/sfx';
 import { fmtNum, fmtTime } from './dom';
+import { CHARACTER_HUE, STAGE_FOES, STAGE_ITEMS, ULT_ART, spriteSpan } from './sprites';
 import { achievementsPane } from './startAchievements';
 import { docsPane } from './startCodex';
 import { upgradePane } from './startUpgrades';
@@ -25,6 +26,8 @@ export interface StartPanelHandlers {
   onUltUpgrade: (id: string) => MetaProgress | null;
   /** 切换装备的大招 */
   onUltSelect: (id: string) => void;
+  /** 切换分栏：出战页背景演示继续跑，阅读型分页由场景暂停 */
+  onTab?: (tab: StartTab) => void;
 }
 
 /** 开始页分栏：出战 / 强化 / 资料，成就从顶栏入口进入 */
@@ -58,15 +61,19 @@ export class StartPanel {
     /** 成就面板当前的分类筛选 */
     let achCat: AchievementCategory | 'all' = 'all';
     this.overlay.element.classList.add('show');
+    // 每次回到开始页都从出战页出发，顺带清掉上次留下的高不透明度状态
+    this.overlay.element.classList.remove('start-dense');
 
     /** 角色横卡：图标 + 名称 / 说明 + 选中标记，未解锁置灰并提示解锁条件 */
     const charCard = (def: CharacterDef, m: MetaProgress): string => {
       const locked = m.lifetimeCoins < def.unlock;
       const on = def.id === sel;
+      // 角色图标直接用局内的玩家贴图，靠色相区分四个角色
+      const art = spriteSpan('player') || def.icon;
       return `<button class="char ${on ? 'sel' : ''}${locked ? ' locked' : ''}" data-id="${def.id}" ${
         locked ? 'disabled' : ''
       }>
-        <span class="cicon">${def.icon}</span>
+        <span class="cicon" style="--h:${CHARACTER_HUE[def.id] ?? 0}deg">${art}</span>
         <span class="cmain">
           <b>${def.name}</b>
           <i>${locked ? `累计 ${fmtNum(def.unlock)} 金币解锁` : def.desc}</i>
@@ -79,7 +86,9 @@ export class StartPanel {
     const ultChip = (def: UltimateDef, m: MetaProgress): string => {
       const lv = m.ultimateCdLevels[def.id] ?? 0;
       return `<button class="uchip ${def.id === selUlt ? 'sel' : ''}" data-chip="${def.id}">
-        <span class="ui">${def.icon}</span>${def.name}<i>${fmtTime(ultimateCooldown(lv))}</i>
+        <span class="ui">${spriteSpan(ULT_ART[def.id]) || def.icon}</span>${def.name}<i>${fmtTime(
+          ultimateCooldown(lv)
+        )}</i>
       </button>`;
     };
 
@@ -93,7 +102,7 @@ export class StartPanel {
       const canBuy = !unlocked && m.wallet >= ULT_UNLOCK_COST;
       return `<div class="ult${unlocked && def.id === selUlt ? ' sel' : ''}${unlocked ? '' : ' locked'}">
         <button class="ult-main" data-ult="${def.id}" ${unlocked ? '' : 'disabled'}>
-          <div class="uicon">${def.icon}</div>
+          <div class="uicon">${spriteSpan(ULT_ART[def.id]) || def.icon}</div>
           <div class="uname">${def.name}</div>
           <div class="udesc">${def.desc}</div>
           <div class="ucd">冷却 ${fmtTime(ultimateCooldown(lv))}${
@@ -119,12 +128,38 @@ export class StartPanel {
       const curChar = characters.find((c) => c.id === sel) ?? characters[0];
       const curUlt = ultimates.find((u) => u.id === selUlt) ?? null;
       const cdLevel = curUlt ? (m.ultimateCdLevels[curUlt.id] ?? 0) : 0;
+      // 舞台漂浮怪：直接用局内贴图铺一层低透明度背景，营造弹幕海
+      const stageFoes = STAGE_FOES.map((f) => {
+        const art = spriteSpan(f.base);
+        return art
+          ? `<span class="stage-foe" style="left:${f.x}%;top:${f.y}%;width:${f.size}px;height:${f.size}px;--h:${f.hue}deg;--d:${f.dur}s;--dl:${f.delay}s">${art}</span>`
+          : '';
+      }).join('');
+      // 弹体与掉落物：金币、宝石、飞刀、火球在背景里缓缓流动
+      const stageItems = STAGE_ITEMS.map((it) => {
+        const art = spriteSpan(it.base);
+        return art
+          ? `<span class="stage-foe item" style="left:${it.x}%;top:${it.y}%;width:${it.size}px;height:${it.size}px;--d:${it.dur}s;--dl:${it.delay}s">${art}</span>`
+          : '';
+      }).join('');
+      // 标题上方的英雄展示：玩家居中带光环，两侧各两只小怪
+      const heroPlayer = spriteSpan('player', 'hero-player');
+      const heroStrip = heroPlayer
+        ? `<div class="hero-strip" aria-hidden="true">
+            ${spriteSpan('slime', 'hero-foe f1')}
+            ${spriteSpan('runner', 'hero-foe f2')}
+            <span class="hero-core">${spriteSpan('ring', 'hero-ring')}${heroPlayer}</span>
+            ${spriteSpan('tank', 'hero-foe f3')}
+            ${spriteSpan('bomber', 'hero-foe f4')}
+          </div>`
+        : '';
       this.overlay.element.innerHTML = `
         <div class="panel start-panel">
+          ${stageFoes || stageItems ? `<div class="stage-art" aria-hidden="true">${stageFoes}${stageItems}</div>` : ''}
           <div class="start-head">
+            ${heroStrip}
             <h1>弹幕幸存者</h1>
             <div class="start-stats">
-              <span class="threat-badge">威胁 Lv.<b>${threat}</b></span>
               <span>钱包 <b>${fmtNum(m.wallet)}</b></span>
               <span>累计 <b>${fmtNum(m.lifetimeCoins)}</b></span>
               <span>最佳 <b>${fmtTime(m.bestTime)}</b></span>
@@ -140,17 +175,17 @@ export class StartPanel {
             <section class="start-pane ${tab === 'play' ? 'active' : ''}" data-pane="play">
               <div class="play-grid">
                 <div>
-                  <h3 class="sec-title">角色 <span class="cnt">${unlockedChars} / ${characters.length} 已解锁</span></h3>
+                  <h3 class="sec-title">角色 <span class="cnt">${unlockedChars} / ${characters.length}</span></h3>
                   <div class="chars">${characters.map((c) => charCard(c, m)).join('')}</div>
                   <h3 class="sec-title">
-                    大招 <span class="cnt">已解锁 ${unlockedUlts.length} / ${ultimates.length}</span>
+                    大招 <span class="cnt">${unlockedUlts.length} / ${ultimates.length}</span>
                     <span class="spacer"></span>
                     <button class="go" data-jump="upgrade">解锁更多 →</button>
                   </h3>
                   <div class="ult-chips">${
                     unlockedUlts.length
                       ? unlockedUlts.map((def) => ultChip(def, m)).join('')
-                      : '<span class="uchip empty">尚未解锁大招 · 去强化页解锁</span>'
+                      : '<span class="uchip empty">尚未解锁</span>'
                   }</div>
                 </div>
                 <aside class="run-summary">
@@ -159,12 +194,14 @@ export class StartPanel {
                   <div class="sum-row"><span>起手武器</span><b id="sum-weapon">${weaponName(curChar.weapon)}</b></div>
                   <div class="sum-row"><span>大招</span><b class="cy" id="sum-ult">${curUlt ? curUlt.name : '未解锁'}</b></div>
                   <div class="sum-row"><span>冷却</span><b id="sum-cd">${curUlt ? fmtTime(ultimateCooldown(cdLevel)) : '—'}</b></div>
-                  <div class="sum-row"><span>威胁</span><b class="orange">Lv.${threat}</b></div>
-                  <p class="sum-note">敌人生命 / 伤害 +${pct(ts.hp)}%，刷怪速度 +${pct(
-                    ts.spawn
-                  )}%；「强化」页可查看完整口径。</p>
+                  <div class="sum-row"><span>威胁</span><b class="orange">Lv.${threat} · 生命/伤害 +${pct(
+                    ts.hp
+                  )}% · 刷怪 +${pct(ts.spawn)}%</b></div>
                   <button class="btn-start" id="btn-start">开始游戏</button>
-                  <div class="sum-hint">开始后 WASD 移动 · 空格冲刺 · R 大招</div>
+                  <div class="sum-hint">
+                    <span class="hint-kb"><kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 冲刺 · <kbd>R</kbd> 大招</span>
+                    <span class="hint-touch">点屏移动 · 右下冲刺 · 右上大招</span>
+                  </div>
                 </aside>
               </div>
             </section>
@@ -190,6 +227,9 @@ export class StartPanel {
         this.overlay.element
           .querySelectorAll<HTMLElement>('.start-pane')
           .forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
+        // 阅读型分页把舞台压回不透明，文字压在动态演示上也不花
+        this.overlay.element.classList.toggle('start-dense', tab !== 'play');
+        handlers.onTab?.(tab);
       };
       const tabOf = (v: string | undefined): StartTab =>
         v === 'upgrade' || v === 'docs' || v === 'achievements' ? v : 'play';

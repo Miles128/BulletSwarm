@@ -16,6 +16,7 @@ import type { MetaProgress } from '../game/meta';
 import { ACHIEVEMENT_CATEGORIES } from '../game/types';
 import type { AchievementCategory, AchievementDef, AchievementMetric } from '../game/types';
 import { fmtNum, fmtTime } from './dom';
+import { ACH_ART, spriteSpan } from './sprites';
 
 /** 成就分类标签：顺序与筛选条一致 */
 export const ACH_CATEGORY_LABELS: Record<AchievementCategory, string> = {
@@ -59,7 +60,7 @@ function achCard(def: AchievementDef, m: MetaProgress): string {
   // 多级成就已获得的层级直接用作标题，未解锁时仍显示成就本名
   const title = maxLv > 1 && lv > 0 ? def.levels?.[lv - 1]?.name ?? def.name : def.name;
   return `<div class="ach ${def.tier} ${lv > 0 ? 'on' : 'off'}">
-    <div class="aicon">${def.icon}</div>
+    <div class="aicon">${spriteSpan(ACH_ART[def.category]) || def.icon}</div>
     <div class="amain">
       <div class="aname">${title}${badge}</div>
       <div class="adesc">${maxed || !nextName ? def.desc : `${def.desc} · 下一层「${nextName}」`}</div>
