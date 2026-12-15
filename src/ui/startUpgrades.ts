@@ -5,6 +5,7 @@ import { metaLevel, metaStatText, metaUpgradeCost } from '../game/metaUpgrades';
 import { threatProgress, threatScaling } from '../game/rules';
 import { THREAT_POINTS_PER_RUN } from '../game/constants';
 import { fmtNum } from './dom';
+import { META_ART, spriteSpan } from './sprites';
 
 /** 局外升级累计加成文案：数值与局内结算共用 metaUpgrades.ts 的同一份口径 */
 const metaTotalText = (def: MetaUpgradeDef, lv: number): string =>
@@ -25,7 +26,7 @@ const metaCard = (def: MetaUpgradeDef, m: MetaProgress): string => {
   const afford = !maxed && m.wallet >= cost;
   const lvText = Number.isFinite(def.max) ? `${lv}/${def.max}` : `${lv}`;
   return `<button class="mup ${maxed ? 'maxed' : ''}" data-up="${def.id}" ${afford ? '' : 'disabled'}>
-    <span class="mi">${def.icon}</span>
+    <span class="mi">${spriteSpan(META_ART[def.id]) || def.icon}</span>
     <span class="mm">
       <b>${def.name}<i>Lv.${lvText}</i></b>
       <i>${def.desc}</i>
@@ -54,7 +55,6 @@ export function upgradePane(m: MetaProgress): string {
         <span class="tbadge">敌人生命 +${pct(ts.hp)}%</span>
         <span class="tbadge">敌人伤害 +${pct(ts.dmg)}%</span>
         <span class="tbadge">刷怪速度 +${pct(ts.spawn)}%</span>
-        <span class="tbadge neutral">移速不变 · 无金币加成</span>
       </div>
     </div>
     ${MUP_GROUPS.map((group) => {

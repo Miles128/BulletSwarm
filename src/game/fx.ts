@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { ObjectPool, hideSprite } from './pool';
 import type { FloatText, Spark } from './entities';
+import { UI_FONT } from './theme';
 
 /** 表现层依赖：由场景注入主题相关的取纹理 / 混合 / 配色逻辑 */
 export interface FxHost {
@@ -17,7 +18,7 @@ export interface FxHost {
 const TEXT_LIFE = 0.7;
 const TEXT_RISE = -54;
 const TEXT_POOL_SIZE = 30;
-const TEXT_FONT = 'system-ui, "PingFang SC", sans-serif';
+const TEXT_FONT = UI_FONT;
 
 /** 火花 / 拖尾共用同一个贴图池，分别为两种数量上限 */
 const SPARK_CAP = 120;
@@ -211,7 +212,7 @@ export class FxSystem {
     for (const t of this.textPool) t.setStroke(stroke, 3);
   }
 
-  /** 切换飘字字体族（像素主题用等宽字体，缺省回落到系统字体） */
+  /** 切换飘字字体族（默认跟随主题，统一为界面用的像素字体） */
   setFontFamily(font?: string): void {
     for (const t of this.textPool) t.setFontFamily(font ?? TEXT_FONT);
   }
