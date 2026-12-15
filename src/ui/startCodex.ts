@@ -10,6 +10,8 @@ import {
   WEAPONS,
 } from '../game/config';
 import {
+  BOSS_ATK_INTERVAL,
+  BOSS_ATK_SPEED_MUL,
   BOSS_CHARGE_CHAIN_DMG,
   BOSS_CHARGE_CHAIN_RANGE,
   BOSS_CHARGE_MUL,
@@ -22,7 +24,11 @@ import {
   BOSS_FAN_STEP,
   BOSS_RING_COUNT,
   BOSS_RING_SPEED_MUL,
+  BOSS_RIFT_COUNT,
   BOSS_RIFT_DELAY,
+  BOSS_SLAM_CD,
+  BOSS_SLAM_RADIUS,
+  BOSS_SPAWN_RATE_MUL,
   BOSS_TIMES,
   BOSS_ULT_PER_BOSS,
   EVO_LEVELS_REQUIRED,
@@ -31,7 +37,7 @@ import { BOSS_ULTIMATE_TIERS, BS, bossUnlockedSkillCount } from '../game/bossSki
 import { RARE_CARD_CHANCE } from '../game/rareCards';
 import type { UltimateDef } from '../game/types';
 import { DISABLED_WEAPONS } from '../game/upgrades';
-import { fmtNum } from './dom';
+import { fmtNum, fmtTime } from './dom';
 import { mechanicSections } from './startMechanics';
 import type { DocSection } from './startMechanics';
 
@@ -100,7 +106,15 @@ const bossSkillGuides = (): ReadonlyArray<{ name: string; desc: string }> => [
     name: '扇形瞄准',
     desc: `朝玩家发射 ${BOSS_FAN_COUNT} 发扇形弹，每发间隔 ${BOSS_FAN_STEP} rad，弹速为玩家当前移速的 ${BOSS_FAN_SPEED_MUL} 倍。`,
   },
-  { name: '深渊裂隙', desc: `在玩家周围预判落点，延迟 ${BOSS_RIFT_DELAY} 秒后爆炸。` },
+  { name: '深渊裂隙', desc: `在玩家周围预判 ${BOSS_RIFT_COUNT} 处落点，延迟 ${BOSS_RIFT_DELAY} 秒后爆炸。` },
+  {
+    name: '重砸',
+    desc: `贴身蓄力 0.7 秒后重砸，半径 ${BOSS_SLAM_RADIUS} 像素，冷却 ${BOSS_SLAM_CD} 秒。`,
+  },
+  {
+    name: '直射弹',
+    desc: `每 ${BOSS_ATK_INTERVAL} 秒朝玩家锁定一发直射弹，弹速为玩家当前移速的 ${BOSS_ATK_SPEED_MUL} 倍，不会追踪。`,
+  },
   {
     name: '狂暴',
     desc: `存活 ${BOSS_ENRAGE_TIME} 秒与 ${BOSS_ENRAGE_TIME_2} 秒时进入两段狂暴，提升移速并压缩技能冷却。`,
@@ -138,13 +152,16 @@ const enemyFold = (def: (typeof ENEMIES)[number]): string => {
   const tags = [
     def.minThreat !== undefined ? `威胁 ≥${def.minThreat}` : '',
     def.maxOnScreen !== undefined ? `同屏 ≤${def.maxOnScreen}` : '',
+    def.unlockAt !== undefined ? `出现 ${fmtTime(def.unlockAt)}` : '',
+    def.slotCost !== undefined ? `预算 ×${def.slotCost}` : '',
   ]
     .filter(Boolean)
     .join(' · ');
+  const fallback = def.id === 'boss' ? '首领' : def.id === 'treasure' ? '宝物' : '';
   return fold(
     def.name.slice(0, 1),
     def.name,
-    tags || (def.id === 'boss' ? '首领' : ''),
+    tags || fallback,
     `${ENEMY_TIPS[def.id] ?? ''}${stats([
       ['生命', fmtNum(def.hp)],
       ['伤害', fmtNum(def.dmg)],
@@ -231,7 +248,7 @@ export function codexSections(threatLv: number): DocSection[] {
       id: 'boss',
       title: '首领',
       count: `首只 ${BOSS_TIMES[0] / 60} 分钟 · 之后每 ${BOSS_ENDLESS_INTERVAL / 60} 分钟`,
-      note: `第 3 只后询问是否结算。每多一只首领解锁 ${BOSS_ULT_PER_BOSS} 种专属大招，威胁每 +1 级再额外解锁 1 种；当前威胁 Lv.${threatLv} 下累计 ${bossUnlockedSkillCount(
+      note: `第 3 只后询问是否结算。首领存活期间常规刷怪速率 ×${BOSS_SPAWN_RATE_MUL}，地形事件暂停。每多一只首领解锁 ${BOSS_ULT_PER_BOSS} 种专属大招，威胁每 +1 级再额外解锁 1 种；当前威胁 Lv.${threatLv} 下累计 ${bossUnlockedSkillCount(
         1,
         threatLv
       )} 种威胁额外大招。`,
@@ -249,7 +266,7 @@ export function codexSections(threatLv: number): DocSection[] {
       id: 'enemy',
       title: '怪物',
       count: `${monsters.length} 种`,
-      note: '以下为基础数值，实际生命 / 伤害还会被时间、威胁与事件倍率放大。',
+      note: '以下为基础数值，实际生命 / 伤害还会被时间、威胁与事件倍率放大。「出现」是进入常规刷怪池的局内时间，「预算」是一只占用的刷怪配额份数，份数越高刷新间隔越长。',
       body: `<div class="cdx-grid">${monsters.map(enemyFold).join('')}</div>`,
     },
     {

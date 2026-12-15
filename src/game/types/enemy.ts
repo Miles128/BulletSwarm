@@ -326,6 +326,8 @@ export interface EnemyDef {
   minThreat?: number;
   /** 同屏上限，省略表示不限 */
   maxOnScreen?: number;
+  /** 常规刷怪的配额份数：一只占多份，刷新间隔成倍拉长；省略按 1 计 */
+  slotCost?: number;
   /** 进入常规刷怪池的时间点（秒）；省略表示不参与常规刷怪（宝箱虫 / 首领） */
   unlockAt?: number;
   /** 常规刷怪的相对权重；数组顺序决定威胁权重偏移的序号 */

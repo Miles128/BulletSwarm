@@ -1,8 +1,8 @@
 [
-  { "id": "slime", "name": "史莱姆", "hp": 30, "speedMul": 0.6, "dmg": 3, "radius": 13, "xp": 1, "coins": 1 },
-  { "id": "runner", "name": "疾行者", "hp": 40, "speedMul": 1.1, "dmg": 2, "radius": 10, "xp": 1, "coins": 1, "unlockAt": 12, "weight": 0.8 },
-  { "id": "tank", "name": "重甲虫", "hp": 100, "speedMul": 0.514286, "dmg": 6, "radius": 17, "xp": 4, "coins": 4, "unlockAt": 35, "weight": 0.55 },
-  { "id": "bomber", "name": "自爆虫", "hp": 50, "speedMul": 0.885714, "dmg": 10, "radius": 11, "xp": 3, "coins": 3, "unlockAt": 90, "weight": 0.5 },
+  { "id": "slime", "name": "史莱姆", "hp": 30, "speedMul": 0.6, "dmg": 3, "radius": 13, "xp": 1, "coins": 1, "slotCost": 1 },
+  { "id": "runner", "name": "疾行者", "hp": 40, "speedMul": 1.1, "dmg": 2, "radius": 10, "xp": 1, "coins": 1, "unlockAt": 12, "weight": 0.8, "slotCost": 1 },
+  { "id": "tank", "name": "重甲虫", "hp": 100, "speedMul": 0.514286, "dmg": 6, "radius": 17, "xp": 4, "coins": 4, "unlockAt": 35, "weight": 0.55, "slotCost": 2 },
+  { "id": "bomber", "name": "自爆虫", "hp": 50, "speedMul": 0.885714, "dmg": 10, "radius": 11, "xp": 3, "coins": 3, "unlockAt": 90, "weight": 0.5, "slotCost": 2 },
   {
     "id": "caster",
     "name": "法师兽",
@@ -14,6 +14,7 @@
     "coins": 4,
     "unlockAt": 120,
     "weight": 0.35,
+    "slotCost": 2,
     "ranged": {
       "keepMin": 220,
       "keepMax": 340,
@@ -37,6 +38,7 @@
     "coins": 3,
     "unlockAt": 150,
     "weight": 0.4,
+    "slotCost": 1.5,
     "charge": {
       "cd": 4,
       "windup": 0.55,
@@ -45,7 +47,7 @@
       "minRange": 500
     }
   },
-  { "id": "brute", "name": "铁甲兽", "hp": 230, "speedMul": 0.6, "dmg": 12, "radius": 18, "xp": 8, "coins": 8, "unlockAt": 180, "weight": 0.45 },
+  { "id": "brute", "name": "铁甲兽", "hp": 230, "speedMul": 0.6, "dmg": 12, "radius": 18, "xp": 8, "coins": 8, "unlockAt": 180, "weight": 0.45, "slotCost": 3 },
   {
     "id": "mortar",
     "name": "投弹兽",
@@ -57,6 +59,7 @@
     "coins": 4,
     "unlockAt": 240,
     "weight": 0.1,
+    "slotCost": 3,
     "ranged": {
       "keepMin": 300,
       "keepMax": 420,
@@ -81,6 +84,7 @@
     "coins": 12,
     "unlockAt": 180,
     "weight": 0.35,
+    "slotCost": 3,
     "minThreat": 1,
     "maxOnScreen": 4,
     "pounce": {
@@ -104,6 +108,7 @@
     "coins": 11,
     "unlockAt": 240,
     "weight": 0.3,
+    "slotCost": 3,
     "minThreat": 2,
     "maxOnScreen": 4,
     "zap": {
@@ -125,6 +130,7 @@
     "coins": 26,
     "unlockAt": 360,
     "weight": 0.25,
+    "slotCost": 8,
     "minThreat": 3,
     "maxOnScreen": 2,
     "bulwark": {
@@ -148,6 +154,7 @@
     "coins": 15,
     "unlockAt": 420,
     "weight": 0.3,
+    "slotCost": 4,
     "minThreat": 4,
     "maxOnScreen": 4,
     "hunt": {
@@ -166,6 +173,7 @@
     "coins": 18,
     "unlockAt": 480,
     "weight": 0.28,
+    "slotCost": 5,
     "minThreat": 5,
     "maxOnScreen": 3,
     "aura": {

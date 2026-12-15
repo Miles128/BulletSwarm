@@ -5,7 +5,7 @@
     "icon": "体",
     "desc": "每级生命上限 +2%",
     "baseCost": 250,
-    "growth": 1.1,
+    "growth": 1.08,
     "stat": "hp",
     "value": 0.02
   },
@@ -15,7 +15,7 @@
     "icon": "锋",
     "desc": "每级全局伤害 +1%",
     "baseCost": 300,
-    "growth": 1.1,
+    "growth": 1.08,
     "stat": "dmg",
     "value": 0.01
   },
@@ -36,7 +36,7 @@
     "icon": "学",
     "desc": "每级经验获取 +1%",
     "baseCost": 250,
-    "growth": 1.1,
+    "growth": 1.08,
     "stat": "xp",
     "value": 0.01
   },
@@ -47,7 +47,7 @@
     "desc": "每级所有武器攻击间隔 -1%（最低压到 40%）",
     "max": 60,
     "baseCost": 360,
-    "growth": 1.1,
+    "growth": 1.08,
     "stat": "cd",
     "value": 0.01
   },
@@ -102,7 +102,7 @@
     "icon": "生",
     "desc": "每级每 4 秒恢复 0.15 点生命",
     "baseCost": 250,
-    "growth": 1.1,
+    "growth": 1.08,
     "stat": "regen",
     "value": 0.15
   },
@@ -113,7 +113,7 @@
     "desc": "每级受到伤害 -1%（最多减到 10%）",
     "max": 90,
     "baseCost": 400,
-    "growth": 1.1,
+    "growth": 1.08,
     "stat": "dmgTaken",
     "value": 0.01
   }

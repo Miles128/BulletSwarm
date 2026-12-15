@@ -4,19 +4,21 @@ import {
   BOSS_ENDLESS_INTERVAL,
   BOSS_SPAWN_RATE_MUL,
   BOSS_TIMES,
+  ELITE_SLOT_COST,
 } from './constants';
 import { AFFIX_BY_ID, ENEMY_BY_ID } from './config';
 import type { AffixDef, AffixId, EnemyDef, EnemyKindId } from './types';
 import type { Enemy } from './entities';
 import type { ObjectPool } from './pool';
 import {
+  chargeSpawnQuota,
   eliteAffixChance,
   eliteInterval,
   enemySpawnStats,
-  highThreatCap,
   pickEnemyKind,
   rangedPressure,
   sampleSpawnAngle,
+  slotCostOf,
   spawnQuotaStep,
   spawnTuning,
 } from './rules';
@@ -63,16 +65,23 @@ export function spawnEnemies(env: SpawnEnv, dt: number): void {
   const quota = spawnQuotaStep(env.state.acc, dt, step, cap - env.enemies.length);
   env.state.acc = quota.acc;
   for (let i = 0; i < quota.spawns; i++) {
+    // 上一只按份数抵扣后配额已见底：本帧不再继续刷，等欠账还完
+    if (env.state.acc < 0) break;
     let kind = pickEnemyKind(elapsed, threat);
     // 远程怪同屏有上限，超出时退回史莱姆，避免后期弹幕过载
     if (kind === 'caster' && countKind(env, 'caster') >= casterLimit(env, elapsed)) kind = 'slime';
     if (kind === 'mortar' && MORTAR_RANGED && countKind(env, 'mortar') >= MORTAR_RANGED.maxCasters) {
       kind = 'slime';
     }
-    spawnBiased(env, gateHighThreat(env, kind, cap), elapsed);
+    kind = gateHighThreat(env, kind);
+    spawnBiased(env, kind, elapsed);
+    // 高威胁 / 大体型怪一只占多份刷怪配额，刷新间隔随之成倍拉长
+    env.state.acc = chargeSpawnQuota(env.state.acc, step, slotCostOf(ENEMY_BY_ID.get(kind) as EnemyDef));
   }
   if (elapsed >= env.state.eliteAt) {
     spawnEnemy(env, 'tank', true);
+    // 精英同样占用多份配额，避免与普通刷怪叠在一起
+    env.state.acc = chargeSpawnQuota(env.state.acc, step, ELITE_SLOT_COST);
     // 精英出现间隔随时间缩短，威胁等级再额外压缩
     env.state.eliteAt += eliteInterval(elapsed, threat);
   }
@@ -89,27 +98,10 @@ export function countKind(env: SpawnEnv, kind: EnemyKindId): number {
   return n;
 }
 
-/** 高威胁怪总量：只统计 minThreat > 0 的怪种 */
-export function countHighThreat(env: SpawnEnv): number {
-  let n = 0;
-  for (const e of env.enemies) {
-    if (e.kind !== 'elite' && ENEMY_BY_ID.get(e.kind)?.minThreat) n++;
-  }
-  return n;
-}
-
-/**
- * 高威胁怪限流：达到同屏总上限或该怪种上限时退回史莱姆，
- * 避免后期五种高威胁怪一起刷满把普通怪全部挤出屏幕。
- */
-export function gateHighThreat(
-  env: SpawnEnv,
-  kind: EnemyKindId,
-  cap: number
-): EnemyKindId {
+/** 高威胁怪限流：只按怪种同屏上限拦截，超出时退回史莱姆 */
+export function gateHighThreat(env: SpawnEnv, kind: EnemyKindId): EnemyKindId {
   const def = ENEMY_BY_ID.get(kind);
   if (!def || !def.minThreat) return kind;
-  if (countHighThreat(env) >= highThreatCap(cap)) return 'slime';
   if (def.maxOnScreen && countKind(env, kind) >= def.maxOnScreen) return 'slime';
   return kind;
 }

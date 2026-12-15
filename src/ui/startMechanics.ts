@@ -1,5 +1,5 @@
-import { THREAT_EVENTS, WEAPONS } from '../game/config';
-import { threatScaling } from '../game/rules';
+import { ENEMIES, THREAT_EVENTS, WEAPONS } from '../game/config';
+import { spawnRate, spawnTuning, threatScaling } from '../game/rules';
 import {
   BOSS_EVENT_RESUME_GAP,
   BOSS_TIMES,
@@ -13,10 +13,15 @@ import {
   ELITE_AFFIX_BASE,
   ELITE_AFFIX_RAMP,
   ELITE_AFFIX_RAMP_SECONDS,
+  ELITE_INTERVAL_MIN,
+  ELITE_SLOT_COST,
+  ELITE_THREAT_RATE,
   ENEMY_CAP_BASE,
+  ENEMY_UNLOCK_THREAT_PUSH,
   EVO_LEVELS_REQUIRED,
   EVENT_SUPPLY_AT,
   GEM_BONUS,
+  HIGH_THREAT_RAMP_SECONDS,
   REROLL_COST,
   REROLL_MAX,
   REROLL_STEP,
@@ -27,12 +32,14 @@ import {
   REVIVE_HEAL,
   REVIVE_IFRAME,
   REVIVE_MAX,
+  SPAWN_EARLY_HALF_LIFE,
   TERRAIN_THREAT_COUNT,
   TERRAIN_THREAT_DMG,
   TERRAIN_THREAT_DMG_MAX,
   TERRAIN_THREAT_SIZE,
   THREAT_DROP_RATE,
   THREAT_MIN_SECONDS,
+  THREAT_SPAWN_CAP,
   THREAT_XP_PER_POINT,
 } from '../game/constants';
 import { BOSS_DROPS } from '../game/drops';
@@ -95,6 +102,12 @@ const pct = (mul: number): number => Math.round((mul - 1) * 100);
 
 /** 比例口径：0.35 → 35 */
 const p = (ratio: number): number => Math.round(ratio * 100);
+
+/** 刷怪预算：占用多份配额的怪种一览，数据取自 enemies.json 的 slotCost */
+const slotBrief = (): string =>
+  ENEMIES.filter((e) => (e.slotCost ?? 1) > 1)
+    .map((e) => `${e.name} ×${e.slotCost}`)
+    .join(' · ');
 
 /** 机制行：左侧固定标签 + 右侧说明 */
 const row = (name: string, desc: string): string =>
@@ -164,7 +177,25 @@ export function mechanicSections(threat: number): DocSection[] {
         row('敌人强化', `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；刷怪速度 +${pct(ts.spawn)}%。`),
         row(
           '同屏上限',
-          `同屏上限基准 ${ENEMY_CAP_BASE}，随时间曲线与威胁等级（每级 +4）逐步抬高。`
+          `开局 ${spawnTuning(0, 0).cap} 只，随局内时间平滑抬高；跨局威胁每级把硬顶再 +${THREAT_SPAWN_CAP}（基准 ${ENEMY_CAP_BASE}），两者取较小值。`
+        ),
+        row(
+          '刷怪节奏',
+          `开局约 1 只/秒，10 分钟约 ${Math.round(spawnRate(600))} 只/秒；威胁的刷怪加成在开局额外补足，随后按 ${SPAWN_EARLY_HALF_LIFE} 秒半衰期衰减回同一条曲线。`
+        ),
+        row(
+          '刷怪预算',
+          `大体型 / 高阶怪一只占用多份刷怪配额（普通小怪 1 份），份数越高刷新间隔越长：${slotBrief()}；精英固定占 ${ELITE_SLOT_COST} 份。`
+        ),
+        row(
+          '怪种解锁',
+          `怪种按局内时间从史莱姆起陆续加入刷怪池；跨局威胁每级让解锁时间提前约 ${p(ENEMY_UNLOCK_THREAT_PUSH)}%。`
+        ),
+        row(
+          '高威胁怪',
+          `需跨局威胁达到各自门槛才进池（见「怪物」页），且开局 ${mins(
+            HIGH_THREAT_RAMP_SECONDS
+          )} 分钟内出场权重按时间从 0 线性放开。`
         ),
         row('金币', '威胁不提供金币或经验收益加成。'),
         row(
@@ -183,7 +214,7 @@ export function mechanicSections(threat: number): DocSection[] {
       id: 'event',
       title: '事件池',
       count: `每 ${gapMin}–${gapMax} 秒一次 · ${THREAT_EVENTS.length} 种地形事件`,
-      note: '普通事件与已解锁地形事件共用一个池子，每个条目概率完全相同，不区分地形 / 非地形，也不按权重倾斜。',
+      note: '普通事件与已解锁地形事件共用一个池子，每个条目概率完全相同，不区分地形 / 非地形，也不按权重倾斜；地形事件触发后进入各自冷却，冷却期内不会被再次抽到。',
       body: rows(
         row('普通事件', `合围、宝箱虫、多精英开局即可出现；空投补给在 ${mins(EVENT_SUPPLY_AT)} 分钟后加入。`),
         row('地形事件', `共 ${THREAT_EVENTS.length} 种，按跨局威胁等级逐个解锁；具体形态与预警见下方「地形事件」。`),
@@ -202,9 +233,13 @@ export function mechanicSections(threat: number): DocSection[] {
       body: rows(
         row(
           '精英',
-          `精英拥有更高血量与伤害；词缀概率随时间从 ${p(ELITE_AFFIX_BASE)}% 升到 ${p(
-            ELITE_AFFIX_BASE + ELITE_AFFIX_RAMP
-          )}%（${mins(ELITE_AFFIX_RAMP_SECONDS)} 分钟），始终可能刷出白板精英。`
+          `精英拥有更高血量与伤害，出生间隔随局内时间与威胁逐步缩短（跨局威胁按 1 + 等级 × ${p(
+            ELITE_THREAT_RATE
+          )}% 折算，硬底 ${ELITE_INTERVAL_MIN} 秒），并占 ${ELITE_SLOT_COST} 份刷怪预算；词缀概率随时间从 ${p(
+            ELITE_AFFIX_BASE
+          )}% 升到 ${p(ELITE_AFFIX_BASE + ELITE_AFFIX_RAMP)}%（${mins(
+            ELITE_AFFIX_RAMP_SECONDS
+          )} 分钟），始终可能刷出白板精英。`
         ),
         row(
           '普通掉落',

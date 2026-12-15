@@ -1,17 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
   bossHp,
+  chargeSpawnQuota,
   circleRadiusMul,
   coinGain,
   curseRegenTick,
   damageFxIntensity,
   dmgTakenAfterStack,
   eliteEventCount,
+  enemyCountTable,
   enemySize,
   enemySpawnStats,
   enemyTable,
   forkTargets,
-  highThreatCap,
+  highThreatRamp,
   highThreatWeight,
   homingTargetWins,
   levelUpVitals,
@@ -28,6 +30,7 @@ import {
   resolveWeapon,
   rollDamage,
   sampleSpawnAngle,
+  slotCostOf,
   spawnBias,
   spawnQuotaStep,
   spawnRate,
@@ -177,15 +180,16 @@ describe('刷怪规则', () => {
     for (let lv = 1; lv <= 20; lv++) {
       expect(enemyTable(0, lv)).not.toEqual(enemyTable(0, lv - 1));
     }
+    // 威胁只加速解锁、不再额外跳过开局时间，这里用 1 分钟的快照比较配比
     const weight = (lv: number, id: string): number =>
-      enemyTable(0, lv).find((r) => r.id === id)?.w ?? 0;
+      enemyTable(60, lv).find((r) => r.id === id)?.w ?? 0;
     const share = (lv: number, id: string): number => {
-      const table = enemyTable(0, lv);
+      const table = enemyTable(60, lv);
       const total = table.reduce((s, r) => s + r.w, 0);
       return (table.find((r) => r.id === id)?.w ?? 0) / total;
     };
     // 高级怪绝对权重逐级走高、史莱姆占比逐级走低
-    expect(weight(20, 'brute')).toBeGreaterThan(weight(10, 'brute'));
+    expect(weight(20, 'tank')).toBeGreaterThan(weight(10, 'tank'));
     expect(share(20, 'slime')).toBeLessThan(share(10, 'slime'));
   });
 
@@ -200,11 +204,11 @@ describe('刷怪规则', () => {
     const weight = (lv: number): number =>
       enemyTable(600, lv).find((r) => r.id === 'pouncer')?.w ?? 0;
     expect(weight(2)).toBeGreaterThan(weight(1));
-    // 超出 4 级后权重封顶，不再继续膨胀
+    // 超出 3 级后权重封顶，不再继续膨胀
     expect(highThreatWeight(1, 1)).toBe(1);
-    expect(highThreatWeight(2, 1)).toBe(1.25);
-    expect(highThreatWeight(5, 1)).toBe(2);
-    expect(highThreatWeight(20, 1)).toBe(2);
+    expect(highThreatWeight(2, 1)).toBe(1.15);
+    expect(highThreatWeight(5, 1)).toBe(1.4);
+    expect(highThreatWeight(20, 1)).toBe(1.4);
     expect(highThreatWeight(20, 0)).toBe(1);
   });
 
@@ -225,11 +229,64 @@ describe('刷怪规则', () => {
     expect(addedKinds(10)).toEqual([]);
   });
 
-  it('高威胁怪同屏上限按同屏总上限折算', () => {
-    expect(highThreatCap(340)).toBe(85);
-    expect(highThreatCap(500)).toBe(125);
-    expect(highThreatCap(0)).toBe(0);
-    expect(highThreatCap(-5)).toBe(0);
+  it('高威胁怪的开局权重按时间线性放开', () => {
+    expect(highThreatRamp(0)).toBe(0);
+    expect(highThreatRamp(90)).toBeCloseTo(0.5);
+    expect(highThreatRamp(180)).toBe(1);
+    expect(highThreatRamp(600)).toBe(1);
+  });
+
+  it('高威胁怪按份数抵扣刷怪配额', () => {
+    expect(slotCostOf({})).toBe(1);
+    expect(slotCostOf({ slotCost: 1.5 })).toBe(1.5);
+    expect(slotCostOf({ slotCost: 0 })).toBe(1);
+    // 普通怪不扣额度
+    expect(chargeSpawnQuota(0, 0.5, 1)).toBe(0);
+    // 占 1.5 份只多扣半个间隔，占 8 份扣 7 个间隔
+    expect(chargeSpawnQuota(0, 0.5, 1.5)).toBeCloseTo(-0.25);
+    expect(chargeSpawnQuota(0, 0.5, 8)).toBeCloseTo(-3.5);
+    // 欠账期间不刷怪，还清后恢复
+    expect(spawnQuotaStep(-3, 1, 0.5, 10)).toEqual({ acc: -2, spawns: 0 });
+    expect(spawnQuotaStep(-0.1, 0.2, 0.5, 10).spawns).toBe(0);
+    expect(spawnQuotaStep(-0.1, 0.7, 0.5, 10).spawns).toBe(1);
+  });
+
+  it('高威胁怪的刷怪池占比与解锁节奏都有上限', () => {
+    const high = new Set(['pouncer', 'thunder', 'bulwark', 'stalker', 'flame']);
+    const share = (elapsed: number, lv: number): number => {
+      const table = enemyTable(elapsed, lv);
+      const total = table.reduce((s, r) => s + r.w, 0);
+      return table.filter((r) => high.has(r.id)).reduce((s, r) => s + r.w, 0) / total;
+    };
+    // 任意威胁 / 时间点：高威胁怪合计权重不超过刷怪池的一半
+    for (let lv = 0; lv <= 10; lv++) {
+      for (const t of [60, 180, 300, 600]) expect(share(t, lv)).toBeLessThanOrEqual(0.5);
+    }
+    // 10 级威胁也要两分钟以后才出现第一只高威胁怪，三分钟内只混入一种
+    expect(enemyTable(120, 10).filter((r) => high.has(r.id))).toEqual([]);
+    expect(
+      enemyTable(150, 10)
+        .filter((r) => high.has(r.id))
+        .map((r) => r.id)
+    ).toEqual(['pouncer']);
+  });
+
+  it('大怪按份数折算实际只数：数量占比低于权重占比', () => {
+    const count = enemyCountTable(600, 10);
+    const raw = enemyTable(600, 10);
+    const countTotal = count.reduce((s, r) => s + r.w, 0);
+    const rawTotal = raw.reduce((s, r) => s + r.w, 0);
+    // 权重是预算份额，份数为 N 的怪实际只数权重 = 权重 / N
+    for (const row of count) {
+      const cost = slotCostOf(ENEMY_BY_ID.get(row.id) ?? {});
+      expect(row.w).toBeCloseTo((raw.find((r) => r.id === row.id)?.w ?? 0) / cost);
+    }
+    const share = (id: string, table: { id: string; w: number }[], total: number): number =>
+      (table.find((r) => r.id === id)?.w ?? 0) / total;
+    // 盾牌兽 8 份：数量占比被明显摊薄
+    expect(share('bulwark', count, countTotal)).toBeLessThan(share('bulwark', raw, rawTotal) * 0.5);
+    // 普通怪份数为 1：权重不变，折算后占比反而被抬高
+    expect(share('slime', count, countTotal)).toBeGreaterThan(share('slime', raw, rawTotal));
   });
 
   it('turnToward 按最大角速度转向并处理跨越 ±π', () => {
@@ -254,8 +311,8 @@ describe('刷怪规则', () => {
   });
 
   it('出怪速度平滑上升且后期收敛，没有翻倍或阶段跳变', () => {
-    // 二次项软饱和：最后一分钟的增量不再放大
-    expect(spawnRate(600) - spawnRate(540)).toBeLessThan(1);
+    // 二次项软饱和：最后一分钟的增量约 3 只，远小于速率本身
+    expect(spawnRate(600) - spawnRate(540)).toBeLessThan(3.5);
     let prev = spawnRate(0);
     for (let t = 1; t <= 600; t += 1) {
       const cur = spawnRate(t);
@@ -278,12 +335,12 @@ describe('刷怪规则', () => {
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
   });
 
-  it('10 分钟常规刷怪速率约 8 只/秒', () => {
-    expect(spawnRate(600)).toBeGreaterThan(7.5);
-    expect(spawnRate(600)).toBeLessThan(8.5);
+  it('10 分钟常规刷怪速率约 20 只/秒', () => {
+    expect(spawnRate(600)).toBeGreaterThan(19.5);
+    expect(spawnRate(600)).toBeLessThan(20.5);
     // 前 2 分钟几乎不受后期封顶影响
-    expect(spawnRate(120)).toBeGreaterThan(2);
-    expect(spawnRate(120)).toBeLessThan(2.4);
+    expect(spawnRate(120)).toBeGreaterThan(2.2);
+    expect(spawnRate(120)).toBeLessThan(2.5);
   });
 
   it('满员时刷怪配额清零，空位出现后重新攒满一个间隔才补刷', () => {

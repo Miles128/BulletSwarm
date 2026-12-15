@@ -218,6 +218,11 @@ export function parseEnemies(raw: unknown): EnemyDef[] {
       if (max <= 0) fail(`${path}.maxOnScreen`, '必须大于 0');
       def.maxOnScreen = max;
     }
+    if (o.slotCost !== undefined) {
+      const cost = numOf(o, 'slotCost', path);
+      if (cost <= 0) fail(`${path}.slotCost`, '必须大于 0');
+      def.slotCost = cost;
+    }
     // 刷怪解锁时间与权重必须成对出现，避免只配一半导致权重静默变 0
     if ((o.unlockAt === undefined) !== (o.weight === undefined)) {
       fail(path, 'unlockAt 与 weight 必须同时配置');

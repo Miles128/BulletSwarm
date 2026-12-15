@@ -109,6 +109,8 @@ export const ELITE_DMG = 12;
 export const ELITE_RADIUS = 30;
 export const ELITE_XP = 20;
 export const ELITE_COINS = 30;
+/** 精英怪占用的刷怪配额份数（普通怪为 1，见 enemies.json 的 slotCost） */
+export const ELITE_SLOT_COST = 10;
 
 /** 普通怪体型：血量 ^(1/3) 与视觉面积成正比，线性缩放即血量 ^(1/6)；30 血体型为 1 */
 export const ENEMY_SIZE_REF_HP = 30;
@@ -286,10 +288,13 @@ export const SPAWN_BIAS_SPREAD_START = 0.9;
 export const SPAWN_BIAS_SPREAD_END = 0.55;
 
 /**
- * 出怪速度二次项的软上限：二次项按 1-e^(-x/cap) 收敛，
- * 前期几乎不变、后期不再加速，10 分钟压到约 8 只/秒（原 10、更早 19）。
+ * 出怪速度二次项的软上限：二次项按 1-e^(-x/cap) 收敛。
+ * 高阶怪按「一只算多只」占用刷怪预算，10 分钟速率定为约 20 只/秒（更早 10），
+ * 之后继续缓慢饱和，不会无限加速。
  */
-export const SPAWN_QUAD_SOFT_CAP = 4.2;
+export const SPAWN_QUAD_SOFT_CAP = 75;
+/** 出怪速度二次项的时间常数：t² / 该值，决定中后期加速的陡度 */
+export const SPAWN_QUAD_DIVISOR = 20000;
 
 /**
  * 开局刷怪速率：基础 1 只/秒，每级威胁直接线性 +0.25 只/秒（不做百分比叠乘）。
@@ -341,18 +346,16 @@ export const THREAT_COIN = 0;
  */
 export const THREAT_DROP_RATE = 0.04;
 /**
- * 威胁等级对怪种解锁时间轴的提前倍率：每级让解锁时间 ×1/(1+0.1×等级)。
- * 1 级约 0.91×、5 级约 0.67×、10 级正好 0.5×；时间点越靠后的高级怪绝对提前量越大，
- * 开局仍从史莱姆起手，不会高威胁一上来就刷终局怪。
+ * 威胁等级对怪种解锁时间轴的提前倍率：每级让解锁时间 ×1/(1+0.05×等级)。
+ * 1 级约 0.95×、5 级 0.8×、10 级约 0.67×；高威胁仍会提前解锁，但不再一路压到 2 倍速，
+ * 避免高威胁局两三分钟就进入全怪种混编。
  */
-export const ENEMY_UNLOCK_THREAT_PUSH = 0.1;
+export const ENEMY_UNLOCK_THREAT_PUSH = 0.05;
 /**
- * 威胁等级让开局直接跳过前段解锁时间：每级给 10 秒等效时间（原 20 秒砍半）。
- * 2 级约 13 秒出重甲虫、5 级约 32 秒出自爆虫、7 级约 37 秒出法师兽、
- * 8 级约 50 秒出冲锋兽、10 级约 53 秒出铁甲兽；裂空跃蛛 6 级约 75 秒进池。
- * 高威胁对局仍是多怪种混编，但开局怪种池的爬升速度减半。
+ * 高威胁怪的出场抑制：前 180 秒按 elapsed / 180 线性放开权重，
+ * 开局三分钟内不会一上来就混编，3 分钟后回到完整权重。
  */
-export const ENEMY_UNLOCK_THREAT_LEAD = 10;
+export const HIGH_THREAT_RAMP_SECONDS = 180;
 /**
  * 威胁对刷怪权重的逐级偏移：解锁序号越靠后的怪，每级权重再 ×(1 + 1%×序号)，
  * 史莱姆每级衰减 2%。怪种数量有限，靠权重漂移保证每一级威胁都能读出配比变化。
