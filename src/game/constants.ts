@@ -380,6 +380,11 @@ export const TERRAIN_THREAT_COUNT = 0.05;
  * 避免多段危险区挤在一起互相覆盖。
  */
 export const SPECIAL_MARK_GAP_MUL = 1.5;
+/**
+ * 熔岩火墙的落点环半径：由「段长 + 段数」反推的半径再收 33%，
+ * 让火墙圈更贴近玩家，必须主动破圈而不是站在圆心等它漂过来。
+ */
+export const SPECIAL_LAVA_RING_MUL = 0.67;
 /** 地火喷口：激活期间单向匀速转半圈（180°）后熄灭 */
 export const SPECIAL_FLAME_SPIN = Math.PI;
 /** 毒雾扩张速度倍率：1.8 = 比原速度加快 80% */
@@ -425,6 +430,8 @@ export const BOSS_METEOR_MAX_R = BOSS.meteor.maxR;
 export const BOSS_METEOR_RADIUS = BOSS.meteor.radius;
 export const BOSS_METEOR_DMG = BOSS.meteor.dmg;
 export const BOSS_METEOR_GAP = BOSS.meteor.gap;
+/** 单颗陨石的落地预警时长：落点按这段时间预判玩家位置，预警圈也从这时开始收缩 */
+export const BOSS_METEOR_WARN = 0.35;
 
 /** Boss 旋光扫射：三条辐条缓慢旋转，光束分段留缝，可卡暗段或绕圈跟走 */
 export const BOSS_SWEEP_WINDUP = BOSS.sweep.windup;
@@ -463,10 +470,14 @@ export const BOSS_TERRAIN_SIZE_PER_BOSS = BOSS.terrain.sizePerBoss;
 export const BOSS_ULT_PER_BOSS = BOSS.terrain.ultPerBoss;
 /** 威胁每提高 1 级，专属大招冷却 ×98%（含共享大招锁），可逐级叠加 */
 export const BOSS_ULT_CD_PER_THREAT = BOSS.terrain.ultCdPerThreat;
+/** 大招弹幕基数倍率：裂隙落点与幻影扇形弹的数量在数据值基础上 ×1.2 */
+export const BOSS_ULT_PROJ_MUL = 1.2;
+/** 大招弹幕的威胁成长：每 2 级威胁，裂隙落点与幻影扇形弹各 +1 发 */
+export const BOSS_ULT_PROJ_PER_THREAT = 2;
 /** Boss 存活期间不触发地形特殊事件，死亡后留给玩家 8 秒缓冲 */
 export const BOSS_EVENT_RESUME_GAP = BOSS.terrain.eventResumeGap;
 
-/** 追魂光球：6 颗缓慢追踪弹，转向速度 1.1 rad/s，存活 7 秒 */
+/** 追魂光球：6 颗高速追踪弹（1.8 倍玩家移速），转向速度 1.1 rad/s，存活 7 秒 */
 export const BOSS_SOUL_WINDUP = BOSS.soul.windup;
 export const BOSS_SOUL_CD = BOSS.soul.cd;
 export const BOSS_SOUL_COUNT = BOSS.soul.count;
@@ -475,7 +486,7 @@ export const BOSS_SOUL_TURN = BOSS.soul.turn;
 export const BOSS_SOUL_LIFE = BOSS.soul.life;
 export const BOSS_SOUL_DMG = BOSS.soul.dmg;
 
-/** 幻影合击：3 个幻影朝玩家各射 5 发扇形弹，弹速为玩家常速的 1.6 倍 */
+/** 幻影合击：3 个幻影朝玩家各射 5 发扇形弹（威胁每 2 级 +1），弹速为玩家常速的 1.6 倍 */
 export const BOSS_PHANTOM_WINDUP = BOSS.phantom.windup;
 export const BOSS_PHANTOM_CD = BOSS.phantom.cd;
 export const BOSS_PHANTOM_COUNT = BOSS.phantom.count;

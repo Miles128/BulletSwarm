@@ -31,6 +31,7 @@ import {
   BOSS_METEOR_PER_WAVE,
   BOSS_METEOR_RADIUS,
   BOSS_METEOR_WAVES,
+  BOSS_METEOR_WARN,
   BOSS_METEOR_WAVE_GAP,
   BOSS_METEOR_WINDUP,
   BOSS_PHANTOM_CD,
@@ -115,12 +116,14 @@ import {
   eventPool,
   eventScaling,
   huntSpeedMul,
+  meteorLeadSeconds,
   phantomRingPoints,
   spawnTuning,
   surroundChargerRatio,
   surroundCount,
   turnToward,
   twinSpawnPoint,
+  ultProjectileCount,
 } from './rules';
 import type { EventKindId } from './rules';
 import {
@@ -136,6 +139,7 @@ import { BOSS_SKILL_TINT, drawEnemyBars, drawTelegraphs } from './enemyDraw';
 import {
   bossTerrainCtx,
   planSpecialMarks,
+  predictedCenter,
   terrainCtx,
   triggerSpecial,
   updateThreatWaves,
@@ -973,8 +977,8 @@ export class EnemySystem {
         e.bossSkillT = BOSS_RIFT_WINDUP;
         sfx.play('bossRift');
         const p = this.host.playerPos();
-        // 15 个落点铺满一圈，再叠少量随机抖动，避免全挤在同一侧
-        const count = BOSS_RIFT_COUNT;
+        // 落点铺满一圈，再叠少量随机抖动，避免全挤在同一侧；数量按威胁等级继续加密
+        const count = ultProjectileCount(BOSS_RIFT_COUNT, this.host.threatLevel());
         const span = BOSS_RIFT_MAX_R - BOSS_RIFT_MIN_R;
         for (let i = 0; i < count; i++) {
           const a = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
@@ -1184,7 +1188,7 @@ export class EnemySystem {
     return id ? THREAT_EVENT_BY_ID.get(id) : undefined;
   }
 
-  /** 追魂光球：一圈缓慢追踪弹，方向会持续朝玩家修正 */
+  /** 追魂光球：一圈高速追踪弹，速度高于玩家，方向持续朝玩家修正 */
   private fireSoulOrbs(e: Enemy): void {
     const p = this.host.playerPos();
     const speed = this.host.playerSpeed() * BOSS_SOUL_SPEED_MUL;
@@ -1200,15 +1204,16 @@ export class EnemySystem {
     sfx.play('bossRelease');
   }
 
-  /** 幻影合击：三个幻影各自朝玩家打出 5 发扇形弹，弹速为玩家常速的 1.6 倍 */
+  /** 幻影合击：三个幻影各自朝玩家打出扇形弹，弹速为玩家常速的 1.6 倍，弹数随威胁加密 */
   private firePhantomVolley(e: Enemy): void {
     const p = this.host.playerPos();
     const speed = this.host.playerSpeed() * BOSS_PHANTOM_SPEED_MUL;
     const dmg = this.bossSkillDmg(e, BOSS_PHANTOM_DMG);
-    const half = (BOSS_PHANTOM_FAN - 1) / 2;
+    const fan = ultProjectileCount(BOSS_PHANTOM_FAN, this.host.threatLevel());
+    const half = (fan - 1) / 2;
     for (const pt of e.phantomPts) {
       const base = Math.atan2(p.y - pt.y, p.x - pt.x);
-      for (let i = 0; i < BOSS_PHANTOM_FAN; i++) {
+      for (let i = 0; i < fan; i++) {
         const a = base + (i - half) * BOSS_PHANTOM_STEP;
         this.spawnEnemyProj(pt.x, pt.y, a, speed, dmg, 8, 3.5, 1.1, 0x6bd6ff, true);
       }
@@ -1341,26 +1346,28 @@ export class EnemySystem {
     sfx.play('explode');
   }
 
-  /** 单波陨石：以当前玩家位置为圆心铺 8 个落点，按固定间隔逐颗引爆 */
+  /** 单波陨石：以玩家预判位置为圆心铺 8 个落点，按固定间隔逐颗引爆 */
   private spawnMeteorWave(dmg: number): void {
-    const p = this.host.playerPos();
+    const origin = this.host.playerPos();
     for (let i = 0; i < BOSS_METEOR_PER_WAVE; i++) {
+      const t = i * BOSS_METEOR_GAP;
+      // 每颗按自己的落地延时预判玩家位置：落点铺在你正在跑向的方向，直线跑动会被追着砸
+      const p = predictedCenter(this.terrainEnv, meteorLeadSeconds(i, BOSS_METEOR_GAP));
       const a = Math.random() * Math.PI * 2;
       const r = BOSS_METEOR_MIN_R + Math.random() * (BOSS_METEOR_MAX_R - BOSS_METEOR_MIN_R);
-      const t = i * BOSS_METEOR_GAP;
       this.hazards.push({
         x: p.x + Math.cos(a) * r,
         y: p.y + Math.sin(a) * r,
         t,
         dmg,
         radius: BOSS_METEOR_RADIUS,
-        // 预警圈从 0.35 秒前开始收缩，落点一出现就能被看到
-        delay: t + 0.35,
+        // 预警圈从落地前一小段开始收缩，落点一出现就能被看到
+        delay: t + BOSS_METEOR_WARN,
         color: 0xff8a5c,
         meteor: true,
       });
     }
-    this.host.fx.ring(p.x, p.y, BOSS_METEOR_MAX_R, 0xff8a5c);
+    this.host.fx.ring(origin.x, origin.y, BOSS_METEOR_MAX_R, 0xff8a5c);
   }
 
   /**

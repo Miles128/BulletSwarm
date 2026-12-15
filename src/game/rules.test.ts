@@ -22,6 +22,7 @@ import {
   lifestealHeal,
   lifestealKillHeal,
   mergeEvolution,
+  meteorLeadSeconds,
   mineSpreadAngles,
   nextXp,
   orbitContactNew,
@@ -40,6 +41,7 @@ import {
   trackLevelSum,
   turnToward,
   twinSpawnPoint,
+  ultProjectileCount,
 } from './rules';
 import {
   BOSS_CONTACT_DMG,
@@ -53,6 +55,34 @@ import {
 } from './constants';
 import { ENEMY_BY_ID } from './config';
 import type { EnemyDef, WeaponDef, WeaponLevel } from './types';
+
+describe('首领大招弹幕数量', () => {
+  it('裂隙 / 幻影弹数按数据值 ×1.2 取整', () => {
+    expect(ultProjectileCount(15, 0)).toBe(18);
+    expect(ultProjectileCount(5, 0)).toBe(6);
+    expect(ultProjectileCount(15, -2)).toBe(18);
+  });
+
+  it('威胁每 2 级再 +1，奇数级不额外加', () => {
+    expect(ultProjectileCount(15, 1)).toBe(18);
+    expect(ultProjectileCount(15, 2)).toBe(19);
+    expect(ultProjectileCount(15, 5)).toBe(20);
+    expect(ultProjectileCount(5, 4)).toBe(8);
+  });
+});
+
+describe('陨石落点预判提前量', () => {
+  it('第 i 颗陨石按逐颗间隔 × i 秒预判', () => {
+    expect(meteorLeadSeconds(0, 0.15)).toBeCloseTo(0);
+    expect(meteorLeadSeconds(3, 0.15)).toBeCloseTo(0.45);
+    expect(meteorLeadSeconds(7, 0.15)).toBeCloseTo(1.05);
+  });
+
+  it('负序号与负间隔都按 0 处理', () => {
+    expect(meteorLeadSeconds(-2, 0.15)).toBe(0);
+    expect(meteorLeadSeconds(3, -1)).toBe(0);
+  });
+});
 
 describe('诅咒回春节拍', () => {
   it('5 秒一跳，未满 5 秒不回复', () => {

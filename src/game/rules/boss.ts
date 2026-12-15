@@ -13,6 +13,8 @@ import {
   BOSS_RAGE_HP,
   BOSS_SKILL_DMG_PER_BOSS,
   BOSS_SKILL_DMG_PER_MIN,
+  BOSS_ULT_PROJ_MUL,
+  BOSS_ULT_PROJ_PER_THREAT,
 } from '../constants';
 import { hpGrowth } from './spawn';
 
@@ -48,6 +50,23 @@ export function bossSkillDamage(base: number, bossNo: number, elapsed: number): 
   const bossMul = 1 + BOSS_SKILL_DMG_PER_BOSS * Math.max(0, bossNo - 1);
   const timeMul = 1 + (Math.max(0, elapsed) / 60) * BOSS_SKILL_DMG_PER_MIN;
   return Math.round(base * bossMul * timeMul);
+}
+
+/**
+ * 大招弹幕数量：数据基数 ×1.2 取整，再按威胁等级每 2 级 +1。
+ * 裂隙落点与幻影扇形弹共用这条成长，威胁越高覆盖面越密。
+ */
+export function ultProjectileCount(base: number, threat: number): number {
+  const scaled = Math.round(Math.max(0, base) * BOSS_ULT_PROJ_MUL);
+  return scaled + Math.floor(Math.max(0, threat) / BOSS_ULT_PROJ_PER_THREAT);
+}
+
+/**
+ * 陨石落点预判：第 index 颗陨石在「逐颗引爆间隔 × index」后落地，
+ * 落点按玩家当前速度向前推这段时间，直线跑动不再能躲开整波。
+ */
+export function meteorLeadSeconds(index: number, gap: number): number {
+  return Math.max(0, index) * Math.max(0, gap);
 }
 
 /** Boss 狂暴档位：45 秒一段、75 秒二段，供移速与技能冷却使用 */

@@ -34,6 +34,7 @@ import {
   EVO_LEVELS_REQUIRED,
 } from '../game/constants';
 import { BOSS_ULTIMATE_TIERS, BS, bossUnlockedSkillCount } from '../game/bossSkills';
+import { ultProjectileCount } from '../game/rules';
 import { RARE_CARD_CHANCE } from '../game/rareCards';
 import type { UltimateDef } from '../game/types';
 import { DISABLED_WEAPONS } from '../game/upgrades';
@@ -107,7 +108,10 @@ const bossSkillGuides = (): ReadonlyArray<{ name: string; desc: string }> => [
     name: '扇形瞄准',
     desc: `朝玩家发射 ${BOSS_FAN_COUNT} 发扇形弹，每发间隔 ${BOSS_FAN_STEP} rad，弹速为玩家当前移速的 ${BOSS_FAN_SPEED_MUL} 倍。`,
   },
-  { name: '深渊裂隙', desc: `在玩家周围预判 ${BOSS_RIFT_COUNT} 处落点，延迟 ${BOSS_RIFT_DELAY} 秒后爆炸。` },
+  {
+    name: '深渊裂隙',
+    desc: `在玩家周围预判 ${ultProjectileCount(BOSS_RIFT_COUNT, 0)} 处落点（威胁每 2 级再 +1），延迟 ${BOSS_RIFT_DELAY} 秒后爆炸。`,
+  },
   {
     name: '重砸',
     desc: `贴身蓄力 0.7 秒后重砸，半径 ${BOSS_SLAM_RADIUS} 像素，冷却 ${BOSS_SLAM_CD} 秒。`,
