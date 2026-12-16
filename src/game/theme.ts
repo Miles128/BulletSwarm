@@ -6,6 +6,8 @@
  * - pixel：像素街机——低分辨率贴图整倍放大 + 深色 CRT 底 + 扫描线
  * - random：随机——随机挑一套预设打底，整体旋转色相；刷新页面后重新随机
  */
+import type { BackdropShape, BackdropSpec } from './backdrop';
+
 export type ThemeId = 'candy' | 'neon' | 'sticker' | 'pixel' | 'random';
 
 /** 贴图绘制用的数值调色板，交给 BootScene 的 Graphics 使用 */
@@ -130,6 +132,8 @@ export interface ThemeDef {
   name: string;
   /** 相机与页面底色 */
   bg: string;
+  /** 背景层规格：纯色底之上的曲线 / 淡色块 / 小装饰 */
+  backdrop: BackdropSpec;
   /** 飘字描边色 */
   textStroke: string;
   /** 霓虹主题用加色混合做辉光；糖果主题用普通混合，避免浅色底图泛白 */
@@ -149,10 +153,116 @@ export interface ThemeDef {
   palette: Palette;
 }
 
+/**
+ * 各主题背景：纯色底 + 曲线 / 淡色块 / 小装饰。
+ * 坐标写在 512 规格空间里，颜色故意压到与底色通道差 ≤ 36，保证不闪耀。
+ */
+const CANDY_BACKDROP: BackdropSpec = {
+  near: [
+    { kind: 'blob', cx: 86, cy: 70, r: 180, color: 0xff5fa2, alpha: 0.06 },
+    { kind: 'blob', cx: 400, cy: 404, r: 190, color: 0x2ee6ff, alpha: 0.055 },
+    { kind: 'wave', y: 96, amp: 16, period: 260, phase: 0, color: 0xff5fa2, alpha: 0.1, width: 3 },
+    { kind: 'wave', y: 214, amp: 20, period: 300, phase: 0.6, color: 0x2ee6ff, alpha: 0.09, width: 3 },
+    { kind: 'wave', y: 330, amp: 13, period: 190, phase: 1.4, color: 0xa26bff, alpha: 0.07, width: 2 },
+    { kind: 'dot', x: 52, y: 148, r: 3.2, color: 0xff5fa2, alpha: 0.22 },
+    { kind: 'dot', x: 168, y: 62, r: 2.6, color: 0x2ee6ff, alpha: 0.16 },
+    { kind: 'dot', x: 292, y: 132, r: 3.6, color: 0xffd400, alpha: 0.15 },
+    { kind: 'dot', x: 372, y: 264, r: 2.8, color: 0xff5fa2, alpha: 0.22 },
+    { kind: 'dot', x: 88, y: 292, r: 3.4, color: 0x2ee6ff, alpha: 0.16 },
+    { kind: 'dot', x: 232, y: 386, r: 3, color: 0xffd400, alpha: 0.15 },
+    { kind: 'dot', x: 448, y: 168, r: 2.4, color: 0x2ee6ff, alpha: 0.16 },
+    { kind: 'dot', x: 320, y: 448, r: 3.2, color: 0xff5fa2, alpha: 0.22 },
+    { kind: 'dot', x: 148, y: 470, r: 2.6, color: 0xffd400, alpha: 0.15 },
+    { kind: 'star', x: 246, y: 196, r: 7, color: 0xff5fa2, alpha: 0.24 },
+    { kind: 'star', x: 414, y: 344, r: 6, color: 0x2ee6ff, alpha: 0.16 },
+  ],
+  far: [
+    { kind: 'blob', cx: 120, cy: 100, r: 240, color: 0xff5fa2, alpha: 0.07 },
+    { kind: 'blob', cx: 420, cy: 420, r: 250, color: 0x2ee6ff, alpha: 0.05 },
+    { kind: 'dot', x: 300, y: 240, r: 3.4, color: 0xff5fa2, alpha: 0.18 },
+    { kind: 'star', x: 96, y: 356, r: 7, color: 0x2ee6ff, alpha: 0.14 },
+    { kind: 'dot', x: 440, y: 96, r: 2.8, color: 0xffd400, alpha: 0.12 },
+  ],
+};
+
+const NEON_BACKDROP: BackdropSpec = {
+  near: [
+    { kind: 'blob', cx: 100, cy: 60, r: 170, color: 0x1e3248, alpha: 0.5 },
+    { kind: 'blob', cx: 400, cy: 420, r: 190, color: 0x1c2642, alpha: 0.45 },
+    { kind: 'wave', y: 150, amp: 22, period: 330, phase: 0, color: 0x7cf9ff, alpha: 0.11, width: 1.5 },
+    { kind: 'wave', y: 246, amp: 14, period: 240, phase: 1.2, color: 0x9d6bff, alpha: 0.1, width: 1.5 },
+    { kind: 'arc', cx: 30, cy: 500, r: 220, from: -112, to: -18, color: 0x7cf9ff, alpha: 0.16, width: 1.5, dash: 14 },
+    { kind: 'arc', cx: 30, cy: 500, r: 290, from: -112, to: -18, color: 0x9d6bff, alpha: 0.14, width: 1.5, dash: 10 },
+    { kind: 'arc', cx: 500, cy: 60, r: 180, from: 30, to: 80, color: 0x7cf9ff, alpha: 0.13, width: 1.5, dash: 0 },
+    { kind: 'ring', cx: 370, cy: 150, r: 34, color: 0x7cf9ff, alpha: 0.1, width: 1.5 },
+    { kind: 'ring', cx: 370, cy: 150, r: 66, color: 0x7cf9ff, alpha: 0.08, width: 1.5 },
+    { kind: 'ring', cx: 370, cy: 150, r: 100, color: 0x9d6bff, alpha: 0.07, width: 1.5 },
+    { kind: 'dot', x: 60, y: 396, r: 2.2, color: 0x7cf9ff, alpha: 0.16 },
+    { kind: 'dot', x: 148, y: 84, r: 2.6, color: 0x7cf9ff, alpha: 0.16 },
+    { kind: 'dot', x: 236, y: 320, r: 2, color: 0x9d6bff, alpha: 0.16 },
+    { kind: 'dot', x: 296, y: 56, r: 2.4, color: 0x7cf9ff, alpha: 0.16 },
+    { kind: 'dot', x: 424, y: 300, r: 2.2, color: 0x9d6bff, alpha: 0.16 },
+    { kind: 'dot', x: 472, y: 180, r: 2.6, color: 0x7cf9ff, alpha: 0.16 },
+    { kind: 'dot', x: 380, y: 452, r: 2, color: 0x7cf9ff, alpha: 0.16 },
+    { kind: 'dot', x: 200, y: 456, r: 2.4, color: 0x9d6bff, alpha: 0.16 },
+    { kind: 'star', x: 96, y: 250, r: 6, color: 0x7cf9ff, alpha: 0.15 },
+  ],
+  far: [
+    { kind: 'blob', cx: 140, cy: 120, r: 250, color: 0x1e3248, alpha: 0.4 },
+    { kind: 'blob', cx: 430, cy: 400, r: 220, color: 0x1c2642, alpha: 0.35 },
+    { kind: 'dot', x: 280, y: 260, r: 2.4, color: 0x7cf9ff, alpha: 0.14 },
+    { kind: 'dot', x: 90, y: 420, r: 2, color: 0x9d6bff, alpha: 0.15 },
+  ],
+};
+
+const STICKER_BACKDROP: BackdropSpec = {
+  near: [
+    { kind: 'blob', cx: 90, cy: 60, r: 180, color: 0xffd400, alpha: 0.12 },
+    { kind: 'blob', cx: 400, cy: 404, r: 170, color: 0x2ee6ff, alpha: 0.09 },
+    { kind: 'wave', y: 120, amp: 18, period: 280, phase: 0, color: 0x22323d, alpha: 0.16, width: 3.5 },
+    { kind: 'wave', y: 268, amp: 24, period: 340, phase: 0.8, color: 0x22323d, alpha: 0.13, width: 3.5 },
+    { kind: 'dot', x: 66, y: 196, r: 2, color: 0x22323d, alpha: 0.16 },
+    { kind: 'dot', x: 178, y: 74, r: 2, color: 0x22323d, alpha: 0.16 },
+    { kind: 'dot', x: 300, y: 180, r: 2, color: 0x22323d, alpha: 0.16 },
+    { kind: 'dot', x: 404, y: 96, r: 2, color: 0x22323d, alpha: 0.16 },
+    { kind: 'dot', x: 132, y: 356, r: 2, color: 0x22323d, alpha: 0.16 },
+    { kind: 'dot', x: 356, y: 330, r: 2, color: 0x22323d, alpha: 0.16 },
+    { kind: 'star', x: 246, y: 62, r: 8, color: 0xffffff, alpha: 0.22 },
+    { kind: 'star', x: 92, y: 424, r: 6, color: 0xffffff, alpha: 0.18 },
+  ],
+  far: [
+    { kind: 'blob', cx: 150, cy: 90, r: 240, color: 0xffd400, alpha: 0.1 },
+    { kind: 'blob', cx: 420, cy: 430, r: 210, color: 0x2ee6ff, alpha: 0.06 },
+    { kind: 'dot', x: 260, y: 260, r: 2, color: 0x22323d, alpha: 0.13 },
+    { kind: 'dot', x: 96, y: 300, r: 2, color: 0x22323d, alpha: 0.13 },
+    { kind: 'dot', x: 430, y: 170, r: 2, color: 0x22323d, alpha: 0.13 },
+    { kind: 'star', x: 340, y: 400, r: 7, color: 0xffffff, alpha: 0.16 },
+  ],
+};
+
+const PIXEL_BACKDROP: BackdropSpec = {
+  near: [
+    { kind: 'block', x: 44, y: 52, w: 300, h: 172, color: 0x141e32, alpha: 0.9 },
+    { kind: 'block', x: 268, y: 196, w: 148, h: 64, color: 0x17233a, alpha: 0.75 },
+    { kind: 'speck', x: 372, y: 96, size: 4, color: 0x5eead4, alpha: 0.11 },
+    { kind: 'speck', x: 96, y: 300, size: 4, color: 0xffd166, alpha: 0.09 },
+    { kind: 'speck', x: 268, y: 328, size: 4, color: 0x78a0dc, alpha: 0.12 },
+    { kind: 'speck', x: 452, y: 240, size: 4, color: 0x5eead4, alpha: 0.11 },
+    { kind: 'speck', x: 156, y: 128, size: 4, color: 0xffd166, alpha: 0.09 },
+  ],
+  far: [
+    { kind: 'block', x: 60, y: 80, w: 300, h: 180, color: 0x141e32, alpha: 0.6 },
+    { kind: 'block', x: 300, y: 300, w: 96, h: 96, color: 0x17233a, alpha: 0.5 },
+    { kind: 'speck', x: 220, y: 340, size: 4, color: 0x78a0dc, alpha: 0.1 },
+    { kind: 'speck', x: 410, y: 150, size: 4, color: 0x5eead4, alpha: 0.1 },
+  ],
+};
+
 const CANDY: ThemeDef = {
   id: 'candy',
   name: '糖果',
   bg: '#fdf7ea',
+  backdrop: CANDY_BACKDROP,
   textStroke: '#fffdf5',
   addBlend: false,
   sticker: false,
@@ -218,6 +328,7 @@ const NEON: ThemeDef = {
   id: 'neon',
   name: '霓虹',
   bg: '#0c151d',
+  backdrop: NEON_BACKDROP,
   textStroke: '#0b1116',
   addBlend: true,
   sticker: false,
@@ -283,6 +394,7 @@ const STICKER: ThemeDef = {
   id: 'sticker',
   name: '贴纸涂鸦',
   bg: '#ff8a5b',
+  backdrop: STICKER_BACKDROP,
   textStroke: '#ffffff',
   addBlend: false,
   sticker: true,
@@ -348,6 +460,7 @@ const PIXEL: ThemeDef = {
   id: 'pixel',
   name: '像素街机',
   bg: '#0e1424',
+  backdrop: PIXEL_BACKDROP,
   textStroke: '#0b1120',
   addBlend: false,
   sticker: false,
@@ -467,6 +580,13 @@ function rotateHue(color: number, deg: number): number {
 
 const rotateHex = (hex: string, deg: number): string => toHex(rotateHue(toNum(hex), deg));
 
+/** 背景元素跟着调色板一起旋转色相，随机皮肤下背景与实体保持同色系 */
+function driftBackdrop(spec: BackdropSpec, deg: number): BackdropSpec {
+  const rotate = (list: BackdropShape[]): BackdropShape[] =>
+    list.map((shape) => ({ ...shape, color: rotateHue(shape.color, deg) }));
+  return { near: rotate(spec.near), far: rotate(spec.far) };
+}
+
 /** 把一套预设整体旋转色相：保留明暗、描边与质感，只换颜色 */
 function driftTheme(base: ThemeDef, deg: number): ThemeDef {
   const palette = {} as Palette;
@@ -478,6 +598,7 @@ function driftTheme(base: ThemeDef, deg: number): ThemeDef {
     bg: rotateHex(base.bg, deg),
     textStroke: rotateHex(base.textStroke, deg),
     sparks: base.sparks.map((c) => rotateHue(c, deg)),
+    backdrop: driftBackdrop(base.backdrop, deg),
     hueShift: (base.hueShift ?? 0) + deg,
     palette,
   };

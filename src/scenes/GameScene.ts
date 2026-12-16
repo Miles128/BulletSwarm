@@ -85,6 +85,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   ui!: Ui;
   player!: Phaser.GameObjects.Image;
   private bg!: Phaser.GameObjects.TileSprite;
+  /** 背景远层：只铺大色块与极少点缀，按相机 0.35 倍速滚动做纵深 */
+  private bgFar!: Phaser.GameObjects.TileSprite;
   private lightning!: Phaser.GameObjects.Graphics;
   private arcGfx!: Phaser.GameObjects.Graphics;
   weapons!: WeaponsSystem;
@@ -153,6 +155,12 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.onDash = () => this.playerCtl.tryDash();
     this.ui.setPaused(false);
 
+    this.bgFar = this.add
+      .tileSprite(0, 0, this.scale.width, this.scale.height, this.tex('bgfar'))
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(-30);
+
     this.bg = this.add
       .tileSprite(0, 0, this.scale.width, this.scale.height, this.tex('grid'))
       .setOrigin(0)
@@ -176,6 +184,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     setupInput(this);
     this.scale.on('resize', (size: Phaser.Structs.Size) => {
       this.bg.setSize(size.width, size.height);
+      this.bgFar.setSize(size.width, size.height);
     });
 
     this.demo = new StartDemo({ scene: this, tex: (base) => this.tex(base) });
@@ -432,6 +441,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     const def = THEME_BY_ID[id];
     this.cameras.main.setBackgroundColor(def.bg);
     this.bg.setTexture(this.tex('grid'));
+    this.bgFar.setTexture(this.tex('bgfar'));
     this.player.setTexture(this.tex('player'));
     this.enemySystem.applyTheme();
     this.weapons.applyTheme();
@@ -849,6 +859,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
 
     const cam = this.cameras.main;
     this.bg.setTilePosition(cam.scrollX, cam.scrollY);
+    this.bgFar.setTilePosition(cam.scrollX * 0.35, cam.scrollY * 0.35);
   }
 
   updateHud(): void {

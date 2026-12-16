@@ -49,6 +49,7 @@ npm run build   # tsc --noEmit + vite build
 | `src/game/meta.ts` / `metaUpgrades.ts` | 本地元进度、成就、钱包、局外升级价格与购买 |
 | `src/game/balance.ts` | 局末 DPS / 清怪曲线分析与调参建议 |
 | `src/game/theme.ts` | 四套预设 + 随机主题、调色板、持久化 |
+| `src/game/backdrop.ts` | 主题背景规格与绘制：纯色底 + 曲线 / 淡色块 / 小装饰，主层 512 与远层 384 无缝烘焙；`validateBackdrop` 校验对比度与数量上限 |
 | `src/game/constants.ts` | 全局平衡常量；`BOSS_*` 与事件参数分别由 `bossTuning.ts` / `eventTuning.ts` 从 JSON 读取后转出 |
 | `src/ui/ui.ts` | `Ui` 门面：元素缓存、按钮回调与各域委托，对外 API 不变 |
 | `src/ui/dom.ts` | `queryDom()` 元素引用、`$`、时间 / 数字格式化、等级点拼接 |

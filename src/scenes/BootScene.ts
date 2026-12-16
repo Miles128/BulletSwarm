@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { paintBackdrop } from '../game/backdrop';
 import { THEME_BY_ID, WEAPON_FX, loadTheme, stickerShadow } from '../game/theme';
 import type { ThemeDef, ThemeId } from '../game/theme';
 
@@ -755,21 +756,7 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(0xffffff, 1).fillCircle(16, 16, 3);
     make('dot', 32, 32);
 
-    // 背景网格（64px）：贴纸主题改用 makeStickerBackdrop 生成的大图，像素主题用硬边棋盘格
-    if (theme.pixel) {
-      for (let y = 0; y < 64; y += 16) {
-        for (let x = 0; x < 64; x += 16) {
-          if ((x / 16 + y / 16) % 2 === 0) g.fillStyle(p.grid, 0.1).fillRect(x, y, 16, 16);
-        }
-      }
-      make('grid', 64, 64);
-    } else if (!theme.sticker) {
-      g.lineStyle(1, p.grid, p.gridAlpha);
-      g.lineBetween(0, 0, 64, 0);
-      g.lineBetween(0, 0, 0, 64);
-      g.fillStyle(p.grid, p.gridAlpha * 1.8).fillCircle(32, 32, 1.4);
-      make('grid', 64, 64);
-    }
+    // 背景不再走 64px 网格：主题背景统一由 makeBackdrop 按 BackdropSpec 烘焙
 
     // 通用冲击环
     g.lineStyle(4, p.ring, 0.9).strokeCircle(32, 32, 28);
@@ -779,10 +766,10 @@ export default class BootScene extends Phaser.Scene {
 
     if (theme.sticker) {
       for (const base of STICKER_HALO) BootScene.applyStickerHalo(scene, theme, base);
-      BootScene.makeStickerBackdrop(scene, theme);
     } else if (theme.pixel) {
       for (const base of bases) BootScene.pixelate(scene, theme.id, base);
     }
+    BootScene.makeBackdrop(scene, theme);
   }
 
   /** 像素主题：先降采样再最近邻放大，得到硬边像素块，并关闭纹理平滑 */
@@ -857,45 +844,25 @@ export default class BootScene extends Phaser.Scene {
     scene.textures.remove(srcKey);
   }
 
-  /** 贴纸背景：暖色渐变 + 半调网点，无缝平铺；取主题调色板，随机皮肤也能匹配 */
-  private static makeStickerBackdrop(scene: Phaser.Scene, theme: ThemeDef): void {
-    const size = 512;
-    const p = theme.palette;
-    const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
-    const rgb = (c: number): string => `${(c >> 16) & 255},${(c >> 8) & 255},${c & 255}`;
-    const tex = scene.textures.createCanvas(`${theme.id}_grid`, size, size);
+  /**
+   * 主题背景：主层 512（全部元素，1:1 滚动）与远层 384（只留大色块与极少点缀，0.35 倍速滚动）。
+   * 两张都是纯色底，无缝平铺；绘制逻辑与校验在 src/game/backdrop.ts。
+   */
+  private static makeBackdrop(scene: Phaser.Scene, theme: ThemeDef): void {
+    BootScene.paintBackdropTexture(scene, `${theme.id}_grid`, 512, theme, 'near');
+    BootScene.paintBackdropTexture(scene, `${theme.id}_bgfar`, 384, theme, 'far');
+  }
+
+  private static paintBackdropTexture(
+    scene: Phaser.Scene,
+    key: string,
+    size: number,
+    theme: ThemeDef,
+    layer: 'near' | 'far'
+  ): void {
+    const tex = scene.textures.createCanvas(key, size, size);
     if (!tex) return;
-    const ctx = tex.getContext();
-    ctx.fillStyle = hex(p.fire);
-    ctx.fillRect(0, 0, size, size);
-
-    const blob = (x: number, y: number, r: number, color: string, fade: string): void => {
-      const gr = ctx.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, color);
-      gr.addColorStop(1, fade);
-      ctx.fillStyle = gr;
-      ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    };
-    const corners: [number, number][] = [
-      [0, 0],
-      [size, 0],
-      [0, size],
-      [size, size],
-    ];
-    const coin = rgb(p.coin);
-    for (const [x, y] of corners) blob(x, y, 300, `rgba(${coin},0.95)`, `rgba(${coin},0)`);
-    const bullet = rgb(p.enemyBullet);
-    blob(256, 256, 340, `rgba(${bullet},0.85)`, `rgba(${bullet},0)`);
-
-    ctx.fillStyle = `rgba(${rgb(p.outline)},0.14)`;
-    for (let y = 8; y < size; y += 16) {
-      const row = (y - 8) / 16;
-      for (let x = row % 2 === 0 ? 8 : 16; x < size; x += 16) {
-        ctx.beginPath();
-        ctx.arc(x, y, 1.6, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
+    paintBackdrop(tex.getContext(), theme.backdrop, theme.bg, layer, size);
     tex.refresh();
   }
 }
