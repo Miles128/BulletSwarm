@@ -85,8 +85,10 @@ export class Panels {
       this.overlay.clearKeys();
       const afford = !!reroll && coins >= cost;
       const rerollLabel = `刷新选项 · ${cost} 金币（R）`;
+      // 升级面板单独加类：标题弹入动画只在这种「等级提升」的场合播放
+      const isLevelUp = title.startsWith('升级');
       this.overlay.element.innerHTML = `
-        <div class="panel${opts.length > 4 ? ' wide' : ''}">
+        <div class="panel${opts.length > 4 ? ' wide' : ''}${isLevelUp ? ' levelup' : ''}">
           <h2>${title}</h2>
           <p class="sub">选择一项强化${reroll ? ` · 金币 <b class="wallet">${coins}</b>` : ''}</p>
           <div class="cards${opts.length > 4 ? ' five' : ''}">
