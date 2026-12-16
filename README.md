@@ -14,6 +14,15 @@ npm run lint     # ESLint 检查
 npm run format   # Prettier 格式化
 ```
 
+## 部署
+
+线上地址：https://bullet-swarm.pages.dev
+
+- **自动发布**：`.github/workflows/deploy.yml` 在 push 到 `main`（或手动 `gh workflow run deploy.yml`）时执行 `npm ci` → `npm run build` → `npx wrangler pages deploy dist --project-name bullet-swarm`。
+- **需要的仓库 Secrets**：`CLOUDFLARE_API_TOKEN`（权限：`Account` · `Cloudflare Pages` · `Edit`，Account Resources 含目标账号）与 `CLOUDFLARE_ACCOUNT_ID`。
+- **手动发布**：`npm run build && npx wrangler pages deploy dist --project-name bullet-swarm`（需 `npx wrangler login` 或本地 `CLOUDFLARE_API_TOKEN`）。
+- **注意**：该 Pages 项目是 Direct Upload 类型，Cloudflare 不支持事后改为面板 Git 集成（API 会返回 `You cannot update the source object in a Direct Uploads project`），所以自动发布走上面的 Actions，而不是 Cloudflare 自己的 Git 连接。
+
 ## 玩法
 
 - **移动**：`WASD` / 方向键；触屏按住屏幕任意位置，角色朝「玩家 → 手指」的方向移动，拖动实时换向，没有独立摇杆组件。
