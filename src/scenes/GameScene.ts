@@ -43,10 +43,13 @@ import {
   WEAPON_FX,
   loadTheme,
   readableTextColor,
+  rerollThemeColors,
   saveTheme,
   syncDocumentTheme,
 } from '../game/theme';
 import type { ThemeId } from '../game/theme';
+import { clampViewZoom, loadViewZoom, saveViewZoom } from '../game/prefs';
+import { clearSpriteCache } from '../ui/sprites';
 import type { Ui } from '../ui/ui';
 import { clearTouch, playerInput, setupInput } from './sceneInput';
 import type { InputHost } from './sceneInput';
@@ -111,6 +114,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   private running = false;
   /** 当前皮肤：糖果 / 霓虹，贴图键统一走 tex() */
   private theme: ThemeId = loadTheme();
+  /** 画面缩放：主相机 zoom，设置面板可调并持久化 */
+  private viewZoom = loadViewZoom();
   /** 开始页选择的大招：每局装备 1 个，选择结果跨局沿用 */
   private ultimateId: UltimateKindId | null = loadUltimateChoice();
 
@@ -141,9 +146,22 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   create(): void {
     this.ui = this.registry.get('ui') as Ui;
     this.ui.setSfxMuted(sfx.isMuted);
+    this.ui.setVolume(sfx.volume);
+    this.ui.setViewZoom(this.viewZoom);
     this.ui.onSfxToggle = () => {
       sfx.toggle();
       this.ui.setSfxMuted(sfx.isMuted);
+    };
+    // 设置面板：主题 / 换色 / 音量 / 画面缩放全部由这里落地
+    this.ui.onThemeSelect = (id) => {
+      if (id !== this.theme) this.applyTheme(id);
+    };
+    this.ui.onThemeReroll = () => this.rerollTheme();
+    this.ui.onVolumeChange = (v) => sfx.setVolume(v);
+    this.ui.onViewZoomChange = (z) => this.applyViewZoom(z);
+    this.ui.onSettingsOpen = () => {
+      // 局内打开设置先暂停，避免边调参数边挨打；已处于升级 / 暂停时不重复暂停
+      if (this.running && !this.run.paused) this.pauseGame();
     };
     this.ui.onPauseToggle = () => {
       if (this.run.paused) this.resumeGame();
@@ -156,40 +174,70 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.setPaused(false);
 
     this.bgFar = this.add
-      .tileSprite(0, 0, this.scale.width, this.scale.height, this.tex('bgfar'))
-      .setOrigin(0)
+      .tileSprite(0, 0, 1, 1, this.tex('bgfar'))
+      .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(-30);
 
     this.bg = this.add
-      .tileSprite(0, 0, this.scale.width, this.scale.height, this.tex('grid'))
-      .setOrigin(0)
+      .tileSprite(0, 0, 1, 1, this.tex('grid'))
+      .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(-20);
+    this.layoutBackdrop(this.scale.width, this.scale.height);
 
     this.player = this.add.image(0, 0, this.tex('player')).setDepth(10);
     this.lightning = this.add.graphics().setDepth(30);
     this.arcGfx = this.add.graphics().setDepth(30);
 
+    // 画面缩放按设置里的偏好：相机 zoom 只改渲染比例，世界坐标与判定不受影响
+    this.cameras.main.setZoom(this.viewZoom);
+    // zoom 变化后可见世界大小跟着变，背景两层都要按最终 zoom 重新铺一次
+    this.layoutBackdrop(this.scale.width, this.scale.height);
     this.cameras.main.setBackgroundColor(THEME_BY_ID[this.theme].bg);
     this.cameras.main.startFollow(this.player, true, 0.14, 0.14);
 
     syncDocumentTheme(this.theme);
     this.ui.setTheme(this.theme);
-    this.ui.onThemeToggle = () => this.toggleTheme();
 
     this.makePools();
     this.fx.setTextStroke(THEME_BY_ID[this.theme].textStroke);
     this.fx.setFontFamily(THEME_BY_ID[this.theme].font);
     setupInput(this);
     this.scale.on('resize', (size: Phaser.Structs.Size) => {
-      this.bg.setSize(size.width, size.height);
-      this.bgFar.setSize(size.width, size.height);
+      this.layoutBackdrop(size.width, size.height);
     });
 
     this.demo = new StartDemo({ scene: this, tex: (base) => this.tex(base) });
 
     this.showStart();
+  }
+
+  /** 背景铺满相机视口：相机缩小后可见世界变大，贴图尺寸要放大到 1/zoom 才不留边 */
+  private layoutBackdrop(width: number, height: number): void {
+    const zoom = this.cameras.main.zoom || 1;
+    for (const layer of [this.bg, this.bgFar]) {
+      layer.setSize(width / zoom, height / zoom).setPosition(width / 2, height / 2);
+    }
+  }
+
+  /** 设置面板调画面缩放：立即生效、持久化，并同步背景与演示层边界 */
+  private applyViewZoom(z: number): void {
+    this.viewZoom = clampViewZoom(z);
+    saveViewZoom(this.viewZoom);
+    this.cameras.main.setZoom(this.viewZoom);
+    this.layoutBackdrop(this.scale.width, this.scale.height);
+    this.ui.setViewZoom(this.viewZoom);
+  }
+
+  /** 当前主题重新随机色相：保留质感，只换配色 */
+  private rerollTheme(): void {
+    rerollThemeColors(this.theme);
+    // 贴图键不变但内容变了：按主题前缀重绘，并让主界面贴图缓存失效
+    BootScene.repaintTheme(this, this.theme);
+    clearSpriteCache();
+    this.applyTheme(this.theme);
+    this.ui.toast(`配色 · ${THEME_BY_ID[this.theme].name}`);
   }
 
   /** 展示开始页并等待玩家选角开局 */

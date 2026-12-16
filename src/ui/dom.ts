@@ -55,8 +55,7 @@ export interface UiDom {
   danger: HTMLElement;
   bossDanger: HTMLElement;
   toasts: HTMLElement;
-  sfxBtn: HTMLButtonElement;
-  themeBtn: HTMLButtonElement;
+  settingsBtn: HTMLButtonElement;
   pauseBtn: HTMLButtonElement;
   ultBtn: HTMLButtonElement;
   dashBtn: HTMLButtonElement;
@@ -93,8 +92,7 @@ export const queryDom = (): UiDom => ({
   danger: $('danger'),
   bossDanger: $('boss-danger'),
   toasts: $('toasts'),
-  sfxBtn: $<HTMLButtonElement>('sfx-btn'),
-  themeBtn: $<HTMLButtonElement>('theme-btn'),
+  settingsBtn: $<HTMLButtonElement>('settings-btn'),
   pauseBtn: $<HTMLButtonElement>('pause-btn'),
   ultBtn: $<HTMLButtonElement>('ult-btn'),
   dashBtn: $<HTMLButtonElement>('dash-btn'),

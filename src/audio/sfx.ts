@@ -58,16 +58,22 @@ const THROTTLE: Partial<Record<SfxName, number>> = {
 };
 
 const MUTE_KEY = 'bulletswarm.sfx.muted';
+const VOLUME_KEY = 'bulletswarm.sfx.volume';
+/** 主输出基准增益：音量滑块 100% 时对应 0.5，避免叠音爆电平 */
+const MASTER_BASE = 0.5;
 
 class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private muted = false;
+  private vol = 1;
   private last = new Map<SfxName, number>();
 
   constructor() {
     try {
       this.muted = localStorage.getItem(MUTE_KEY) === '1';
+      const raw = Number(localStorage.getItem(VOLUME_KEY));
+      if (Number.isFinite(raw) && raw >= 0 && raw <= 1) this.vol = raw;
     } catch {
       this.muted = false;
     }
@@ -75,6 +81,21 @@ class Sfx {
 
   get isMuted(): boolean {
     return this.muted;
+  }
+
+  /** 主音量 0 ~ 1 */
+  get volume(): number {
+    return this.vol;
+  }
+
+  setVolume(v: number): void {
+    this.vol = Math.min(1, Math.max(0, v));
+    try {
+      localStorage.setItem(VOLUME_KEY, String(this.vol));
+    } catch {
+      // 隐私模式下静默降级
+    }
+    if (this.master) this.master.gain.value = MASTER_BASE * this.vol;
   }
 
   setMuted(muted: boolean): void {
@@ -99,7 +120,7 @@ class Sfx {
       if (!Ctor) return;
       this.ctx = new Ctor();
       this.master = this.ctx.createGain();
-      this.master.gain.value = 0.5;
+      this.master.gain.value = MASTER_BASE * this.vol;
       this.master.connect(this.ctx.destination);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();

@@ -83,6 +83,18 @@ export default class BootScene extends Phaser.Scene {
     BootScene.painted.add(id);
   }
 
+  /**
+   * 重新生成某个主题的全部贴图：换色（rerollThemeColors）后调用。
+   * 先按主题前缀清掉旧纹理，再走同一套绘制流程，保证键与生成逻辑完全一致。
+   */
+  static repaintTheme(scene: Phaser.Scene, id: ThemeId): void {
+    for (const key of scene.textures.getTextureKeys()) {
+      if (key.startsWith(`${id}_`)) scene.textures.remove(key);
+    }
+    BootScene.painted.delete(id);
+    BootScene.ensureTheme(scene, id);
+  }
+
   private static drawTheme(scene: Phaser.Scene, theme: ThemeDef): void {
     const g = scene.add.graphics();
     const p = theme.palette;

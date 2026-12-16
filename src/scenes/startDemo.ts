@@ -94,6 +94,41 @@ export class StartDemo {
 
   constructor(private readonly host: StartDemoHost) {}
 
+  /**
+   * 演示层贴图全部 scrollFactor=0，会随主相机 zoom 一起收缩。
+   * 这里把屏幕尺寸换算回缩放后的画布坐标：返回的 left/right/top/bottom 才是
+   * 屏幕上真正可见的边缘，cx/cy 仍是屏幕中心，w/h 是按可见范围放大后的尺寸。
+   */
+  private viewBounds(): {
+    left: number;
+    top: number;
+    right: number;
+    bottom: number;
+    cx: number;
+    cy: number;
+    w: number;
+    h: number;
+  } {
+    const scene = this.host.scene;
+    const zoom = scene.cameras.main.zoom || 1;
+    const sw = scene.scale.width;
+    const sh = scene.scale.height;
+    const w = sw / zoom;
+    const h = sh / zoom;
+    const left = (sw - w) / 2;
+    const top = (sh - h) / 2;
+    return {
+      left,
+      top,
+      right: left + w,
+      bottom: top + h,
+      cx: sw / 2,
+      cy: sh / 2,
+      w,
+      h,
+    };
+  }
+
   start(): void {
     if (this.running) return;
     this.running = true;
@@ -102,10 +137,9 @@ export class StartDemo {
     this.spawnT = 0;
     this.fireT = 0.25;
     const scene = this.host.scene;
-    const w = scene.scale.width;
-    const h = scene.scale.height;
-    this.hx = w / 2;
-    this.hy = h / 2;
+    const v = this.viewBounds();
+    this.hx = v.cx;
+    this.hy = v.cy;
     this.vx = 0;
     this.vy = 0;
     this.hero = scene.add
@@ -182,12 +216,11 @@ export class StartDemo {
   private moveHero(dt: number): void {
     const hero = this.hero;
     if (!hero) return;
-    const w = this.host.scene.scale.width;
-    const h = this.host.scene.scale.height;
+    const v = this.viewBounds();
 
     // 想回到屏幕中心附近缓慢游走，别一直贴在角落
-    let dx = w / 2 + Math.cos(this.t * 0.21) * w * 0.16 - this.hx;
-    let dy = h / 2 + Math.sin(this.t * 0.33) * h * 0.14 - this.hy;
+    let dx = v.cx + Math.cos(this.t * 0.21) * v.w * 0.16 - this.hx;
+    let dy = v.cy + Math.sin(this.t * 0.33) * v.h * 0.14 - this.hy;
     const homeLen = Math.hypot(dx, dy) || 1;
     dx = (dx / homeLen) * 0.5;
     dy = (dy / homeLen) * 0.5;
@@ -204,10 +237,10 @@ export class StartDemo {
     }
 
     // 贴边回推：靠边时补一股向内的力，避免被怪挤到屏幕外
-    if (this.hx < SAFE_MARGIN) dx += ((SAFE_MARGIN - this.hx) / SAFE_MARGIN) * 2.2;
-    if (this.hx > w - SAFE_MARGIN) dx -= ((this.hx - (w - SAFE_MARGIN)) / SAFE_MARGIN) * 2.2;
-    if (this.hy < SAFE_MARGIN) dy += ((SAFE_MARGIN - this.hy) / SAFE_MARGIN) * 2.2;
-    if (this.hy > h - SAFE_MARGIN) dy -= ((this.hy - (h - SAFE_MARGIN)) / SAFE_MARGIN) * 2.2;
+    if (this.hx < v.left + SAFE_MARGIN) dx += ((v.left + SAFE_MARGIN - this.hx) / SAFE_MARGIN) * 2.2;
+    if (this.hx > v.right - SAFE_MARGIN) dx -= ((this.hx - (v.right - SAFE_MARGIN)) / SAFE_MARGIN) * 2.2;
+    if (this.hy < v.top + SAFE_MARGIN) dy += ((v.top + SAFE_MARGIN - this.hy) / SAFE_MARGIN) * 2.2;
+    if (this.hy > v.bottom - SAFE_MARGIN) dy -= ((this.hy - (v.bottom - SAFE_MARGIN)) / SAFE_MARGIN) * 2.2;
 
     // 归一化后按固定速度走，再用指数平滑让转向不硬切
     const len = Math.hypot(dx, dy) || 1;
@@ -216,8 +249,8 @@ export class StartDemo {
     const k = Math.min(1, dt * 7);
     this.vx += (tx - this.vx) * k;
     this.vy += (ty - this.vy) * k;
-    this.hx = Phaser.Math.Clamp(this.hx + this.vx * dt, 40, w - 40);
-    this.hy = Phaser.Math.Clamp(this.hy + this.vy * dt, 40, h - 40);
+    this.hx = Phaser.Math.Clamp(this.hx + this.vx * dt, v.left + 40, v.right - 40);
+    this.hy = Phaser.Math.Clamp(this.hy + this.vy * dt, v.top + 40, v.bottom - 40);
     hero.setPosition(this.hx, this.hy);
     if (Math.abs(this.vx) > 16) hero.setFlipX(this.vx < 0);
   }
@@ -243,8 +276,7 @@ export class StartDemo {
 
   /** 弹道推进：命中最近碰到的怪就清掉它，超时或飞出画面则回收 */
   private updateShots(dt: number): void {
-    const w = this.host.scene.scale.width;
-    const h = this.host.scene.scale.height;
+    const v = this.viewBounds();
     for (let i = this.shots.length - 1; i >= 0; i--) {
       const shot = this.shots[i];
       shot.life -= dt;
@@ -260,7 +292,10 @@ export class StartDemo {
       }
       if (hit >= 0) this.killFoe(hit);
       const out =
-        shot.spr.x < -60 || shot.spr.x > w + 60 || shot.spr.y < -60 || shot.spr.y > h + 60;
+        shot.spr.x < v.left - 60 ||
+        shot.spr.x > v.right + 60 ||
+        shot.spr.y < v.top - 60 ||
+        shot.spr.y > v.bottom + 60;
       if (hit >= 0 || shot.life <= 0 || out) {
         this.dispose(shot.spr);
         this.shots.splice(i, 1);
@@ -324,8 +359,7 @@ export class StartDemo {
   private spawnFoe(warm = false): void {
     if (this.foes.length >= MAX_FOES) return;
     const scene = this.host.scene;
-    const w = scene.scale.width;
-    const h = scene.scale.height;
+    const v = this.viewBounds();
     const base = FOE_TEX[Phaser.Math.Between(0, FOE_TEX.length - 1)];
     const scale = Phaser.Math.FloatBetween(0.72, 1) * (HEAVY.has(base) ? 0.82 : 1);
     const spr = scene.add
@@ -339,16 +373,16 @@ export class StartDemo {
       const dist = Phaser.Math.Between(170, 360);
       spr
         .setPosition(
-          Phaser.Math.Clamp(this.hx + Math.cos(ang) * dist, 40, w - 40),
-          Phaser.Math.Clamp(this.hy + Math.sin(ang) * dist, 40, h - 40)
+          Phaser.Math.Clamp(this.hx + Math.cos(ang) * dist, v.left + 40, v.right - 40),
+          Phaser.Math.Clamp(this.hy + Math.sin(ang) * dist, v.top + 40, v.bottom - 40)
         )
         .setAlpha(0.9);
     } else {
       // 从四边之一的画面外进场
       const side = Phaser.Math.Between(0, 3);
       spr.setPosition(
-        side === 0 ? -60 : side === 1 ? w + 60 : Phaser.Math.Between(0, w),
-        side === 2 ? -60 : side === 3 ? h + 60 : Phaser.Math.Between(0, h)
+        side === 0 ? v.left - 60 : side === 1 ? v.right + 60 : Phaser.Math.Between(v.left, v.right),
+        side === 2 ? v.top - 60 : side === 3 ? v.bottom + 60 : Phaser.Math.Between(v.top, v.bottom)
       );
       spr.setAlpha(0);
       scene.tweens.add({ targets: spr, alpha: 0.9, duration: 520 });

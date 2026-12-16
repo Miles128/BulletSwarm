@@ -292,8 +292,8 @@ export class EnemySystem {
       playerPos: this.posOf,
       playerVel: () => ({ x: this.playerVx, y: this.playerVy }),
       banner: (title, sub) => this.host.banner(title, sub),
-      width: () => this.scene.scale.width,
-      height: () => this.scene.scale.height,
+      width: () => this.scene.cameras.main.worldView.width,
+      height: () => this.scene.cameras.main.worldView.height,
     };
     this.spawnEnv = {
       enemies: this.enemies,
@@ -521,7 +521,8 @@ export class EnemySystem {
     const p = this.host.playerPos();
     const marks: EventMark[] = [];
     // 落点尽量保持在可视范围内，否则预警圈画在屏幕外等于没有
-    const short = Math.min(this.scene.scale.width, this.scene.scale.height);
+    const view = this.scene.cameras.main.worldView;
+    const short = Math.min(view.width, view.height);
     // 事件落点数量随时间增长，与 triggerEvent 中的实际刷怪数量保持一致
     const { countMul } = eventScaling(this.host.elapsed());
     if (kind === 'treasure') {
@@ -566,8 +567,9 @@ export class EnemySystem {
       const elapsed = this.host.elapsed();
       const n = Math.min(surroundCount(elapsed, this.host.threatLevel()), room);
       const chargers = Math.round(n * surroundChargerRatio(elapsed));
-      const halfW = this.scene.scale.width * 0.5;
-      const halfH = this.scene.scale.height * 0.5;
+      const view = this.scene.cameras.main.worldView;
+      const halfW = view.width * 0.5;
+      const halfH = view.height * 0.5;
       const perSide = Math.max(1, Math.ceil(n / 4));
       for (let i = 0; i < n; i++) {
         const s = i % 4;
@@ -1564,6 +1566,7 @@ export class EnemySystem {
   /** 预警层：Boss 前摇范围 / 冲锋路径 / 裂隙落点 / 事件刷怪位置 */
   private drawTelegraphs(): void {
     this.telegraph.clear();
+    const view = this.scene.cameras.main.worldView;
     drawTelegraphs(
       this.telegraph,
       this.scene.time.now,
@@ -1573,9 +1576,9 @@ export class EnemySystem {
       this.pendingEvent,
       this.posOf,
       this.speedOf,
-      this.scene.cameras.main.worldView,
-      this.scene.scale.width,
-      this.scene.scale.height
+      view,
+      view.width,
+      view.height
     );
   }
 

@@ -1,6 +1,12 @@
 /** 玩法平衡常量：集中一处，便于调参 */
 import { BOSS, bossRageHp, bossTimes } from './bossTuning';
 
+/**
+ * 主相机缩放：0.8 = 画面整体显示缩小到 80%，同时可视世界范围放大到 1.25 倍。
+ * 只影响渲染，世界坐标、判定尺寸与移动速度的数值口径都不变。
+ */
+export const VIEW_ZOOM = 0.8;
+
 export const BASE_SPEED = 200;
 export const BASE_HP = 120;
 /** 每条武器升级轨的级数（HUD 等级点与数据校验共用） */

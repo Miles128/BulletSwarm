@@ -1582,12 +1582,154 @@ body {
 
 /* ---------- 皮肤切换 ---------- */
 
-.theme-btn {
+.pause-btn {
   top: 122px;
 }
 
-.pause-btn {
-  top: 160px;
+/* ---------- 设置面板 ---------- */
+
+/* 开始页右上角的设置入口：与 HUD 的设置按钮共用同一个面板 */
+.start-settings {
+  pointer-events: auto;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 2;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--hud-panel);
+  color: var(--text);
+  font: 600 13px/1 var(--ui-font);
+  cursor: pointer;
+}
+
+.start-settings:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+body.touch .start-settings {
+  padding: 10px 16px;
+  font-size: 15px;
+}
+
+.settings {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(4, 10, 14, 0.62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.settings.hidden {
+  display: none;
+}
+
+.settings-panel {
+  width: min(520px, 92vw);
+  max-height: 86vh;
+  overflow: auto;
+  padding: 18px 20px 20px;
+  border-radius: 18px;
+  border: 2px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.settings-head h2 {
+  margin: 0;
+  font-size: 22px;
+  letter-spacing: 2px;
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.set-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.set-label {
+  font: 700 13px/1 var(--ui-font);
+  color: var(--muted);
+  letter-spacing: 1px;
+}
+
+.set-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.set-theme,
+.set-btn {
+  pointer-events: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: 600 14px/1 var(--ui-font);
+  cursor: pointer;
+}
+
+.set-theme.sel {
+  border-color: var(--accent);
+  background: var(--panel-hi);
+  color: var(--accent);
+}
+
+.set-btn:hover,
+.set-theme:hover {
+  border-color: var(--accent);
+}
+
+.set-btn.off {
+  color: var(--muted);
+}
+
+.set-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.set-hint {
+  font: 500 12px/1.4 var(--ui-font);
+  color: var(--muted);
+}
+
+.set-range {
+  flex: 1 1 160px;
+  min-width: 120px;
+  accent-color: var(--accent);
+}
+
+.set-val {
+  min-width: 48px;
+  text-align: right;
+  font: 700 14px/1 var(--ui-font);
+  color: var(--accent);
 }
 
 /* 糖果卡通：浅奶油底 + 深色文字。颜色统一由 syncDocumentTheme 下发，这里只留未纳入调色板的样式 */

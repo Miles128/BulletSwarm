@@ -40,7 +40,9 @@ const weaponName = (id: string): string => WEAPONS.find((w) => w.id === id)?.nam
 export class StartPanel {
   constructor(
     private readonly overlay: Overlay,
-    private readonly hud: Hud
+    private readonly hud: Hud,
+    /** 打开设置面板：右上角设置按钮与 HUD 设置按钮共用同一个面板 */
+    private readonly openSettings: () => void
   ) {}
 
   showStart(
@@ -155,6 +157,7 @@ export class StartPanel {
         : '';
       this.overlay.element.innerHTML = `
         <div class="panel start-panel">
+          <button class="start-settings" data-settings>设置</button>
           ${stageFoes || stageItems ? `<div class="stage-art" aria-hidden="true">${stageFoes}${stageItems}</div>` : ''}
           <div class="start-head">
             ${heroStrip}
@@ -237,6 +240,13 @@ export class StartPanel {
         btn.onclick = () => {
           switchTab(tabOf(btn.dataset.tab));
           sfx.play('click');
+        };
+      });
+      this.overlay.element.querySelectorAll<HTMLElement>('[data-settings]').forEach((el) => {
+        el.onclick = () => {
+          sfx.unlock();
+          sfx.play('click');
+          this.openSettings();
         };
       });
       // 顶栏「成就 x/y」与出战页的「解锁更多 →」都是快捷入口

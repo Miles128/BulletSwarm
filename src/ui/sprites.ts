@@ -11,6 +11,8 @@ export interface SpriteBook {
   setTheme(id: ThemeId): void;
   /** 取一张主题贴图的数据 URL；该主题没有这张贴图时返回 null */
   url(base: string): string | null;
+  /** 换色后贴图内容会变但键不变，清掉缓存才能拿到新图 */
+  clear(): void;
 }
 
 export function createSpriteBook(textures: Phaser.Textures.TextureManager): SpriteBook {
@@ -19,6 +21,9 @@ export function createSpriteBook(textures: Phaser.Textures.TextureManager): Spri
   return {
     setTheme(id) {
       theme = id;
+    },
+    clear() {
+      cache.clear();
     },
     url(base) {
       const key = `${theme}_${base}`;
@@ -48,6 +53,20 @@ export function setSpriteTheme(id: ThemeId): void {
   book?.setTheme(id);
 }
 
+/** 主题换色后调用：贴图键不变但内容已重绘，旧缓存必须失效 */
+export function clearSpriteCache(): void {
+  book?.clear();
+}
+
+/** 重新填充页面上所有由 spriteSpan 生成的贴图：切肤 / 换色后无需重建整个开始页 */
+export function refreshSpriteDom(root: ParentNode): void {
+  root.querySelectorAll<HTMLElement>('.gspr[data-spr]').forEach((el) => {
+    const base = el.dataset.spr;
+    const url = base ? spriteUrl(base) : null;
+    if (url) el.style.backgroundImage = `url('${url}')`;
+  });
+}
+
 export function spriteUrl(base: string): string | null {
   return book?.url(base) ?? null;
 }
@@ -57,7 +76,7 @@ export function spriteSpan(base: string | undefined, cls = ''): string {
   if (!base) return '';
   const url = spriteUrl(base);
   if (!url) return '';
-  return `<span class="gspr ${cls}" style="background-image:url('${url}')"></span>`;
+  return `<span class="gspr ${cls}" data-spr="${base}" style="background-image:url('${url}')"></span>`;
 }
 
 /** 角色 → 玩家贴图：四个角色共用同一个果冻球，靠色相区分 */

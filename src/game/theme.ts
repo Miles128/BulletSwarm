@@ -618,17 +618,36 @@ export function makeRandomTheme(seed: number): ThemeDef {
 const DRIFTED = PRESETS.map((base) => driftTheme(base, Math.random() * 360));
 
 /** 随机主题单独用种子生成，保证同种子可复现 */
-const RANDOM = makeRandomTheme((Math.random() * 0xffffffff) >>> 0);
+let randomTheme = makeRandomTheme((Math.random() * 0xffffffff) >>> 0);
 
-export const THEMES: ThemeDef[] = [...DRIFTED, RANDOM];
+export const THEMES: ThemeDef[] = [...DRIFTED, randomTheme];
 
 export const THEME_BY_ID: Record<ThemeId, ThemeDef> = {
   candy: DRIFTED[0] ?? CANDY,
   neon: DRIFTED[1] ?? NEON,
   sticker: DRIFTED[2] ?? STICKER,
   pixel: DRIFTED[3] ?? PIXEL,
-  random: RANDOM,
+  random: randomTheme,
 };
+
+/**
+ * 重新换色：保留当前主题的明暗与质感，只重新随机一次色相。
+ * 随机主题会重新抽一套预设打底。调用方需要接着重绘贴图并刷新实体。
+ */
+export function rerollThemeColors(id: ThemeId): void {
+  if (id === 'random') {
+    randomTheme = makeRandomTheme((Math.random() * 0xffffffff) >>> 0);
+    THEME_BY_ID.random = randomTheme;
+    THEMES[THEMES.length - 1] = randomTheme;
+    return;
+  }
+  const idx = PRESETS.findIndex((t) => t.id === id);
+  const base = PRESETS[idx];
+  if (!base) return;
+  const next = driftTheme(base, Math.random() * 360);
+  THEME_BY_ID[id] = next;
+  THEMES[idx] = next;
+}
 
 /** 浅色皮肤上把飘字压暗，随机配色同样保证可读 */
 export function readableTextColor(color: string, def: ThemeDef): string {
@@ -698,7 +717,7 @@ function themeCssVars(def: ThemeDef): Record<string, string> {
   };
 }
 
-const CSS_KEYS = Object.keys(themeCssVars(RANDOM));
+const CSS_KEYS = Object.keys(themeCssVars(randomTheme));
 
 /** 把皮肤同步到 DOM：预设类负责字体与质感，颜色统一用内联变量覆盖 */
 export function syncDocumentTheme(id: ThemeId): void {

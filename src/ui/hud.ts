@@ -1,5 +1,3 @@
-import { THEME_BY_ID } from '../game/theme';
-import type { ThemeId } from '../game/theme';
 import type { UiDom } from './dom';
 import { fmtRate, fmtTime, trackPipsHtml } from './dom';
 
@@ -55,16 +53,6 @@ export class Hud {
   setPaused(paused: boolean): void {
     this.dom.pauseBtn.textContent = paused ? '继续' : '暂停';
     this.dom.pauseBtn.classList.toggle('off', paused);
-  }
-
-  /** 同步皮肤按钮文案（T 键或按钮切换后调用） */
-  setTheme(id: ThemeId): void {
-    this.dom.themeBtn.textContent = `皮肤 · ${THEME_BY_ID[id].name}`;
-  }
-
-  setSfxMuted(muted: boolean): void {
-    this.dom.sfxBtn.textContent = `音效 · ${muted ? '关' : '开'}`;
-    this.dom.sfxBtn.classList.toggle('off', muted);
   }
 
   setLowHp(v: number): void {

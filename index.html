@@ -35,8 +35,7 @@
           <div class="banner-s" id="banner-s"></div>
         </div>
         <div id="toasts" class="toasts"></div>
-        <button id="sfx-btn" class="sfx-btn">音效 · 开</button>
-        <button id="theme-btn" class="sfx-btn theme-btn">皮肤 · 糖果</button>
+        <button id="settings-btn" class="sfx-btn settings-btn">设置</button>
         <button id="pause-btn" class="sfx-btn pause-btn">暂停</button>
         <div class="hud-tl">
           <div class="lv-row">
@@ -60,6 +59,43 @@
       </div>
 
       <div id="overlay"></div>
+
+      <div id="settings" class="settings hidden">
+        <div class="settings-panel">
+          <div class="settings-head">
+            <h2>设置</h2>
+            <button class="set-close" id="settings-close">关闭</button>
+          </div>
+          <div class="settings-body">
+            <div class="set-row">
+              <span class="set-label">主题</span>
+              <div class="set-themes" id="set-themes"></div>
+            </div>
+            <div class="set-row">
+              <span class="set-label">配色</span>
+              <div class="set-line">
+                <button class="set-btn" id="set-reroll">换个颜色</button>
+                <span class="set-hint">保留当前主题质感，重新随机色相</span>
+              </div>
+            </div>
+            <div class="set-row">
+              <span class="set-label">音量</span>
+              <div class="set-line">
+                <input class="set-range" id="set-volume" type="range" min="0" max="100" step="5" />
+                <b class="set-val" id="set-volume-val">100%</b>
+                <button class="set-btn" id="set-mute">音效 开</button>
+              </div>
+            </div>
+            <div class="set-row">
+              <span class="set-label">画面缩放</span>
+              <div class="set-line">
+                <input class="set-range" id="set-zoom" type="range" min="60" max="120" step="5" />
+                <b class="set-val" id="set-zoom-val">80%</b>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

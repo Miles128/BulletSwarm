@@ -7,9 +7,10 @@ import type { HudState } from './hud';
 import { Overlay } from './overlay';
 import { Panels } from './panels';
 import type { GameOverSummary, RerollContext } from './panels';
-import { setSpriteTheme } from './sprites';
+import { refreshSpriteDom, setSpriteTheme } from './sprites';
 import { StartPanel } from './start';
 import type { StartPanelHandlers } from './start';
+import { SettingsPanel } from './settings';
 import type { CharacterDef, UltimateDef, UpgradeOption } from '../game/types';
 import type { MetaProgress } from '../game/meta';
 import type { WeaponDps } from '../game/balance';
@@ -24,12 +25,21 @@ export class Ui {
   private overlay = new Overlay(this.dom.overlay);
   private hud = new Hud(this.dom);
   private alerts = new Alerts(this.dom);
-  private start = new StartPanel(this.overlay, this.hud);
+  private settings = new SettingsPanel();
+  private start = new StartPanel(this.overlay, this.hud, () => this.openSettings());
   private panels = new Panels(this.overlay);
   /** 由 GameScene 注入的音效开关回调 */
   onSfxToggle: (() => void) | null = null;
-  /** 由 GameScene 注入的皮肤切换回调 */
-  onThemeToggle: (() => void) | null = null;
+  /** 由 GameScene 注入的皮肤选择回调 */
+  onThemeSelect: ((id: ThemeId) => void) | null = null;
+  /** 由 GameScene 注入的重新换色回调 */
+  onThemeReroll: (() => void) | null = null;
+  /** 由 GameScene 注入的音量回调 */
+  onVolumeChange: ((v: number) => void) | null = null;
+  /** 由 GameScene 注入的画面缩放回调 */
+  onViewZoomChange: ((z: number) => void) | null = null;
+  /** 设置面板打开：局内打开时暂停，避免边打边调 */
+  onSettingsOpen: (() => void) | null = null;
   /** 由 GameScene 注入的暂停 / 恢复回调 */
   onPauseToggle: (() => void) | null = null;
   /** 由 GameScene 注入的大招释放回调（HUD 按钮与 R 键同源） */
@@ -38,13 +48,10 @@ export class Ui {
   onDash: (() => void) | null = null;
 
   constructor() {
-    this.dom.sfxBtn.onclick = () => {
+    this.dom.settingsBtn.onclick = () => {
       sfx.unlock();
-      this.onSfxToggle?.();
-    };
-    this.dom.themeBtn.onclick = () => {
-      sfx.unlock();
-      this.onThemeToggle?.();
+      sfx.play('click');
+      this.openSettings();
     };
     this.dom.pauseBtn.onclick = () => {
       sfx.unlock();
@@ -62,6 +69,25 @@ export class Ui {
       sfx.unlock();
       this.onDash?.();
     });
+    this.settings.bind({
+      theme: (id) => this.onThemeSelect?.(id),
+      reroll: () => this.onThemeReroll?.(),
+      volume: (v) => this.onVolumeChange?.(v),
+      zoom: (z) => this.onViewZoomChange?.(z),
+      mute: () => {
+        sfx.unlock();
+        this.onSfxToggle?.();
+      },
+      open: () => this.onSettingsOpen?.(),
+    });
+  }
+
+  openSettings(): void {
+    this.settings.show();
+  }
+
+  hideSettings(): void {
+    this.settings.hide();
   }
 
   setPaused(paused: boolean): void {
@@ -69,9 +95,10 @@ export class Ui {
   }
 
   setTheme(id: ThemeId): void {
-    this.hud.setTheme(id);
+    this.settings.setTheme(id);
     // 主界面贴图跟着换肤走，避免主界面沿用旧主题的配色
     setSpriteTheme(id);
+    refreshSpriteDom(this.dom.overlay);
   }
 
   showHud(): void {
@@ -95,7 +122,15 @@ export class Ui {
   }
 
   setSfxMuted(muted: boolean): void {
-    this.hud.setSfxMuted(muted);
+    this.settings.setMuted(muted);
+  }
+
+  setVolume(v: number): void {
+    this.settings.setVolume(v);
+  }
+
+  setViewZoom(z: number): void {
+    this.settings.setZoom(z);
   }
 
   showBanner(title: string, sub: string): void {

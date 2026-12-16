@@ -125,7 +125,9 @@ export function spawnEnemy(
   const elapsed = env.host.elapsed();
   const p = env.host.playerPos();
   const dir = angle ?? Math.random() * Math.PI * 2;
-  const dist = Math.max(env.scene.scale.width, env.scene.scale.height) * 0.5 + 90;
+  // 出场距离按相机可视范围算：主相机缩放后视野比屏幕像素更大，否则怪会直接出现在画面里
+  const view = env.scene.cameras.main.worldView;
+  const dist = Math.max(view.width, view.height) * 0.5 + 90;
   const x = at?.x ?? p.x + Math.cos(dir) * dist;
   const y = at?.y ?? p.y + Math.sin(dir) * dist;
   // 精英可能是白板：带词缀概率随时间上升，词缀三选一；事件可指定保底词缀。
