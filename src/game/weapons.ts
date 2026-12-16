@@ -8,6 +8,7 @@ import {
   resolveWeapon,
   trackLevelSum,
   vortexPullScale,
+  vortexPullStep,
 } from './rules';
 import { EVO_LEVELS_REQUIRED } from './constants';
 import { WEAPON_FX } from './theme';
@@ -54,23 +55,54 @@ export interface FrostEcho {
   owner?: WeaponState;
 }
 
-/** 爆炸抛射物：火星 / 钢片 / 冰晶，生成时定好方向与速度，绘制期按时间推位移 */
+/** 爆炸粒子类型：光团 / 光带 / 星形火星 / 圆点 / 冰晶 / 钢片 / 定向光条 / 冰针 / 雪花 / 十字 */
+export type BurstPartKind =
+  | 'glow'
+  | 'halo'
+  | 'spark'
+  | 'dot'
+  | 'shard'
+  | 'plate'
+  | 'streak'
+  | 'spike'
+  | 'snow'
+  | 'cross';
+
+/** 爆炸粒子：生成时定好方向、速度与寿命，绘制期按闭式位移推进 */
 export interface BurstPart {
-  /** 抛射方向（弧度） */
+  kind: BurstPartKind;
+  /** 粒子颜色 */
+  color: number;
+  /** 指向角度（弧度），向外粒子兼作发射方向 */
   ang: number;
   /** 初速（像素 / 秒） */
   sp: number;
+  /** 速度衰减（1/秒）：越大越快停住 */
+  drag: number;
   /** 尺寸（像素） */
   size: number;
   /** 起飞延迟（秒） */
   delay: number;
   /** 自转速度（弧度 / 秒） */
   spin: number;
+  /** 单体寿命（秒），超过后不再绘制 */
+  life: number;
+  /** 初始透明度，生命末期线性淡出 */
+  alpha: number;
+  /** 半径起止：光团 / 光带 / 雪花 / 冰针 / 光条用 */
+  r0: number;
+  r1: number;
+  /** 长度：十字 / 光条用 */
+  len: number;
+  /** 起点距离：外圈雪花与向内吸附的冰粒用 */
+  dist0: number;
+  /** 是否从 dist0 向中心收（霜爆吸冰粒） */
+  inward: boolean;
 }
 
 /** 一次性 AOE 形状：只影响视觉，伤害半径由 explode 系列方法结算 */
 export interface BurstFx {
-  kind: 'fire' | 'mine' | 'volt' | 'frost' | 'frostEcho' | 'pierce';
+  kind: 'fire' | 'mine' | 'mineDrop' | 'volt' | 'frost' | 'frostEcho' | 'pierce';
   x: number;
   y: number;
   r: number;
@@ -347,9 +379,8 @@ export class WeaponsSystem implements WeaponsCore {
         const d = Math.hypot(dx, dy);
         if (d > z.r + e.radius) return;
         // 牵引：首领免疫、精英半速，把怪逐步卷向中心
-        const pullScale = vortexPullScale(e.kind, e.bossNo);
-        if (pullScale > 0 && d > 6) {
-          const step = Math.min(z.pull * pullScale * dt, d - 4);
+        const step = vortexPullStep(z.pull, vortexPullScale(e.kind, e.bossNo), dt, d);
+        if (step > 0) {
           e.x += (dx / d) * step;
           e.y += (dy / d) * step;
         }
@@ -479,40 +510,13 @@ export class WeaponsSystem implements WeaponsCore {
     }
   }
 
-  /** 绘制一次性 AOE 形状：火团 / 十字冲击 / 电弧 / 冰晶 / 分裂小火点 */
+  /** 绘制一次性 AOE 形状：火球 / 地雷 / 冰霜走粒子配方，电弧与凿击痕单独绘制 */
   private drawBurst(gfx: Phaser.GameObjects.Graphics, b: BurstFx, k: number): void {
-    const grow = 1 - k;
-    if (b.kind === 'fire') {
-      const r = b.r * (0.45 + 0.55 * grow);
-      const base = b.color ?? WEAPON_FX.fire;
-      // 只有一条柔边火带（对应真实爆炸半径）+ 中心火团，不叠第二层硬环
-      this.softHalo(gfx, b.x, b.y, r, r * 0.34, base, k * 0.9);
-      this.softGlow(gfx, b.x, b.y, r * 0.82, base, k * 0.42);
-      this.softGlow(gfx, b.x, b.y, r * 0.4, WEAPON_FX.fireHi, k * 0.95);
-      this.drawShards(gfx, b, 'fire');
+    if (b.kind === 'fire' || b.kind === 'mine' || b.kind === 'mineDrop' || b.kind === 'frost') {
+      this.drawParts(gfx, b);
       return;
     }
-    if (b.kind === 'mine') {
-      const len = b.r * (0.35 + 0.65 * grow);
-      // 柔边钢环铺底，让范围可读但不出现硬边圆圈
-      this.softHalo(gfx, b.x, b.y, b.r * (0.45 + 0.55 * grow), b.r * 0.22, WEAPON_FX.mineSteel, k * 0.55);
-      gfx.lineStyle(Math.max(3, 16 * k), WEAPON_FX.mineSteel, k * 0.85);
-      gfx.lineBetween(b.x, b.y - len, b.x, b.y + len);
-      gfx.lineBetween(b.x - len, b.y, b.x + len, b.y);
-      gfx.lineStyle(4, WEAPON_FX.mineAccent, k * 0.9);
-      for (let i = 0; i < 4; i++) {
-        const a = Math.PI / 4 + (i * Math.PI) / 2;
-        gfx.lineBetween(
-          b.x + Math.cos(a) * len * 0.45,
-          b.y + Math.sin(a) * len * 0.45,
-          b.x + Math.cos(a) * len * 0.92,
-          b.y + Math.sin(a) * len * 0.92
-        );
-      }
-      this.drawShards(gfx, b, 'mine');
-      return;
-    }
-    if (b.kind === 'frost' || b.kind === 'frostEcho') {
+    if (b.kind === 'frostEcho') {
       this.drawFrostNova(gfx, b, k);
       return;
     }
@@ -528,7 +532,7 @@ export class WeaponsSystem implements WeaponsCore {
     gfx.fillCircle(b.x, b.y, 3 + 8 * k);
   }
 
-  /** 径向柔光团：由外向内叠同心圆，中心最亮、边缘自然消失，没有硬边 */
+  /** 径向柔光团：多层同心圆按覆盖面积分配透明度，叠加后接近预览稿的径向渐变 */
   private softGlow(
     gfx: Phaser.GameObjects.Graphics,
     x: number,
@@ -538,10 +542,11 @@ export class WeaponsSystem implements WeaponsCore {
     alpha: number
   ): void {
     if (r <= 1) return;
-    const layers = 7;
-    gfx.fillStyle(color, alpha / layers);
+    const layers = 12;
     for (let i = 0; i < layers; i++) {
-      gfx.fillCircle(x, y, r * (1 - (i / layers) * 0.84));
+      const t = i / layers;
+      gfx.fillStyle(color, Math.min(1, (alpha * 2 * (1 - t)) / layers));
+      gfx.fillCircle(x, y, r * (1 - t * 0.92));
     }
   }
 
@@ -555,13 +560,14 @@ export class WeaponsSystem implements WeaponsCore {
     color: number,
     alpha: number
   ): void {
-    const layers = 7;
+    const layers = 9;
     for (let i = 0; i < layers; i++) {
       const t = i / (layers - 1);
       const w = Math.sin(Math.PI * t);
-      if (w <= 0.02) continue;
-      gfx.lineStyle(Math.max(1, width * (0.45 + 0.55 * w)), color, (alpha * w) / 3.4);
-      gfx.strokeCircle(x, y, Math.max(1, r - width + width * 2 * t));
+      if (w <= 0.04) continue;
+      // 羽化带向内外各铺 2.2 倍线宽，透明度走钟形，不读成一条硬环
+      gfx.lineStyle(Math.max(1, width * (0.5 + 0.5 * w)), color, alpha * w * 0.5);
+      gfx.strokeCircle(x, y, Math.max(1, r - width * 2.2 + width * 4.4 * t));
     }
   }
 
@@ -623,57 +629,138 @@ export class WeaponsSystem implements WeaponsCore {
     this.softGlow(gfx, z.x, z.y, z.r * 0.14, WEAPON_FX.vortexHi, fade * 0.3);
   }
 
-  /** 爆炸抛射物：火球画拖尾火星，地雷画旋转钢片，冰霜画六角冰晶 */
-  private drawShards(gfx: Phaser.GameObjects.Graphics, b: BurstFx, style: 'fire' | 'mine' | 'frost'): void {
+  /** 按预览稿配方绘制爆炸粒子：光团 / 星火 / 冰晶 / 钢片 / 光条逐帧推进 */
+  private drawParts(gfx: Phaser.GameObjects.Graphics, b: BurstFx): void {
     const parts = b.parts;
     if (!parts) return;
     const elapsed = b.max - b.t;
     for (const p of parts) {
       const at = elapsed - p.delay;
-      if (at <= 0) continue;
-      const life = Math.max(0.05, b.max - p.delay);
-      const kk = Math.min(1, at / life);
-      // 减速位移：速度随时间快速衰减，碎屑不会一路飞到屏幕外
-      const d = p.sp * at * (1 - 0.45 * kk);
-      const nx = Math.cos(p.ang);
-      const ny = Math.sin(p.ang);
-      const x = b.x + nx * d;
-      const y = b.y + ny * d;
-      const alpha = (1 - kk) * 0.95;
-      if (style === 'fire') {
-        gfx.lineStyle(Math.max(1, p.size * 0.45), kk < 0.5 ? WEAPON_FX.fireHi : WEAPON_FX.fire, alpha);
-        gfx.lineBetween(x, y, x - nx * p.size * 2.4, y - ny * p.size * 2.4);
+      if (at <= 0 || at > p.life) continue;
+      const kk = at / p.life;
+      const fade = p.alpha * (1 - kk);
+      if (fade <= 0.004) continue;
+      // 阻尼位移闭式解：等价于预览稿每帧 v *= 1 - drag * dt
+      const d = p.drag > 0 ? (p.sp / p.drag) * (1 - Math.exp(-p.drag * at)) : p.sp * at;
+      const dist = p.inward ? Math.max(0, p.dist0 - d) : p.dist0 + d;
+      const x = b.x + Math.cos(p.ang) * dist;
+      const y = b.y + Math.sin(p.ang) * dist;
+      const ease = 1 - (1 - kk) * (1 - kk);
+      if (p.kind === 'glow') {
+        this.softGlow(gfx, x, y, p.r0 + (p.r1 - p.r0) * ease, p.color, fade);
         continue;
       }
-      if (style === 'mine') {
-        const spin = p.spin * at;
-        const dx = Math.cos(spin);
-        const dy = Math.sin(spin);
-        const w = p.size * 0.32;
-        gfx.fillStyle(kk < 0.5 ? WEAPON_FX.mineAccent : WEAPON_FX.mineSteel, alpha);
-        gfx.fillPoints(
-          [
-            { x: x + dx * p.size - dy * w, y: y + dy * p.size + dx * w },
-            { x: x + dx * p.size + dy * w, y: y + dy * p.size - dx * w },
-            { x: x - dx * p.size + dy * w, y: y - dy * p.size - dx * w },
-            { x: x - dx * p.size - dy * w, y: y - dy * p.size + dx * w },
-          ],
-          true
-        );
+      if (p.kind === 'halo') {
+        const w = Math.max(2, p.size * 1.6 * (1 - 0.4 * kk));
+        this.softHalo(gfx, x, y, p.r0 + (p.r1 - p.r0) * ease, w, p.color, fade * 0.72);
         continue;
       }
-      // 冰晶：六角小晶片
-      gfx.lineStyle(Math.max(1, p.size * 0.3), kk < 0.55 ? WEAPON_FX.frostHi : WEAPON_FX.frost, alpha);
-      for (let i = 0; i < 3; i++) {
-        const a = p.spin * at + (i / 3) * Math.PI;
-        gfx.lineBetween(
-          x + Math.cos(a) * p.size,
-          y + Math.sin(a) * p.size,
-          x - Math.cos(a) * p.size,
-          y - Math.sin(a) * p.size
-        );
+      if (p.kind === 'spark') {
+        this.drawStar(gfx, x, y, p.size * (0.45 + 0.55 * (1 - kk)), p.spin * at, p.color, fade);
+        continue;
       }
+      if (p.kind === 'dot') {
+        gfx.fillStyle(p.color, fade);
+        gfx.fillCircle(x, y, Math.max(0.4, p.size * (1 - 0.5 * kk)));
+        continue;
+      }
+      if (p.kind === 'shard') {
+        this.drawFragment(gfx, x, y, p.size, p.size * 0.62, p.spin * at, p.color, fade, true);
+        continue;
+      }
+      if (p.kind === 'plate') {
+        this.drawFragment(gfx, x, y, p.size, p.size * 0.32, p.spin * at, p.color, fade, false);
+        continue;
+      }
+      if (p.kind === 'streak') {
+        const len = p.len * (0.4 + 0.6 * ease);
+        const nx = Math.cos(p.ang);
+        const ny = Math.sin(p.ang);
+        gfx.lineStyle(Math.max(1, p.size * (1 - 0.62 * kk)), p.color, fade * 0.9);
+        gfx.lineBetween(x + nx * len * 0.12, y + ny * len * 0.12, x + nx * len, y + ny * len);
+        continue;
+      }
+      if (p.kind === 'spike') {
+        const r = p.r0 + (p.r1 - p.r0) * ease;
+        const nx = Math.cos(p.ang);
+        const ny = Math.sin(p.ang);
+        gfx.lineStyle(Math.max(0.8, p.size * (1 - 0.6 * kk)), p.color, fade * 0.85);
+        gfx.lineBetween(x + nx * r * 0.18, y + ny * r * 0.18, x + nx * r, y + ny * r);
+        continue;
+      }
+      if (p.kind === 'cross') {
+        const len = p.len * (0.45 + 0.55 * ease);
+        gfx.lineStyle(Math.max(1.2, p.size * (1 - 0.5 * kk)), p.color, fade);
+        gfx.lineBetween(x - len, y, x + len, y);
+        gfx.lineBetween(x, y - len, x, y + len);
+        continue;
+      }
+      // 雪花：六主枝 + 侧枝，按自转缓慢旋转
+      this.drawSnowflake(gfx, x, y, p.r0 + (p.r1 - p.r0) * ease, p.spin * at, fade * 0.9);
     }
+  }
+
+  /** 四角星火星：长短半径交替的八边形，按自转旋转 */
+  private drawStar(
+    gfx: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    r: number,
+    rot: number,
+    color: number,
+    alpha: number
+  ): void {
+    if (r <= 0.5) return;
+    gfx.save();
+    gfx.translateCanvas(x, y);
+    gfx.rotateCanvas(rot);
+    gfx.fillStyle(color, alpha);
+    gfx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const rr = i % 2 === 0 ? r : r * 0.34;
+      const px = Math.cos(a) * rr;
+      const py = Math.sin(a) * rr;
+      if (i === 0) gfx.moveTo(px, py);
+      else gfx.lineTo(px, py);
+    }
+    gfx.closePath();
+    gfx.fillPath();
+    gfx.restore();
+  }
+
+  /** 旋转碎片：冰晶为四角梭形，钢片为长条矩形 */
+  private drawFragment(
+    gfx: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    size: number,
+    half: number,
+    rot: number,
+    color: number,
+    alpha: number,
+    shard: boolean
+  ): void {
+    if (size <= 0.5) return;
+    gfx.save();
+    gfx.translateCanvas(x, y);
+    gfx.rotateCanvas(rot);
+    gfx.fillStyle(color, alpha);
+    gfx.beginPath();
+    if (shard) {
+      gfx.moveTo(size, 0);
+      gfx.lineTo(size * 0.25, half);
+      gfx.lineTo(-size, 0);
+      gfx.lineTo(size * 0.25, -half);
+    } else {
+      gfx.moveTo(-size, -half);
+      gfx.lineTo(size, -half);
+      gfx.lineTo(size, half);
+      gfx.lineTo(-size, half);
+    }
+    gfx.closePath();
+    gfx.fillPath();
+    gfx.restore();
   }
 
   /**
@@ -693,7 +780,7 @@ export class WeaponsSystem implements WeaponsCore {
     this.drawSnowflake(gfx, b.x, b.y, r * (echo ? 0.66 : 0.42 + 0.3 * grow), spin, k * 0.8);
     // 中心冰核
     this.softGlow(gfx, b.x, b.y, r * (echo ? 0.16 : 0.24), WEAPON_FX.frostHi, k * 0.9);
-    this.drawShards(gfx, b, 'frost');
+    this.drawParts(gfx, b);
   }
 
   /** 雪花：六条主枝，每枝两侧两根侧枝，越靠外越短 */

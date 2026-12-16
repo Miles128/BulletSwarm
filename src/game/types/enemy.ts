@@ -344,16 +344,13 @@ export interface EventBannerDef {
   color: number;
 }
 
-/** 多精英事件参数：数量随时间的成长与威胁加成 */
+/** 多精英事件参数：数量随时间的成长与威胁加成（词缀概率走 threatLevel 的通用曲线） */
 export interface EliteEventConfig {
   base: number;
   max: number;
   growPeriod: number;
   threatRate: number;
   maxThreat: number;
-  guaranteed: number;
-  guaranteedLate: number;
-  guaranteedLateAt: number;
 }
 
 /** 合围兵种构成：冲锋兽混入的时间窗口与占比上限 */

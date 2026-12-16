@@ -10,9 +10,8 @@ import {
   COMBO_XP_GAIN,
   COMBO_XP_MAX,
   COMBO_XP_STEP,
-  ELITE_AFFIX_BASE,
-  ELITE_AFFIX_RAMP,
-  ELITE_AFFIX_RAMP_SECONDS,
+  ELITE_AFFIX_CAP,
+  ELITE_AFFIX_FIRST,
   ELITE_INTERVAL_MIN,
   ELITE_SLOT_COST,
   ELITE_THREAT_RATE,
@@ -25,6 +24,7 @@ import {
   REROLL_COST,
   REROLL_MAX,
   REROLL_STEP,
+  SPAWN_EARLY_BASE,
   REROLL_STEP_LEVELS,
   REVIVE_BASE_COST,
   REVIVE_COST_GROWTH,
@@ -191,7 +191,7 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '刷怪节奏',
-          `开局约 1 只/秒，10 分钟约 ${Math.round(spawnRate(600))} 只/秒；威胁的刷怪加成在开局额外补足，随后按 ${SPAWN_EARLY_HALF_LIFE} 秒半衰期衰减回同一条曲线。`
+          `开局约 ${SPAWN_EARLY_BASE} 只/秒，10 分钟约 ${Math.round(spawnRate(600))} 只/秒；威胁的刷怪加成在开局额外补足，随后按 ${SPAWN_EARLY_HALF_LIFE} 秒半衰期衰减回同一条曲线。`
         ),
         row(
           '刷怪预算',
@@ -245,11 +245,9 @@ export function mechanicSections(threat: number): DocSection[] {
           '精英',
           `精英拥有更高血量与伤害，出生间隔随局内时间与威胁逐步缩短（跨局威胁按 1 + 等级 × ${p(
             ELITE_THREAT_RATE
-          )}% 折算，硬底 ${ELITE_INTERVAL_MIN} 秒），并占 ${ELITE_SLOT_COST} 份刷怪预算；词缀概率从 ${p(
-            ELITE_AFFIX_BASE
-          )}% 升到 ${p(ELITE_AFFIX_BASE + ELITE_AFFIX_RAMP)}%（${mins(
-            ELITE_AFFIX_RAMP_SECONDS
-          )} 分钟），白板精英始终可能出现。`
+          )}% 折算，硬底 ${ELITE_INTERVAL_MIN} 秒），并占 ${ELITE_SLOT_COST} 份刷怪预算；词缀概率只随威胁提升：0 级恒为白板，1 级 ${p(
+            ELITE_AFFIX_FIRST
+          )}%，之后增速递减、封顶 ${p(ELITE_AFFIX_CAP)}%，多精英事件里每只独立判定。`
         ),
         row(
           '普通掉落',

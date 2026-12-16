@@ -17,17 +17,12 @@ function parseElite(o: DataObj, path: string): EventTuning['elite'] {
     growPeriod: numOf(o, 'growPeriod', path),
     threatRate: numOf(o, 'threatRate', path),
     maxThreat: intOf(o, 'maxThreat', path),
-    guaranteed: intOf(o, 'guaranteed', path),
-    guaranteedLate: intOf(o, 'guaranteedLate', path),
-    guaranteedLateAt: numOf(o, 'guaranteedLateAt', path),
   };
   if (cfg.base <= 0) fail(`${path}.base`, '必须大于 0');
   if (cfg.max < cfg.base) fail(`${path}.max`, '必须不小于 base');
   if (cfg.maxThreat < cfg.max) fail(`${path}.maxThreat`, '必须不小于 max');
   if (cfg.growPeriod <= 0) fail(`${path}.growPeriod`, '必须大于 0');
   if (cfg.threatRate < 0) fail(`${path}.threatRate`, '不能为负');
-  if (cfg.guaranteedLate < cfg.guaranteed) fail(`${path}.guaranteedLate`, '必须不小于 guaranteed');
-  if (cfg.guaranteedLate > cfg.max) fail(`${path}.guaranteedLate`, '不能超过单次精英数量上限');
   return cfg;
 }
 

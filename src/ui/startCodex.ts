@@ -320,7 +320,7 @@ export function codexSections(threatLv: number): DocSection[] {
       id: 'affix',
       title: '精英词缀与诅咒',
       count: `词缀 ${AFFIXES.length} · 诅咒 ${CURSES.length}`,
-      note: '精英词缀随时间提高出现概率，诅咒卡在升级面板里以负面代价换取强力收益。',
+      note: '精英词缀随跨局威胁等级提高出现概率，诅咒卡在升级面板里以负面代价换取强力收益。',
       body: `<h4 class="cdx-h4">精英词缀</h4>
         <div class="cdx-grid">${AFFIXES.map((a) => fold(a.name.slice(0, 1), a.name, '词缀', a.desc)).join('')}</div>
         <h4 class="cdx-h4">诅咒</h4>

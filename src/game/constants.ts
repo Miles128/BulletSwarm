@@ -312,10 +312,11 @@ export const SPAWN_QUAD_SOFT_CAP = 75;
 export const SPAWN_QUAD_DIVISOR = 20000;
 
 /**
- * 开局刷怪速率：基础 1 只/秒，每级威胁直接线性 +0.25 只/秒（不做百分比叠乘）。
- * 开局部分按 60 秒半衰期衰减，10 分钟时回落到原曲线，后期仍走 THREAT_SPAWN_RATE 的乘区。
+ * 开局刷怪速率：基础 0.5 只/秒，每级威胁直接线性 +0.25 只/秒（不做百分比叠乘）。
+ * 同一常量也是速率曲线在 0 分钟的基准项：开局部分按 60 秒半衰期衰减，
+ * 10 分钟时回落到原曲线，后期仍走 THREAT_SPAWN_RATE 的乘区。
  */
-export const SPAWN_EARLY_BASE = 1;
+export const SPAWN_EARLY_BASE = 0.5;
 export const SPAWN_EARLY_THREAT_ADD = 0.25;
 export const SPAWN_EARLY_HALF_LIFE = 60;
 
@@ -410,10 +411,13 @@ export const SPECIAL_POISON_GROW_MUL = 1.8;
  */
 export const TERRAIN_LEAD_MAX = 260;
 
-/** 精英词缀概率：开局 30%，随时间线性升到 10 分钟的 85%（白板精英依然可能出现） */
-export const ELITE_AFFIX_BASE = 0.3;
-export const ELITE_AFFIX_RAMP = 0.55;
-export const ELITE_AFFIX_RAMP_SECONDS = 600;
+/**
+ * 精英词缀概率：只随跨局威胁等级增长，与局内时间无关。
+ * 0 级恒为白板；1 级 5%，之后按指数饱和逐级递减增速，封顶 60%，
+ * 任何威胁下都仍可能刷出白板精英。
+ */
+export const ELITE_AFFIX_FIRST = 0.05;
+export const ELITE_AFFIX_CAP = 0.6;
 
 /** 局外「不屈」：每局免死一次，回复最大生命的 35% */
 export const UNDYING_HEAL = 0.35;

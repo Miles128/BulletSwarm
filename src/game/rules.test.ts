@@ -7,6 +7,7 @@ import {
   curseRegenTick,
   damageFxIntensity,
   dmgTakenAfterStack,
+  eliteAffixChance,
   eliteEventCount,
   enemyCountTable,
   enemySize,
@@ -44,11 +45,13 @@ import {
   twinSpawnPoint,
   ultProjectileCount,
   vortexPullScale,
+  vortexPullStep,
   vortexTicks,
   vulnDamageMul,
 } from './rules';
 import {
   BOSS_CONTACT_DMG,
+  ELITE_AFFIX_CAP,
   ELITE_COINS,
   ELITE_DMG,
   ELITE_HP,
@@ -347,8 +350,14 @@ describe('刷怪规则', () => {
   it('出怪速度平滑上升且后期收敛，没有翻倍或阶段跳变', () => {
     // 二次项软饱和：最后一分钟的增量约 3 只，远小于速率本身
     expect(spawnRate(600) - spawnRate(540)).toBeLessThan(3.5);
+    // 开局基准只有 0.5 只/秒，最初一秒的相对增速略超 1%，之后收敛到 1% 以内
     let prev = spawnRate(0);
-    for (let t = 1; t <= 600; t += 1) {
+    for (let t = 1; t <= 120; t += 1) {
+      const cur = spawnRate(t);
+      expect(cur / prev).toBeLessThan(1.025);
+      prev = cur;
+    }
+    for (let t = 121; t <= 600; t += 1) {
       const cur = spawnRate(t);
       // 逐秒增幅始终很小，杜绝 5 分钟 / 7 分钟处的台阶
       expect(cur / prev).toBeLessThan(1.01);
@@ -369,12 +378,35 @@ describe('刷怪规则', () => {
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
   });
 
-  it('10 分钟常规刷怪速率约 20 只/秒', () => {
-    expect(spawnRate(600)).toBeGreaterThan(19.5);
-    expect(spawnRate(600)).toBeLessThan(20.5);
-    // 前 2 分钟几乎不受后期封顶影响
-    expect(spawnRate(120)).toBeGreaterThan(2.2);
-    expect(spawnRate(120)).toBeLessThan(2.5);
+  it('10 分钟常规刷怪速率约 19.5 只/秒', () => {
+    expect(spawnRate(600)).toBeGreaterThan(19);
+    expect(spawnRate(600)).toBeLessThan(20);
+    // 前 2 分钟几乎不受后期封顶影响：基准 0.5 + 线性 0.6 + 二次项约 0.72
+    expect(spawnRate(120)).toBeGreaterThan(1.75);
+    expect(spawnRate(120)).toBeLessThan(1.95);
+  });
+
+  it('基础刷怪速率为 0.5 只/秒，威胁 0 不加开局补足', () => {
+    expect(spawnRate(0)).toBeCloseTo(0.5, 6);
+    // 威胁开局补足：1 级开局 0.5 + 0.25 = 0.75
+    expect(spawnRate(0, 1)).toBeCloseTo(0.75, 6);
+    // 等级越高开局越快，且 0 级永远是最慢的
+    expect(spawnRate(0, 5)).toBeGreaterThan(spawnRate(0, 1));
+  });
+
+  it('精英词缀只随威胁等级解锁：0 级必白板，1 级 5%，之后增速递减', () => {
+    expect(eliteAffixChance(0)).toBe(0);
+    expect(eliteAffixChance(1)).toBeCloseTo(0.05, 6);
+    // 每级增量递减：第二级的涨幅小于第一级
+    const first = eliteAffixChance(1) - eliteAffixChance(0);
+    const second = eliteAffixChance(2) - eliteAffixChance(1);
+    expect(second).toBeLessThan(first);
+    expect(second).toBeGreaterThan(0);
+    // 单调递增且永远到不了上限（白板精英始终存在）
+    for (let lv = 1; lv < 60; lv++) {
+      expect(eliteAffixChance(lv + 1)).toBeGreaterThan(eliteAffixChance(lv));
+      expect(eliteAffixChance(lv)).toBeLessThan(ELITE_AFFIX_CAP);
+    }
   });
 
   it('满员时刷怪配额清零，空位出现后重新攒满一个间隔才补刷', () => {
@@ -418,6 +450,14 @@ describe('绞肉漩涡与破甲', () => {
     expect(vortexPullScale('boss', 1)).toBe(0);
     expect(vortexPullScale('elite', 0)).toBe(0.5);
     expect(vortexPullScale('slime', 0)).toBe(1);
+  });
+
+  it('牵引位移按速度 × 倍率结算，且不会越过中心', () => {
+    expect(vortexPullStep(330, 1, 0.1, 100)).toBeCloseTo(33, 5);
+    expect(vortexPullStep(330, 0.5, 0.1, 100)).toBeCloseTo(16.5, 5);
+    expect(vortexPullStep(330, 0, 0.1, 100)).toBe(0);
+    expect(vortexPullStep(330, 1, 1, 20)).toBe(16);
+    expect(vortexPullStep(330, 1, 0.1, 4)).toBe(0);
   });
 
   it('总跳数按持续时间 / 结算间隔取整，至少 1 跳', () => {

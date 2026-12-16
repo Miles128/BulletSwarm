@@ -101,7 +101,7 @@ import {
 } from './constants';
 import { EVENT_INFO, EVENT_TUNING } from './eventTuning';
 import { AFFIX_BY_ID, THREAT_EVENTS, THREAT_EVENT_BY_ID } from './config';
-import type { AffixId, EnemyKind, EnemyKindId, ThreatEventDef } from './types';
+import type { EnemyKind, EnemyKindId, ThreatEventDef } from './types';
 import type { BossHazard, Enemy, EnemyProj, EventMark, PendingEvent } from './entities';
 import { ObjectPool, hideSprite } from './pool';
 import { SpatialHash } from './spatial';
@@ -112,7 +112,6 @@ import {
   bossSkillDamage,
   bossChaseSpeed,
   eliteEventCount,
-  eliteEventGuaranteedAffixes,
   eventPool,
   eventScaling,
   huntSpeedMul,
@@ -404,10 +403,9 @@ export class EnemySystem {
     elite = false,
     at?: { x: number; y: number },
     eventScale?: { hpMul: number; dmgAdd: number },
-    angle?: number,
-    forcedAffix?: AffixId
+    angle?: number
   ): void {
-    spawnEnemy(this.spawnEnv, kindId, elite, at, eventScale, angle, forcedAffix);
+    spawnEnemy(this.spawnEnv, kindId, elite, at, eventScale, angle);
   }
 
   /** 玩家当前速度（行为模块读取，用于投弹预判） */
@@ -592,24 +590,9 @@ export class EnemySystem {
         this.spawnEnemy(i < chargers ? 'charger' : 'runner', false, { x, y }, scale);
       }
     } else {
-      // 多精英：保底 1–2 只带词缀且互不重复，其余按时间概率随机
+      // 多精英：每只独立按威胁等级掷词缀，威胁 0 全员白板，威胁越高带词缀的越多
       const n = Math.min(marks.length, room);
-      const guaranteed = eliteEventGuaranteedAffixes(this.host.elapsed());
-      const affixPool: AffixId[] = ['blast', 'split', 'swift'];
-      for (let i = affixPool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [affixPool[i], affixPool[j]] = [affixPool[j], affixPool[i]];
-      }
-      for (let i = 0; i < n; i++) {
-        this.spawnEnemy(
-          'tank',
-          true,
-          marks[i],
-          scale,
-          undefined,
-          i < guaranteed ? affixPool[i % affixPool.length] : undefined
-        );
-      }
+      for (let i = 0; i < n; i++) this.spawnEnemy('tank', true, marks[i], scale);
     }
     this.host.banner(info.title, info.sub);
   }

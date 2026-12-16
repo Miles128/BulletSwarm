@@ -7,10 +7,7 @@
     "max": 6,
     "growPeriod": 180,
     "threatRate": 0.05,
-    "maxThreat": 10,
-    "guaranteed": 1,
-    "guaranteedLate": 2,
-    "guaranteedLateAt": 300
+    "maxThreat": 10
   },
   "surround": { "chargerStartAt": 120, "chargerFullAt": 600, "chargerMaxRatio": 0.4 },
   "banners": {

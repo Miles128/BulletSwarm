@@ -127,9 +127,10 @@ export interface SpawnTuning {
 
 /**
  * 每秒刷怪数量：前段接近线性、后段缓慢饱和。
- * 二次项按 1-e^(-x/软上限) 收敛，10 分钟约 20 只/秒（更早 10、原始二次曲线 19）。
+ * 基准项 SPAWN_EARLY_BASE 为 0.5 只/秒；二次项按 1-e^(-x/软上限) 收敛，
+ * 10 分钟约 19.5 只/秒（更早 20、10、原始二次曲线 19）。
  * 威胁等级叠加一个全局乘区，同时放大开局与后期速率。
- * 开局速率单独按「1 + 0.25×等级」线性计算：全局乘区已贡献一部分，剩余部分作为开局补足项，
+ * 开局速率单独按「0.5 + 0.25×等级」线性计算：全局乘区已贡献一部分，剩余部分作为开局补足项，
  * 按 60 秒半衰期衰减，10 分钟速率仍回到原曲线的 ×(1+0.05×等级)。
  */
 export function spawnRate(elapsed: number, threat = 0): number {
@@ -137,11 +138,11 @@ export function spawnRate(elapsed: number, threat = 0): number {
   const lv = Math.max(0, threat);
   const quad = (t * t) / SPAWN_QUAD_DIVISOR;
   const softQuad = SPAWN_QUAD_SOFT_CAP * (1 - Math.exp(-quad / SPAWN_QUAD_SOFT_CAP));
-  const base = 1 + t / 200 + softQuad;
+  const base = SPAWN_EARLY_BASE + t / 200 + softQuad;
   const mul = 1 + lv * THREAT_SPAWN_RATE;
   const decay = Math.pow(0.5, t / SPAWN_EARLY_HALF_LIFE);
-  // 开局目标 = 1 + 0.25×等级；扣掉 base 在 t=0 已被乘区放大的 1×mul
-  const earlyAdd = (SPAWN_EARLY_BASE + lv * SPAWN_EARLY_THREAT_ADD - mul) * decay;
+  // 开局目标 = 基准项 + 0.25×等级；扣掉 base 在 t=0 已被乘区放大的部分
+  const earlyAdd = (SPAWN_EARLY_BASE + lv * SPAWN_EARLY_THREAT_ADD - SPAWN_EARLY_BASE * mul) * decay;
   return base * mul + earlyAdd;
 }
 
@@ -400,12 +401,6 @@ export function eliteEventCount(elapsed: number, threat = 0): number {
 export function eliteInterval(elapsed: number, threat = 0): number {
   const base = Math.max(30, 45 - Math.floor(Math.max(0, elapsed) / 90) * 5);
   return Math.max(ELITE_INTERVAL_MIN, base / (1 + Math.max(0, threat) * ELITE_THREAT_RATE));
-}
-
-/** 多精英事件保底带词缀数量：开局 1 只，5 分钟后 2 只，其余随机 */
-export function eliteEventGuaranteedAffixes(elapsed: number): number {
-  const cfg = EVENT_TUNING.elite;
-  return elapsed >= cfg.guaranteedLateAt ? cfg.guaranteedLate : cfg.guaranteed;
 }
 
 /** 事件类型定义在 types.ts，这里转出以保持既有导入路径 */

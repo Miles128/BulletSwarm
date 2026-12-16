@@ -176,6 +176,15 @@ export function vortexPullScale(kind: string, bossNo: number): number {
   return kind === 'elite' ? 0.5 : 1;
 }
 
+/**
+ * 漩涡单帧牵引位移：牵引速度 × 力度倍率 × dt，且最多推到距中心 4 像素处，
+ * 避免越过中心后被反向甩出。已贴中心的敌人与免疫目标返回 0。
+ */
+export function vortexPullStep(pull: number, scale: number, dt: number, dist: number): number {
+  if (scale <= 0 || dist <= 6) return 0;
+  return Math.min(pull * scale * dt, dist - 4);
+}
+
 /** 破甲减益的增伤倍率：减益未过期时返回 1 + 破甲比例，否则为 1 */
 export function vulnDamageMul(vulnMul: number, untilMs: number, nowMs: number): number {
   if (nowMs >= untilMs) return 1;

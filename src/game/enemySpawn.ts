@@ -117,8 +117,7 @@ export function spawnEnemy(
   elite = false,
   at?: { x: number; y: number },
   eventScale?: { hpMul: number; dmgAdd: number },
-  angle?: number,
-  forcedAffix?: AffixId
+  angle?: number
 ): void {
   const def = ENEMY_BY_ID.get(kindId) as EnemyDef;
   const boss = kindId === 'boss';
@@ -130,9 +129,9 @@ export function spawnEnemy(
   const dist = Math.max(view.width, view.height) * 0.5 + 90;
   const x = at?.x ?? p.x + Math.cos(dir) * dist;
   const y = at?.y ?? p.y + Math.sin(dir) * dist;
-  // 精英可能是白板：带词缀概率随时间上升，词缀三选一；事件可指定保底词缀。
+  // 精英可能是白板：带词缀概率只随跨局威胁等级上升，词缀三选一。
   // 先确定词缀再算数值，因为迅捷词缀会改移速。
-  const affix = elite ? (forcedAffix ? AFFIX_BY_ID.get(forcedAffix) : rollAffix(elapsed)) : undefined;
+  const affix = elite ? rollAffix(env.host.threatLevel()) : undefined;
   // 数值推导走纯函数：血量成长、精英 / 首领形态替换与事件加成都在这份口径里
   const stats = enemySpawnStats({
     def,
@@ -233,9 +232,9 @@ export function spawnEnemy(
 }
 
 /** 攻击计时初值：错开同批刷出的同类，避免整群同步开火 */
-/** 按当前时间点掷一次词缀：大概率白板，后期几乎必带 */
-export function rollAffix(elapsed: number): AffixDef | undefined {
-  if (Math.random() >= eliteAffixChance(elapsed)) return undefined;
+/** 按当前跨局威胁等级掷一次词缀：威胁 0 必为白板，之后概率逐级提高 */
+export function rollAffix(threat: number): AffixDef | undefined {
+  if (Math.random() >= eliteAffixChance(threat)) return undefined;
   const pool: AffixId[] = ['blast', 'split', 'swift'];
   return AFFIX_BY_ID.get(pool[Math.floor(Math.random() * pool.length)]);
 }
