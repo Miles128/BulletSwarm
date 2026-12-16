@@ -41,6 +41,7 @@ npm run build   # tsc --noEmit + vite build
 | `src/game/terrainEvents.ts` | 地形特殊事件：前摇预判落点规划、威胁波次、陨石雨（`TerrainEnv` 注入） |
 | `src/game/enemyDraw.ts` | 预警层与血条绘制（前摇、词缀光环、危险区、事件落点，纯绘制无状态） |
 | `src/game/player.ts` | 玩家移动 / 冲刺 / 回血 / 烫伤 / 受击 / 全部大招（`PlayerHost` 注入） |
+| `src/game/playerAura.ts` | 玩家光环：按等级分档的纯表现层（光晕 / 自转环 / 环绕光点 + 升级脉冲），不参与碰撞与伤害 |
 | `src/game/loot.ts` | 金币（合并经验）与怪物宝物的掉落、磁吸、拾取结算（`LootHost` 注入） |
 | `src/game/bossSkills.ts` | Boss 技能状态编号与技能牌组 |
 | `src/game/eventTuning.ts` / `bossTuning.ts` | 周期事件与 Boss 数值的 JSON 校验与导出 |

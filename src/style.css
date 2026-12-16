@@ -550,6 +550,61 @@ body {
   padding: 0 6px;
 }
 
+/* ---------- 升级动画：标题弹入 + 卡牌逐张浮入 ---------- */
+
+.panel.levelup h2 {
+  animation: levelTitle 0.42s cubic-bezier(0.18, 1.5, 0.4, 1) both;
+}
+
+@keyframes levelTitle {
+  0% {
+    opacity: 0;
+    transform: scale(0.68);
+    filter: brightness(2.2);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+/* 卡牌逐张浮入：重抽会重建节点，动画随之重播 */
+.cards .card {
+  animation: cardIn 0.26s cubic-bezier(0.2, 1.2, 0.36, 1) backwards;
+}
+
+.cards .card:nth-child(2) {
+  animation-delay: 0.05s;
+}
+
+.cards .card:nth-child(3) {
+  animation-delay: 0.1s;
+}
+
+.cards .card:nth-child(4) {
+  animation-delay: 0.15s;
+}
+
+.cards .card:nth-child(5) {
+  animation-delay: 0.2s;
+}
+
+@keyframes cardIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .hint {
   margin-top: 16px;
   font-size: 14px;

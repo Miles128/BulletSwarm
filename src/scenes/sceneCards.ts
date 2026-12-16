@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { RARE_CARD_BY_ID, UPGRADES, WEAPON_BY_ID } from '../game/config';
-import type { UpgradeDef, UpgradeOption } from '../game/types';
+import type { UpgradeDef, UpgradeKind, UpgradeOption } from '../game/types';
 import type { RunState } from '../game/runState';
 import { tickMeters } from '../game/runState';
 import { OPTION_COUNT, drawSingleOption, drawUpgradeOptions, findCurse } from '../game/upgrades';
@@ -17,8 +17,20 @@ import {
 } from '../game/constants';
 import type { WeaponsSystem } from '../game/weapons';
 import type { FxSystem } from '../game/fx';
+import type { PlayerAura } from '../game/playerAura';
 import type { Ui, StatRow } from '../ui/ui';
 import { sfx } from '../audio/sfx';
+
+/** 选卡落地的反馈配色：与卡片类别一一对应，与面板上的主题色保持一致 */
+const UPGRADE_FX: Record<UpgradeKind, number> = {
+  weapon: 0xffd166,
+  new: 0x46d8ff,
+  stat: 0x7bdff2,
+  leech: 0xff7a9c,
+  heal: 0x7bd88f,
+  curse: 0xff6b6b,
+  rare: 0xffd166,
+};
 
 /**
  * 升级卡域所需场景状态：卡池快照、面板与 HUD 刷新。
@@ -30,6 +42,8 @@ export interface CardsHost {
   readonly weapons: WeaponsSystem;
   readonly fx: FxSystem;
   readonly player: Phaser.GameObjects.Image;
+  /** 玩家光环：升级落地时触发一次放大脉冲 */
+  readonly aura: PlayerAura;
   getRun(): RunState;
   updateHud(): void;
   resumeScene(): void;
@@ -106,6 +120,7 @@ function showPick(host: CardsHost, title: string): void {
       const cur = host.getRun();
       cur.levelUpOpen = false;
       applyUpgrade(host, opt);
+      upgradeBurst(host, opt);
       host.ui.hideOverlay();
       host.resumeScene();
       host.updateHud();
@@ -151,7 +166,26 @@ export function applyInstantCard(host: CardsHost): void {
   const curse = opt.kind === 'curse';
   host.fx.text(host.player.x, host.player.y - 28, opt.name, curse ? '#ff6b6b' : '#c4b5fd');
   host.fx.ring(host.player.x, host.player.y, 60, curse ? 0xff6b6b : 0xa78bfa);
+  host.aura.celebrate();
   host.updateHud();
+}
+
+/**
+ * 升级落地动画：双层冲击环 + 星火 + 等级飘字，
+ * 同时让玩家光环进入一次脉冲，强化「人物变强」的即时观感。
+ */
+function upgradeBurst(host: CardsHost, opt: UpgradeOption): void {
+  const run = host.getRun();
+  const px = host.player.x;
+  const py = host.player.y;
+  const color = UPGRADE_FX[opt.kind] ?? 0xffd166;
+  host.fx.ring(px, py, 120, color);
+  host.fx.ring(px, py, 64, 0xffd166);
+  for (let i = 0; i < 12; i++) {
+    host.fx.spark(px, py, i % 3 === 0 ? 0xffd166 : color, 1, 0.4);
+  }
+  host.fx.text(px, py - 46, `Lv.${run.level}`, '#ffd166', 1.4);
+  host.aura.celebrate();
 }
 
 /** 当前构建卡池所需的只读状态快照 */

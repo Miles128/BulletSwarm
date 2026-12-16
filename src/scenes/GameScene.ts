@@ -24,6 +24,7 @@ import { canExecute } from '../game/rareCards';
 import { WeaponsSystem } from '../game/weapons';
 import { EnemySystem } from '../game/enemies';
 import { PlayerController } from '../game/player';
+import { PlayerAura } from '../game/playerAura';
 import { LootSystem } from '../game/loot';
 import { sfx } from '../audio/sfx';
 import { checkLiveAchievements, loadMeta } from '../game/meta';
@@ -97,6 +98,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   enemySystem!: EnemySystem;
   /** 玩家移动 / 受击 / 大招 */
   private playerCtl!: PlayerController;
+  /** 玩家光环：随等级提升档位的表现层（详见 playerAura.ts） */
+  aura!: PlayerAura;
   /** 掉落物（金币合并经验、宝物、空投补给） */
   loot!: LootSystem;
 
@@ -245,6 +248,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.resetRun();
     // 画布交给演示层：正式对局的玩家先收起来，避免和演示的玩家重影
     this.player.setVisible(false);
+    this.aura.setVisible(false);
     this.demo.start();
     // 已解锁但没选（或选中的已失效）时，自动装备第一个已解锁的大招
     if (!this.ultimateId || !ultimateUnlocked(this.meta, this.ultimateId)) {
@@ -307,6 +311,11 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       blendMode: () => this.blendMode(),
       textColor: (color) => this.textColor(color),
       sparkColors: () => THEME_BY_ID[this.theme].sparks,
+    });
+    // 光环只读玩家坐标与等级，主题切换时按需换贴图
+    this.aura = new PlayerAura(this, {
+      tex: (key) => this.tex(key),
+      blendMode: () => this.blendMode(),
     });
     this.playerCtl = new PlayerController(this, {
       run: () => this.run,
@@ -459,6 +468,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.setLowHp(0);
     this.showStart();
     this.player.setVisible(false);
+    this.aura.setVisible(false);
   }
 
   // ---------------- 皮肤 ----------------
@@ -491,6 +501,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.bg.setTexture(this.tex('grid'));
     this.bgFar.setTexture(this.tex('bgfar'));
     this.player.setTexture(this.tex('player'));
+    this.aura.applyTheme();
     this.enemySystem.applyTheme();
     this.weapons.applyTheme();
     this.loot.applyTheme();
@@ -576,6 +587,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   update(_time: number, delta: number): void {
     // 还没开局：画布交给演示层（自动走位躲怪、固定节奏刷怪）
     if (!this.running) {
+      this.aura.setVisible(false);
       this.demo.update(delta);
       return;
     }
@@ -648,6 +660,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
 
   private endRun(): void {
     flowEndRun(this);
+    // 阵亡后玩家被隐藏，光环同步收起，复活时由 update 重新显示
+    this.aura.setVisible(false);
   }
 
   private askSettle(): void {
@@ -904,6 +918,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   private updateEffects(dt: number): void {
     this.fx.update(dt);
     this.weapons.draw(this.lightning, this.arcGfx, dt);
+    this.aura.update(dt, this.player.x, this.player.y, this.run.level);
 
     const cam = this.cameras.main;
     this.bg.setTilePosition(cam.scrollX, cam.scrollY);
