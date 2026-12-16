@@ -19,6 +19,8 @@ npm run build   # tsc --noEmit + vite build
 - 验收标准：`npm test` / `npm run lint` / `npm run build` 全部零错误。
 - **不要开浏览器做验收**：只做单测、类型检查、构建与数值推导；用户当次明确要求看画面时才允许启动开发服或截图。
 - 刷怪 / Boss / 结算 / 武器等机制改动必须补纯逻辑单测，不要靠试玩代替验证。保留 `window.game` 调试入口。
+- **发布**：push 到 `main` 会触发 `.github/workflows/deploy.yml`，自动 `npm ci` → `npm run build` → `wrangler pages deploy dist` 发布到 https://bullet-swarm.pages.dev；也可 `gh workflow run deploy.yml` 手动触发，或本地 `npm run build && npx wrangler pages deploy dist --project-name bullet-swarm`。
+- 部署依赖仓库 Secrets `CLOUDFLARE_API_TOKEN`（`Account` · `Cloudflare Pages` · `Edit`）与 `CLOUDFLARE_ACCOUNT_ID`；Pages 项目是 Direct Upload 类型，Cloudflare 不支持事后改成面板 Git 集成（API 报 `You cannot update the source object in a Direct Uploads project`），不要尝试走那条路。
 
 ## 代码地图
 
