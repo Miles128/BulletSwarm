@@ -3,9 +3,10 @@ import { RARE_CARD_BY_ID, UPGRADES, WEAPON_BY_ID } from '../game/config';
 import type { UpgradeDef, UpgradeKind, UpgradeOption } from '../game/types';
 import type { RunState } from '../game/runState';
 import { tickMeters } from '../game/runState';
-import { OPTION_COUNT, drawSingleOption, drawUpgradeOptions, findCurse } from '../game/upgrades';
+import { drawSingleOption, drawUpgradeOptions, findCurse, pickCardCount } from '../game/upgrades';
 import type { UpgradeState, WeaponView } from '../game/upgrades';
 import { applyRareCardEffects } from '../game/rareCards';
+import { rollChest } from '../game/drops';
 import { dmgTakenAfterStack, levelUpVitals, nextXp, rerollCost } from '../game/rules';
 import {
   CD_MUL_FLOOR,
@@ -171,6 +172,20 @@ export function applyInstantCard(host: CardsHost): void {
 }
 
 /**
+ * 抽奖宝箱：8% 直接给一张局内属性卡，其余按本局开箱次数 0.5^n 递减判定，
+ * 抽中后给 1-3 张升级卡。概率不吃局外加成；结算立即落地，界面只做展示。
+ */
+export function openChest(host: CardsHost): void {
+  const run = host.getRun();
+  const result = rollChest(run.chestOpened);
+  run.chestOpened += 1;
+  const statName = result.upgrade ? applyRandomStatBuff(host) : '';
+  for (let i = 0; i < result.cards; i++) applyInstantCard(host);
+  host.ui.showChest({ upgrade: result.upgrade, cards: result.cards, statName });
+  host.updateHud();
+}
+
+/**
  * 升级落地动画：双层冲击环 + 星火 + 等级飘字，
  * 同时让玩家光环进入一次脉冲，强化「人物变强」的即时观感。
  */
@@ -205,8 +220,7 @@ function upgradeState(host: CardsHost): UpgradeState {
 
 function buildOptions(host: CardsHost): UpgradeOption[] {
   const run = host.getRun();
-  const count = Math.random() < run.pickFiveChance ? OPTION_COUNT + 1 : OPTION_COUNT;
-  return drawUpgradeOptions(upgradeState(host), Math.random, count);
+  return drawUpgradeOptions(upgradeState(host), Math.random, pickCardCount(run.pickBonus));
 }
 
 /** 卡牌落地：新武器 / 武器升级 / 吸血 / 回血 / 稀有 / 诅咒 / 属性 */

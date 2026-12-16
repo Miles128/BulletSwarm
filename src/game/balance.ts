@@ -19,7 +19,7 @@ export const MAX_LOG_ENTRIES = 20;
 
 const KEY = 'bulletswarm.balance.v1';
 
-/** 结算时传入的原始武器数据：伤害与持有时间都来自运行时统计 */
+/** 结算时传入的原始武器数据：伤害、持有时间与升级投入都来自运行时统计 */
 export interface WeaponSample {
   id: string;
   name: string;
@@ -28,11 +28,19 @@ export interface WeaponSample {
   dmg: number;
   /** 本局持有时间（秒），DPS 的分母 */
   time: number;
+  /** 有效升级分数：初始 4，每张升级卡 +1，进化 +2 */
+  score: number;
 }
 
 export interface WeaponDps extends WeaponSample {
   /** 每秒伤害，四舍五入后的整数 */
   dps: number;
+}
+
+/** 有效升级分数：初始 4 分，每条升级轨投入 1 级 +1 分，完成进化再 +2 分 */
+export function weaponScore(trackLv: readonly number[], evolved: boolean): number {
+  const levels = trackLv.reduce((n, lv) => n + Math.max(0, lv), 0);
+  return 4 + levels + (evolved ? 2 : 0);
 }
 
 /** 建议语气：决定结算页的配色，也用于区分「削弱 / 加强 / 节奏 / 提示」 */
@@ -76,16 +84,17 @@ export interface RunBalanceReport {
 /** 相对倍数转成百分比差值：1.35 → 35 */
 const pct = (ratio: number): number => Math.round((ratio - 1) * 100);
 
-/** 伤害 ÷ 使用时间得到 DPS，并按总伤害从高到低排列（与结算条形的口径一致） */
+/** 伤害 ÷ 使用时间得到 DPS，并按 DPS 从高到低排列（同 DPS 时总伤害高的在前） */
 export function weaponDpsList(list: readonly WeaponSample[]): WeaponDps[] {
   return list
     .map((w) => ({
       ...w,
       dmg: Math.max(0, Math.round(w.dmg)),
       time: Math.max(0, w.time),
+      score: Math.max(0, w.score),
       dps: Math.round(Math.max(0, w.dmg) / Math.max(1, w.time)),
     }))
-    .sort((a, b) => b.dmg - a.dmg);
+    .sort((a, b) => b.dps - a.dps || b.dmg - a.dmg);
 }
 
 /** 每分钟击杀速率：时长过短时不做外推，直接返回 0 */

@@ -104,8 +104,10 @@ export class SettingsPanel {
   }
 
   setMuted(muted: boolean): void {
-    this.muteBtn.textContent = `音效 ${muted ? '关' : '开'}`;
+    const label = `音效 ${muted ? '关' : '开'}`;
     this.muteBtn.classList.toggle('off', muted);
+    this.muteBtn.setAttribute('aria-label', label);
+    this.muteBtn.title = label;
   }
 
   setZoom(z: number): void {

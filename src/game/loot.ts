@@ -48,8 +48,8 @@ export function pickupTexture(kind: PickupKind): string {
   if (kind === 'heal') return 'medkit';
   if (kind === 'gem') return 'gem';
   if (kind === 'coins') return 'coinbag';
-  if (kind === 'draw') return 'ticket';
-  return 'card';
+  if (kind === 'chest') return 'chest';
+  return 'ticket';
 }
 
 /** 掉落系统依赖：场景注入玩家位置、单局状态与升级结算入口 */
@@ -63,8 +63,8 @@ export interface LootHost {
   fx: FxSystem;
   /** 金币附带的经验：走升级判定 */
   gainXp: (n: number) => void;
-  /** 即时卡牌与额外抽卡：由 GameScene 的升级面板实现 */
-  applyInstantCard: () => void;
+  /** 抽奖宝箱与额外抽卡：由 GameScene 的升级面板实现 */
+  openChest: () => void;
   queueExtraPick: () => void;
   /** 属性宝石复用升级卡的定义与结算 */
   applyStatUpgrade: (up: UpgradeDef, fromCard?: boolean) => void;
@@ -211,8 +211,9 @@ export class LootSystem {
 
   /** 怪物宝物掉落：首领 / 宝箱虫 / 精英 / 普通怪按各自规则抽取 */
   dropSpecial(e: Enemy): void {
-    for (const drop of specialDrops(e.kind, Math.random, this.host.run().threat)) {
-      const value = drop.kind === 'coins' ? coinPouchValue(e.kind, this.host.run().elapsed) : 0;
+    const run = this.host.run();
+    for (const drop of specialDrops(e.kind, Math.random, run.threat, run.dropMul)) {
+      const value = drop.kind === 'coins' ? coinPouchValue(e.kind, run.elapsed) : 0;
       this.dropPickup(e.x + drop.dx, e.y + drop.dy, drop.kind, value);
     }
   }
@@ -296,8 +297,8 @@ export class LootSystem {
       this.host.fx.ring(player.x, player.y, 54, 0xffd166);
       return;
     }
-    if (p.kind === 'card') {
-      this.host.applyInstantCard();
+    if (p.kind === 'chest') {
+      this.host.openChest();
       return;
     }
     if (p.kind === 'draw') {

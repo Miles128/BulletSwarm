@@ -23,6 +23,7 @@ import {
   lifestealKillHeal,
   mergeEvolution,
   meteorLeadSeconds,
+  mineSpawnPoints,
   mineSpreadAngles,
   nextXp,
   orbitContactNew,
@@ -42,6 +43,9 @@ import {
   turnToward,
   twinSpawnPoint,
   ultProjectileCount,
+  vortexPullScale,
+  vortexTicks,
+  vulnDamageMul,
 } from './rules';
 import {
   BOSS_CONTACT_DMG,
@@ -409,6 +413,26 @@ describe('刷怪规则', () => {
   });
 });
 
+describe('绞肉漩涡与破甲', () => {
+  it('牵引力度：首领免拉、精英半速、普通怪全额', () => {
+    expect(vortexPullScale('boss', 1)).toBe(0);
+    expect(vortexPullScale('elite', 0)).toBe(0.5);
+    expect(vortexPullScale('slime', 0)).toBe(1);
+  });
+
+  it('总跳数按持续时间 / 结算间隔取整，至少 1 跳', () => {
+    expect(vortexTicks(1.2, 0.2)).toBe(6);
+    expect(vortexTicks(1.2, 0)).toBe(1);
+    expect(vortexTicks(0.1, 0.2)).toBe(1);
+  });
+
+  it('破甲减益只在到期前放大伤害，到期后恢复 1 倍', () => {
+    expect(vulnDamageMul(1.2, 1000, 500)).toBeCloseTo(1.2);
+    expect(vulnDamageMul(1.2, 1000, 1000)).toBe(1);
+    expect(vulnDamageMul(0.8, 1000, 500)).toBe(1);
+  });
+});
+
 describe('刷怪方向偏差', () => {
   const circularDist = (a: number, b: number) => {
     const d = Math.abs(a - b) % (Math.PI * 2);
@@ -568,6 +592,7 @@ describe('武器升级轨', () => {
     icon: 'x',
     tag: 'x',
     desc: 'x',
+    unlockThreat: 0,
     base: { dmg: 10, cd: 1, range: 100, count: 1, aoe: 50 },
     tracks: [
       {
@@ -650,6 +675,38 @@ describe('布雷方位角', () => {
   it('抖动只改变角度不改变数量，距离随机由调用方叠加', () => {
     expect(mineSpreadAngles(0)).toHaveLength(0);
     for (const n of [2, 3, 4, 5]) expect(mineSpreadAngles(n).length).toBe(n);
+  });
+});
+
+describe('布雷落点', () => {
+  it('原地不动时落点都落在玩家脚下的雷体半径圆内', () => {
+    const pts = mineSpawnPoints(100, -40, 0, 0, 3, 14, () => 0.5);
+    expect(pts).toHaveLength(3);
+    for (const p of pts) {
+      expect(Math.hypot(p.x - 100, p.y + 40)).toBeLessThanOrEqual(14 + 1e-6);
+    }
+  });
+
+  it('圆心按朝向回推一秒的位移：朝 +x 时圆心落在身后', () => {
+    const pts = mineSpawnPoints(300, 200, 0, 200, 5, 14, () => 0);
+    for (const p of pts) {
+      expect(Math.hypot(p.x - 100, p.y - 200)).toBeLessThanOrEqual(14 + 1e-6);
+    }
+  });
+
+  it('朝向决定身后方向：朝下（+y）时圆心在玩家上方', () => {
+    const pts = mineSpawnPoints(0, 0, Math.PI / 2, 100, 1, 14, () => 0);
+    expect(pts[0].x).toBeCloseTo(0, 5);
+    expect(pts[0].y).toBeCloseTo(-100, 5);
+  });
+
+  it('半径按面积均匀抽样：rand 取 1 时落点贴到圆边界', () => {
+    const pts = mineSpawnPoints(0, 0, 0, 0, 1, 20, () => 1);
+    expect(Math.hypot(pts[0].x, pts[0].y)).toBeCloseTo(20, 5);
+  });
+
+  it('数量为 0 时不产生落点', () => {
+    expect(mineSpawnPoints(0, 0, 0, 0, 0, 14)).toHaveLength(0);
   });
 });
 

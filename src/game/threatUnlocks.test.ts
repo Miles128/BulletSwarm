@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { threatUnlocks } from './threatUnlocks';
+
+const flat = (groups: ReturnType<typeof threatUnlocks>): string[] =>
+  groups.flatMap((g) => g.items);
+
+describe('威胁升级解锁', () => {
+  it('没有跨级时返回空数组', () => {
+    expect(threatUnlocks(3, 3)).toEqual([]);
+    expect(threatUnlocks(5, 2)).toEqual([]);
+  });
+
+  it('Lv0 → Lv1 解锁回旋镖，并固定附带 1 种首领大招', () => {
+    const groups = threatUnlocks(0, 1);
+    expect(groups).toHaveLength(1);
+    expect(groups[0].level).toBe(1);
+    expect(groups[0].items).toContain('新武器 · 回旋镖');
+    expect(groups[0].items).toContain('首领专属大招 +1 种');
+  });
+
+  it('连续升级按等级分组，高威胁武器逐级解锁', () => {
+    const groups = threatUnlocks(5, 7);
+    expect(groups.map((g) => g.level)).toEqual([6, 7]);
+    expect(groups[0].items).toContain('新武器 · 绞肉漩涡');
+    expect(groups[0].items).not.toContain('新武器 · 破城重弩');
+    expect(groups[1].items).toContain('新武器 · 破城重弩');
+  });
+
+  it('每一级都至少列出首领大招，不会出现空组', () => {
+    for (const g of threatUnlocks(0, 10)) {
+      expect(g.items.length).toBeGreaterThan(0);
+      expect(g.items).toContain('首领专属大招 +1 种');
+    }
+  });
+
+  it('地形事件与稀有卡随威胁等级一并列出', () => {
+    const items = flat(threatUnlocks(0, 10));
+    expect(items.some((s) => s.startsWith('地形事件 · '))).toBe(true);
+    expect(items.some((s) => s.startsWith('稀有卡 · '))).toBe(true);
+  });
+});

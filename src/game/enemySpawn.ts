@@ -212,6 +212,8 @@ export function spawnEnemy(
     twinContactCd: 0,
     twinSwitch: false,
     phantomPts: [],
+    vulnMul: 1,
+    vulnUntil: 0,
   });
 
   if (boss) env.setBoss(env.enemies[env.enemies.length - 1]);

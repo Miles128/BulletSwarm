@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ACHIEVEMENTS,
   AFFIXES,
+  CHARACTERS,
   ENEMIES,
   EVOLUTIONS,
   META_UPGRADES,
@@ -21,6 +22,25 @@ import { mergeEvolution } from './rules';
 import type { WeaponLevel } from './types';
 
 describe('数据配置', () => {
+  it('角色：金币与威胁双门槛递增，属性偏差不超过 3 项', () => {
+    const coins = CHARACTERS.map((c) => c.unlock);
+    expect(coins).toEqual([...coins].sort((a, b) => a - b));
+    const threats = CHARACTERS.map((c) => c.unlockThreat);
+    expect(threats).toEqual([...threats].sort((a, b) => a - b));
+    // 每个角色最多 3 个属性改变数字，避免同质化的堆数值角色
+    const defaults = { hpMul: 1, speedMul: 1, dmgTakenMul: 1, dmgMul: 1, critAdd: 0, cdMul: 1, regen: 0 };
+    for (const c of CHARACTERS) {
+      const changed = (Object.keys(defaults) as (keyof typeof defaults)[]).filter(
+        (k) => c[k] !== defaults[k]
+      );
+      expect(changed.length, `${c.id} ${changed.join(',')}`).toBeLessThanOrEqual(3);
+    }
+    // 高阶角色各自起手一把不同武器，避免同质化
+    expect(new Set(CHARACTERS.map((c) => c.weapon)).size).toBe(CHARACTERS.length);
+    // 起手武器必须是现役武器
+    for (const c of CHARACTERS) expect(WEAPONS.some((w) => w.id === c.weapon), c.id).toBe(true);
+  });
+
   it('局外升级的效果类型与价格合法', () => {
     const stats = META_UPGRADES.map((m) => m.stat);
     expect(new Set(stats).size).toBe(stats.length);
@@ -465,6 +485,17 @@ describe('武器成长', () => {
     const chain = EVOLUTIONS.find((e) => e.weaponId === 'chain');
     expect(chain?.effects.forkAdd).toBe(3);
     expect(chain?.effects.chainNoFalloff).toBe(1);
+  });
+
+  it('机关枪是 0.4 秒半自瞄速射，单发低伤且有满级进化', () => {
+    const mg = WEAPONS.filter((w) => w.id === 'machinegun')[0];
+    const dagger = WEAPONS.filter((w) => w.id === 'dagger')[0];
+    expect(mg.base.cd).toBeCloseTo(0.4);
+    // 半自瞄：需要一个前方扇区作为索敌范围
+    expect(mg.base.arc ?? 0).toBeGreaterThan(0);
+    // 低 DPS：基础秒伤明显低于飞刀
+    expect(mg.base.dmg / mg.base.cd).toBeLessThan(dagger.base.dmg / dagger.base.cd);
+    expect(EVOLUTIONS.some((e) => e.weaponId === 'machinegun')).toBe(true);
   });
 
   it('散射与导弹的进化分别落在伤害 / 散射角与速度上', () => {

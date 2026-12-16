@@ -79,12 +79,17 @@ export function spriteSpan(base: string | undefined, cls = ''): string {
   return `<span class="gspr ${cls}" data-spr="${base}" style="background-image:url('${url}')"></span>`;
 }
 
-/** 角色 → 玩家贴图：四个角色共用同一个果冻球，靠色相区分 */
+/** 角色 → 玩家贴图：各角色共用同一个果冻球，靠色相区分 */
 export const CHARACTER_HUE: Readonly<Record<string, number>> = {
   ranger: 0,
   guardian: 190,
   warlock: 280,
   huntsman: 40,
+  volley: 95,
+  bombardier: 340,
+  frostcaller: 225,
+  radiance: 320,
+  machinist: 130,
 };
 
 /** 武器 id → 贴图名：贴图沿用武器本身的弹体 / 形体 */
@@ -95,12 +100,10 @@ export const WEAPON_ART: Readonly<Record<string, string>> = {
   chain: 'spark',
   fireball: 'fireball',
   frost: 'ring',
-  laser: 'ebullet',
   boomerang: 'boomerang',
   mine: 'mine',
   drone: 'drone',
   missile: 'missile',
-  sword: 'blade',
 };
 
 /** 大招 id → 贴图名 */
@@ -122,18 +125,19 @@ export const META_ART: Readonly<Record<string, string>> = {
   study: 'gem',
   haste: 'ring',
   legacy: 'coinbag',
-  headstart: 'card',
+  headstart: 'ticket',
   undying: 'shard',
   multipick: 'ticket',
   regen: 'gem',
   resist: 'shard',
+  loot: 'chest',
 };
 
 /** 成就分类 → 贴图名 */
 export const ACH_ART: Readonly<Record<string, string>> = {
   survival: 'coin',
   combat: 'dagger',
-  build: 'card',
+  build: 'chest',
   challenge: 'boss',
   collection: 'treasure',
   evolution: 'shard',

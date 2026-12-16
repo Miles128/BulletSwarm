@@ -24,9 +24,9 @@
     "name": "疾行",
     "icon": "疾",
     "desc": "每级移动速度 +1%",
-    "max": 10,
+    "max": 25,
     "baseCost": 600,
-    "growth": 1.22,
+    "growth": 1.12,
     "stat": "speed",
     "value": 0.01
   },
@@ -67,7 +67,7 @@
     "name": "开局",
     "icon": "开",
     "desc": "每级 10% 概率开局抽卡（每 10 级必得 1 张）",
-    "max": 20,
+    "max": 30,
     "baseCost": 300,
     "growth": 1.12,
     "stat": "startCard",
@@ -89,8 +89,8 @@
     "id": "multipick",
     "name": "多选",
     "icon": "选",
-    "desc": "每级 10% 概率抽卡变成五选一",
-    "max": 10,
+    "desc": "每级 10% 概率多抽 1 张，每 10 级保底 +1",
+    "max": 30,
     "baseCost": 500,
     "growth": 1.35,
     "stat": "pick5",
@@ -115,6 +115,17 @@
     "baseCost": 400,
     "growth": 1.08,
     "stat": "dmgTaken",
+    "value": 0.01
+  },
+  {
+    "id": "loot",
+    "name": "鉴宝",
+    "icon": "宝",
+    "desc": "每级宝物掉率 +1%（首领固定掉落不变）",
+    "max": 100,
+    "baseCost": 500,
+    "growth": 1.08,
+    "stat": "loot",
     "value": 0.01
   }
 ]

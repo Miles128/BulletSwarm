@@ -1,6 +1,7 @@
 import type { UpgradeOption } from '../game/types';
 import type { BalanceAdvice, WeaponDps } from '../game/balance';
 import { threatProgress } from '../game/rules';
+import type { ThreatUnlockGroup } from '../game/threatUnlocks';
 import { sfx } from '../audio/sfx';
 import { balanceAdviceHtml, killRateHtml, weaponDamageHtml } from './analysis';
 import { fmtTime, pipsHtml } from './dom';
@@ -43,6 +44,15 @@ export interface GameOverSummary {
   threatGain: number;
   /** 结算后的累计威胁点数 */
   threatPoints: number;
+  /** 结算前的威胁等级：用于展示本次提升了多少级 */
+  threatLevelFrom: number;
+}
+
+/** 威胁升级弹窗数据：升级前后等级与每一级新解锁的内容 */
+export interface ThreatUpSummary {
+  from: number;
+  to: number;
+  groups: ThreatUnlockGroup[];
 }
 
 /** 局内覆盖层：升级四选一、暂停、结算询问、复活与最终结算 */
@@ -87,11 +97,14 @@ export class Panels {
       const rerollLabel = `刷新选项 · ${cost} 金币（R）`;
       // 升级面板单独加类：标题弹入动画只在这种「等级提升」的场合播放
       const isLevelUp = title.startsWith('升级');
+      // 候选超过 4 张时加宽面板；超过 5 张改用自适应列宽，避免卡片被挤成一字一行
+      const panelCls = opts.length > 5 ? ' wider' : opts.length > 4 ? ' wide' : '';
+      const cardsCls = opts.length > 5 ? ' many' : opts.length > 4 ? ' five' : '';
       this.overlay.element.innerHTML = `
-        <div class="panel${opts.length > 4 ? ' wide' : ''}${isLevelUp ? ' levelup' : ''}">
+        <div class="panel${panelCls}${isLevelUp ? ' levelup' : ''}">
           <h2>${title}</h2>
           <p class="sub">选择一项强化${reroll ? ` · 金币 <b class="wallet">${coins}</b>` : ''}</p>
-          <div class="cards${opts.length > 4 ? ' five' : ''}">
+          <div class="cards${cardsCls}">
             ${opts
               .map(
                 (o, i) => `
@@ -271,6 +284,11 @@ export class Panels {
   ): void {
     this.overlay.element.classList.add('show');
     const threatLv = threatProgress(s.threatPoints).level;
+    const gained = Math.max(0, threatLv - s.threatLevelFrom);
+    const threatLine =
+      gained > 0
+        ? `威胁 <b>Lv.${s.threatLevelFrom} → Lv.${threatLv}</b>（<b>+${gained}</b> 级） · 本局 +${s.threatGain} 点`
+        : `威胁 <b>Lv.${threatLv}</b> · 本局 +${s.threatGain} 点`;
     this.overlay.element.innerHTML = `
       <div class="panel">
         <h2>${s.victory ? '胜利！' : s.settled ? '本局结算' : '阵亡'}</h2>
@@ -292,8 +310,7 @@ export class Panels {
           <div class="s"><b>${s.bossKills}</b><span>首领击杀</span></div>
         </div>
         <div class="meta-line">
-          本局金币 <b>${s.coins}</b> · 结转 <b>+${s.carry}</b> · 钱包 <b>${s.wallet}</b> · 威胁
-          <b>+${s.threatGain}</b>（Lv.${threatLv}）
+          本局金币 <b>${s.coins}</b> · 结转 <b>+${s.carry}</b> · 钱包 <b>${s.wallet}</b> · ${threatLine}
         </div>
         ${weaponDamageHtml(s.weapons)}
         ${killRateHtml(s.killRate, s.killTimeline, s.kills)}
@@ -315,6 +332,37 @@ export class Panels {
       sfx.play('click');
       this.overlay.hide();
       onQuit();
+    };
+  }
+
+  /** 威胁升级动画：等级弹入 + 逐级列出新解锁的武器 / 事件 / 稀有卡 */
+  showThreatUp(s: ThreatUpSummary, onContinue: () => void): void {
+    this.overlay.element.classList.add('show');
+    const groups = s.groups
+      .map(
+        (g) => `<div class="tup-group">
+          <div class="tup-lv">威胁等级 <b>Lv.${g.level}</b></div>
+          <ul>${g.items.map((item) => `<li>${item}</li>`).join('')}</ul>
+        </div>`
+      )
+      .join('');
+    const levels = s.groups.length;
+    this.overlay.element.innerHTML = `
+      <div class="panel threatup">
+        <div class="tup-kicker">跨局威胁提升</div>
+        <h2 class="tup-title"><span>Lv.${s.from}</span><i>→</i><span>Lv.${s.to}</span></h2>
+        <p class="sub">威胁等级 +${levels} 级 · 敌人会更强，但你也解锁了新的力量</p>
+        <div class="tup-list">${groups}</div>
+        <div class="pause-actions">
+          <button class="btn" id="btn-threatup">查看结算</button>
+        </div>
+      </div>`;
+    sfx.play('levelup');
+    const btn = document.getElementById('btn-threatup') as HTMLButtonElement;
+    btn.onclick = () => {
+      sfx.play('click');
+      this.overlay.hide();
+      onContinue();
     };
   }
 }

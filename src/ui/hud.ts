@@ -49,10 +49,13 @@ export class Hud {
     this.dom.hud.classList.add('hidden');
   }
 
-  /** 同步暂停按钮文案（暂停中显示为「继续」） */
+  /** 同步暂停按钮图标（暂停中显示播放三角） */
   setPaused(paused: boolean): void {
-    this.dom.pauseBtn.textContent = paused ? '继续' : '暂停';
+    const label = paused ? '继续' : '暂停';
+    this.dom.pauseBtn.classList.toggle('paused', paused);
     this.dom.pauseBtn.classList.toggle('off', paused);
+    this.dom.pauseBtn.setAttribute('aria-label', label);
+    this.dom.pauseBtn.title = label;
   }
 
   setLowHp(v: number): void {

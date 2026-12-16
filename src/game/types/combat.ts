@@ -23,8 +23,6 @@ export interface WeaponLevel {
   burst?: number;
   /** 冰霜新星：回响伤害比例（0.2 = 20%） */
   echo?: number;
-  /** 穿刺激光：灼痕持续秒数（0 表示不留灼痕） */
-  burn?: number;
   /** 回旋镖：折返段伤害加成（0.4 = +40%） */
   secondHit?: number;
   /** 回旋镖：接镖时剩余冷却倍率 */
@@ -49,6 +47,18 @@ export interface WeaponLevel {
   echoExtra?: number;
   /** 追踪导弹：首个目标伤害倍率 */
   firstHitMul?: number;
+  /** 持续型区域：持续时间（秒） */
+  dur?: number;
+  /** 持续型区域：伤害结算间隔（秒） */
+  tick?: number;
+  /** 牵引速度（像素 / 秒）：漩涡把范围内敌人拉向中心 */
+  pull?: number;
+  /** 漩涡结束时的坍缩伤害比例（1.5 = 150% 伤害） */
+  collapse?: number;
+  /** 破甲：命中后目标受到的所有伤害加成比例 */
+  vuln?: number;
+  /** 破甲持续时间（秒） */
+  vulnDur?: number;
 }
 
 /** 武器升级轨的单级效果：在基础数值上叠一次乘区或加区 */
@@ -73,13 +83,14 @@ export const WEAPON_IMPL_IDS = [
   'fireball',
   'chain',
   'frost',
-  'sword',
-  'laser',
   'boomerang',
   'mine',
   'missile',
   'orbit',
   'drone',
+  'vortex',
+  'ballista',
+  'machinegun',
 ] as const;
 
 export type WeaponImplId = (typeof WEAPON_IMPL_IDS)[number];
@@ -90,6 +101,8 @@ export interface WeaponDef {
   icon: string;
   tag: string;
   desc: string;
+  /** 解锁所需跨局威胁等级：0 为开局即可抽取 */
+  unlockThreat: number;
   /** 1 级（未投任何升级轨）时的数值 */
   base: WeaponLevel;
   tracks: WeaponTrack[];
@@ -188,8 +201,6 @@ export interface EvolutionEffects {
   burstAdd?: number;
   /** 冰霜新星：回响伤害比例 */
   echoAdd?: number;
-  /** 穿刺激光：灼痕持续秒数（0.3 + 0.2/档） */
-  burnAdd?: number;
   /** 回旋镖：折返段伤害加成 */
   secondHitAdd?: number;
   /** 回旋镖：接镖时剩余冷却倍率 */
@@ -216,6 +227,14 @@ export interface EvolutionEffects {
   echoExtraAdd?: number;
   /** 追踪导弹：首个目标伤害倍率 */
   firstHitMul?: number;
+  /** 绞肉漩涡：牵引速度倍率 */
+  pullMul?: number;
+  /** 绞肉漩涡：结束时坍缩补的伤害比例（1.5 = 150%） */
+  collapseAdd?: number;
+  /** 破城重弩：破甲加成绝对值 */
+  vulnAdd?: number;
+  /** 破城重弩：破甲持续时间覆盖值（秒） */
+  vulnDur?: number;
 }
 
 export interface EvolutionDef {

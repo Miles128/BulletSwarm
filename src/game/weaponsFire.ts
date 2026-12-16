@@ -1,17 +1,20 @@
 import Phaser from 'phaser';
-import type { Enemy, Proj, WeaponState } from './entities';
+import type { Enemy, Proj, VortexZone, WeaponState } from './entities';
 import type { WeaponLevel } from './types';
 import { EVO_CHAIN_FORK_RANGE, EVO_CHAIN_FORK_RATIO } from './constants';
 import { spreadGap, spreadMarks } from './threatEvents';
 import { WEAPON_FX } from './theme';
 import { EVO_GOLD, WEAPON_EVO_COLOR, WEAPON_HIT_COLOR } from './tables/weaponVisuals';
-import { chainHopMul, circleRadiusMul, damageFxIntensity, forkTargets, mineDmgScale, mineSpreadAngles, orbitContactNew, orbitRadiusMul } from './rules';
+import { chainHopMul, circleRadiusMul, damageFxIntensity, forkTargets, mineDmgScale, mineSpawnPoints, mineSpreadAngles, orbitContactNew, orbitRadiusMul } from './rules';
 import type { ObjectPool } from './pool';
 import { sfx } from '../audio/sfx';
-import type { BurstFx, BurnZone, FrostEcho, WeaponsHost } from './weapons';
+import type { BurstFx, BurstPart, FrostEcho, WeaponsHost } from './weapons';
 
 /** 闪电特效寿命（秒）：主弧与分叉共用 */
 export const LIGHTNING_FX_TIME = 0.22;
+
+/** 地雷本体半径：雷体判定与布雷撒点圆共用同一尺寸 */
+export const MINE_BODY_RADIUS = 14;
 
 /**
  * 开火模块所需的核心能力：武器表、投射物池、特效计时与命中结算。
@@ -24,13 +27,9 @@ export interface WeaponsCore {
   lightningPts: { x: number; y: number }[];
   lightningForks: { x: number; y: number }[][];
   lightningT: number;
-  beams: { x1: number; y1: number; x2: number; y2: number }[];
-  beamT: number;
-  arcT: number;
-  arcData: { r: number; a0: number; a1: number };
   readonly bursts: BurstFx[];
   readonly frostEcho: FrostEcho[];
-  readonly burnZones: BurnZone[];
+  readonly vortices: VortexZone[];
   readonly active: WeaponState | null;
   readonly frameSeq: number;
   weaponColor(id: string, evolved: boolean): number | undefined;
@@ -103,6 +102,27 @@ export function fireSpread(sys: WeaponsCore, lv: WeaponLevel): boolean {
   return true;
 }
 
+/**
+ * 机关枪：半自瞄速射 —— 自动瞄准身前扇区内最近的敌人，
+ * 扇区内没有目标时朝玩家朝向直射，弹道固定不追踪。
+ */
+export function fireMachineGun(sys: WeaponsCore, lv: WeaponLevel): boolean {
+  const p = sys.host.playerPos();
+  const range = lv.range * sys.host.areaMul();
+  // 射程内没有任何敌人时不开火，避免空场无意义地打空气
+  if (!sys.nearestEnemy(p.x, p.y, range)) return false;
+  const facing = sys.host.facing();
+  const half = Phaser.Math.DegToRad(lv.arc ?? 60) / 2;
+  const target = nearestEnemyInArc(sys, p.x, p.y, range, facing, half);
+  const base = target ? Math.atan2(target.y - p.y, target.x - p.x) : facing;
+  const count = lv.count ?? 1;
+  for (let i = 0; i < count; i++) {
+    const off = count > 1 ? (i - (count - 1) / 2) * 0.06 : 0;
+    spawnProj(sys, 'mgbullet', base + off, lv, lv.dmg, (lv.pierce ?? 0) + sys.host.bonusPierce(), 5);
+  }
+  return true;
+}
+
 export function fireFireball(sys: WeaponsCore, lv: WeaponLevel): boolean {
   const p = sys.host.playerPos();
   const target = sys.nearestEnemy(p.x, p.y, lv.range * sys.host.areaMul());
@@ -151,6 +171,10 @@ export function projColor(_sys: WeaponsCore, texture: string): number {
       return EVO_GOLD;
     case 'mine':
       return WEAPON_FX.trailMine;
+    case 'ballista':
+      return WEAPON_FX.trailBallista;
+    case 'mgbullet':
+      return WEAPON_FX.trailMg;
     case 'dagger':
       return WEAPON_FX.trailDagger;
     default:
@@ -224,7 +248,9 @@ export function spawnProjAt(sys: WeaponsCore,
           ? 1.15
           : texture === 'missile'
             ? 1.2
-            : 1.25
+            : texture === 'mgbullet'
+              ? 1.1
+              : 1.25
     )
     .setBlendMode(sys.host.blendMode());
 
@@ -267,12 +293,67 @@ export function aoeDamage(sys: WeaponsCore, x: number, y: number, radius: number
   });
 }
 
+/** 径向抛射碎片：方向均分加抖动，只朝外飞散，不带重力与向上偏置 */
+function radialParts(
+  count: number,
+  spMin: number,
+  spMax: number,
+  sizeMin: number,
+  sizeMax: number,
+  spinMin: number,
+  spinMax: number
+): BurstPart[] {
+  const out: BurstPart[] = [];
+  for (let i = 0; i < count; i++) {
+    out.push({
+      ang: (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.35,
+      sp: spMin + Math.random() * (spMax - spMin),
+      size: sizeMin + Math.random() * (sizeMax - sizeMin),
+      delay: 0,
+      spin: spinMin + Math.random() * (spinMax - spinMin),
+    });
+  }
+  return out;
+}
+
 /** 记录一次性 AOE 形状，交给 draw() 逐帧衰减绘制 */
-export function pushBurst(sys: WeaponsCore, kind: BurstFx['kind'], x: number, y: number, r: number, max: number): void {
+export function pushBurst(
+  sys: WeaponsCore,
+  kind: BurstFx['kind'],
+  x: number,
+  y: number,
+  r: number,
+  max: number,
+  ang?: number,
+  color?: number
+): void {
   if (sys.bursts.length >= 24) sys.bursts.shift();
   const burst: BurstFx = { kind, x, y, r, t: max, max };
   if (kind === 'volt') burst.paths = voltPaths(sys, x, y, r);
+  if (ang !== undefined) burst.ang = ang;
+  if (color !== undefined) burst.color = color;
+  // 碎片尺寸随爆炸半径缩放：小火球与大爆炸的碎屑比例一致
+  const u = r / 100;
+  if (kind === 'fire') burst.parts = radialParts(18, 130, 300, 3.2 * u, 5.6 * u, 0, 0);
+  if (kind === 'mine') burst.parts = radialParts(14, 150, 340, 3.6 * u, 7 * u, -14, 14);
+  if (kind === 'frost') burst.parts = radialParts(16, 120, 290, 4 * u, 7.5 * u, -8, 8);
+  if (kind === 'frostEcho') burst.parts = radialParts(10, 90, 200, 3 * u, 6 * u, -8, 8);
   sys.bursts.push(burst);
+}
+
+/** 破城重弩命中：沿箭矢方向拉出钢青凿击痕 + 金属碎屑，与爆炸圆环明确区分 */
+export function impactBallista(sys: WeaponsCore, x: number, y: number, ang: number): void {
+  pushBurst(sys, 'pierce', x, y, 44, 0.22, ang);
+  for (let i = 0; i < 4; i++) {
+    const a = ang + Math.PI + (Math.random() - 0.5) * 1.6;
+    sys.host.fx.spark(
+      x + Math.cos(a) * 8,
+      y + Math.sin(a) * 8,
+      i % 2 === 0 ? WEAPON_FX.ballistaHi : WEAPON_HIT_COLOR.ballista,
+      0.55,
+      0.22
+    );
+  }
 }
 
 /** 闪电末端：6 条放射折线，生成时固定抖动 */
@@ -294,21 +375,18 @@ export function voltPaths(_sys: WeaponsCore, x: number, y: number, r: number): {
   return paths;
 }
 
-/** 火球：实心火团 + 双冲击环 + 上升火星；进化后可换用觉醒强调色 */
+/** 火球：柔边火团 + 一条火带 + 径向火星；进化后可换用觉醒强调色 */
 export function explodeFire(sys: WeaponsCore, x: number, y: number, radius: number, dmg: number, color?: number): void {
-  const main = color ?? WEAPON_FX.fire;
-  pushBurst(sys, 'fire', x, y, radius, 0.34);
-  sys.host.fx.ring(x, y, radius, main);
-  sys.host.fx.ring(x, y, radius * 0.62, WEAPON_FX.fireHi);
-  for (let i = 0; i < 10; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const d = Math.random() * radius * 0.45;
-    sys.host.fx.ember(
-      x + Math.cos(a) * d,
-      y + Math.sin(a) * d,
-      i % 2 === 0 ? WEAPON_FX.fireHi : main,
-      0.55 + Math.random() * 0.5,
-      0.32 + Math.random() * 0.35
+  pushBurst(sys, 'fire', x, y, radius, 0.34, undefined, color);
+  // 只补少量径向火花，不做向上喷射
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + Math.random() * 0.4;
+    sys.host.fx.spark(
+      x + Math.cos(a) * radius * 0.35,
+      y + Math.sin(a) * radius * 0.35,
+      i % 2 === 0 ? WEAPON_FX.fireHi : color ?? WEAPON_FX.fire,
+      0.55 + Math.random() * 0.4,
+      0.24 + Math.random() * 0.2
     );
   }
   sys.host.addHitstop(0.04, 120);
@@ -444,11 +522,10 @@ export function chainFork(sys: WeaponsCore, from: Enemy, lv: WeaponLevel, hitSet
 /** 冰霜脉冲本体：范围伤害 + 减速。echo 为 true 时使用向内收缩的回响表现 */
 export function frostPulse(sys: WeaponsCore, x: number, y: number, radius: number, dmg: number, slow: number, slowDur: number, echo = false): void {
   if (echo) {
-    // 回响：环从真实半径向内收，冰晶倒飞，与主脉冲的向外扩张形成反向读法
+    // 回响：冰带从真实半径向内收，冰晶倒飞，与主脉冲的向外扩张形成反向读法
     pushBurst(sys, 'frostEcho', x, y, radius, 0.32);
   } else {
-    // 主脉冲：柔和外环 + 向外炸开的六角冰晶
-    sys.host.fx.ring(x, y, radius, WEAPON_FX.frostHi);
+    // 主脉冲：柔边冰带 + 向外炸开的六角冰晶（光带在 drawFrostNova 里羽化，不描硬环）
     pushBurst(sys, 'frost', x, y, radius, 0.4);
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2;
@@ -488,75 +565,6 @@ export function fireFrost(sys: WeaponsCore, lv: WeaponLevel): boolean {
   return true;
 }
 
-export function fireSword(sys: WeaponsCore, lv: WeaponLevel): boolean {
-  const p = sys.host.playerPos();
-  // 挥砍扇形半径属于 AOE：全局射程卡只按提升量的 25% 折算
-  const range = lv.range * circleRadiusMul(sys.host.areaMul());
-  // 自动朝最近的敌人挥砍，而不是固定朝向
-  const target = sys.nearestEnemy(p.x, p.y, range + 60);
-  if (target) sys.host.setFacing(Math.atan2(target.y - p.y, target.x - p.x));
-  const facing = sys.host.facing();
-  const half = Phaser.Math.DegToRad(lv.arc ?? 100) / 2;
-  sys.host.hash().forEachNear(p.x, p.y, range, (e) => {
-    if (e.hp <= 0) return;
-    const x = e.x - p.x;
-    const y = e.y - p.y;
-    const d = Math.hypot(x, y);
-    if (d > range + e.radius) return;
-    const diff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(y, x) - facing));
-    if (diff > half) return;
-    sys.hit(e, lv.dmg);
-    if (e.hp > 0 && d > 0) {
-      e.x += (x / d) * 8;
-      e.y += (y / d) * 8;
-    }
-  });
-  sys.arcT = 0.14;
-  sys.arcData = { r: range, a0: facing - half, a1: facing + half };
-  return true;
-}
-
-export function fireLaser(sys: WeaponsCore, lv: WeaponLevel): boolean {
-  const p = sys.host.playerPos();
-  const target = sys.nearestEnemy(p.x, p.y, lv.range * sys.host.areaMul());
-  if (!target) return false;
-  const base = Math.atan2(target.y - p.y, target.x - p.x);
-  const count = lv.count ?? 1;
-  const range = lv.range * sys.host.areaMul();
-  const width = lv.width ?? 20;
-  sys.beams.length = 0;
-  for (let i = 0; i < count; i++) {
-    const ang = base + (i - (count - 1) / 2) * 0.22;
-    const ex = p.x + Math.cos(ang) * range;
-    const ey = p.y + Math.sin(ang) * range;
-    sys.beams.push({ x1: p.x, y1: p.y, x2: ex, y2: ey });
-    sys.host.hash().forEachNear((p.x + ex) / 2, (p.y + ey) / 2, range / 2 + 60, (e) => {
-      if (e.hp <= 0) return;
-      const t = Phaser.Math.Clamp((e.x - p.x) * Math.cos(ang) + (e.y - p.y) * Math.sin(ang), 0, range);
-      const px = p.x + Math.cos(ang) * t;
-      const py = p.y + Math.sin(ang) * t;
-      if (Math.hypot(e.x - px, e.y - py) > width + e.radius) return;
-      sys.hit(e, lv.dmg);
-    });
-    // 灼痕：沿光束留下持续伤害区域，每秒 50% 激光伤害
-    if (lv.burn && lv.burn > 0) {
-      sys.burnZones.push({
-        x: p.x,
-        y: p.y,
-        ang,
-        range,
-        width,
-        dps: lv.dmg * 0.5,
-        t: lv.burn,
-        tick: 0.25,
-        owner: sys.active ?? undefined,
-      });
-    }
-  }
-  sys.beamT = 0.2;
-  return true;
-}
-
 export function fireBoomerang(sys: WeaponsCore, lv: WeaponLevel): boolean {
   // 不索敌：始终朝玩家朝向的反方向掷出，折返时扫回身前
   const base = sys.host.facing() + Math.PI;
@@ -576,26 +584,38 @@ export function fireBoomerang(sys: WeaponsCore, lv: WeaponLevel): boolean {
 export function fireMine(sys: WeaponsCore, lv: WeaponLevel): boolean {
   const p = sys.host.playerPos();
   const count = lv.count ?? 1;
+  if (count <= 0) return false;
   const range = (lv.range ?? 120) * sys.host.areaMul();
   // 地雷爆炸半径属于 AOE：全局射程卡只按提升量的 25% 折算
   const aoe = (lv.aoe ?? 150) * circleRadiusMul(sys.host.areaMul());
   const fuse = lv.fuse ?? 1.25;
   // 连环布雷：雷数越多单雷伤害越低，按雷数线性衰减而不是逐级累乘
   const dmg = lv.dmg * mineDmgScale(count);
-  // 不索敌：在玩家周围随机取点布雷；多颗雷的圆心距按自身爆炸半径 1~3 倍随机，避免叠在一处
-  const pts = spreadMarks({
-    cx: p.x,
-    cy: p.y,
-    count,
-    gap: () => spreadGap(aoe),
-    minDist: range * 0.35,
-    maxDist: range,
-    angles: mineSpreadAngles(count),
-  });
-  for (const pt of pts) {
-    spawnMine(sys, pt.x, pt.y, dmg, aoe, fuse, lv.chainDet ?? 0);
+  const chainDet = lv.chainDet ?? 0;
+  // 第一颗雷落在「按朝向回推一秒」的身后雷体圆内，跑动时正好留在脚后
+  const first = mineSpawnPoints(
+    p.x,
+    p.y,
+    sys.host.facing(),
+    sys.host.playerSpeed(),
+    1,
+    MINE_BODY_RADIUS
+  )[0];
+  spawnMine(sys, first.x, first.y, dmg, aoe, fuse, chainDet);
+  // 其余雷按原算法在玩家周围散开：方位均分 + 抖动，圆心距按爆炸半径 1~3 倍错开
+  if (count > 1) {
+    const pts = spreadMarks({
+      cx: p.x,
+      cy: p.y,
+      count: count - 1,
+      gap: () => spreadGap(aoe),
+      minDist: range * 0.35,
+      maxDist: range,
+      angles: mineSpreadAngles(count).slice(1),
+    });
+    for (const pt of pts) spawnMine(sys, pt.x, pt.y, dmg, aoe, fuse, chainDet);
   }
-  return count > 0;
+  return true;
 }
 
 export function fireMissile(sys: WeaponsCore, lv: WeaponLevel): boolean {
@@ -614,6 +634,57 @@ export function fireMissile(sys: WeaponsCore, lv: WeaponLevel): boolean {
   proj.retarget = lv.retarget ?? 0;
   // 进化「蜂群导弹」：首个目标吃额外伤害倍率，多出的连追次数由 retarget 提供
   proj.firstHitMul = lv.firstHitMul;
+  return true;
+}
+
+/** 绞肉漩涡：在玩家脚下生成一片持续牵引 + 周期绞杀的区域 */
+export function fireVortex(sys: WeaponsCore, lv: WeaponLevel): boolean {
+  const p = sys.host.playerPos();
+  // 漩涡是圆形范围，全局射程卡按 25% 折算半径
+  const radius = lv.range * circleRadiusMul(sys.host.areaMul());
+  const dur = lv.dur ?? 1.2;
+  const tick = lv.tick ?? 0.2;
+  sys.vortices.push({
+    x: p.x,
+    y: p.y,
+    r: radius,
+    t: dur,
+    dur,
+    tick,
+    tickT: tick,
+    dmg: lv.dmg,
+    pull: lv.pull ?? 0,
+    collapse: lv.collapse ?? 0,
+    // 坍缩只来自进化「奇点」，据此切换暗核吸积盘绘制
+    singular: (lv.collapse ?? 0) > 0,
+    owner: sys.active ?? undefined,
+    spin: 0,
+  });
+  sys.host.fx.ring(p.x, p.y, radius, WEAPON_FX.vortex);
+  return true;
+}
+
+/** 破城重弩：锁定射程内生命最高的目标（通常为 Boss / 精英）射出重弩 */
+export function fireBallista(sys: WeaponsCore, lv: WeaponLevel): boolean {
+  const p = sys.host.playerPos();
+  const range = lv.range * sys.host.areaMul();
+  // 用对象持有目标，避免闭包赋值导致 TS 控制流把变量收窄成 null
+  const pick: { e: Enemy | null } = { e: null };
+  let bestHp = 0;
+  sys.host.hash().forEachNear(p.x, p.y, range, (e) => {
+    if (e.hp <= 0) return;
+    if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 > range * range) return;
+    if (e.hp <= bestHp) return;
+    bestHp = e.hp;
+    pick.e = e;
+  });
+  if (!pick.e) return false;
+  const ang = Math.atan2(pick.e.y - p.y, pick.e.x - p.x);
+  spawnProj(sys, 'ballista', ang, lv, lv.dmg, lv.pierce ?? 0, 8);
+  const proj = sys.projs[sys.projs.length - 1];
+  // 破甲：命中后让目标在一段时间内承受更多伤害
+  proj.vuln = lv.vuln ?? 0;
+  proj.vulnDur = lv.vulnDur ?? 4;
   return true;
 }
 
@@ -641,7 +712,7 @@ export function spawnMine(sys: WeaponsCore, x: number, y: number, dmg: number, a
     vy: 0,
     dmg,
     pierce: 0,
-    radius: 14,
+    radius: MINE_BODY_RADIUS,
     life: fuse,
     maxLife: fuse,
     aoe,

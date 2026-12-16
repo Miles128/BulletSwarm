@@ -8,6 +8,7 @@ import {
   loadBalanceLog,
   saveBalanceEntry,
   weaponDpsList,
+  weaponScore,
 } from './balance';
 import type { BalanceEntry, WeaponSample } from './balance';
 
@@ -17,6 +18,7 @@ const weapon = (over: Partial<WeaponSample> = {}): WeaponSample => ({
   icon: '刀',
   dmg: 1000,
   time: 100,
+  score: 4,
   ...over,
 });
 
@@ -32,20 +34,28 @@ const entry = (rate: number): BalanceEntry => ({
 
 describe('武器 DPS', () => {
   it('伤害 ÷ 使用时间，使用时间为 0 时按 1 秒兜底', () => {
-    const list = weaponDpsList([weapon(), weapon({ id: 'laser', dmg: 500, time: 0 })]);
-    const laser = list.find((w) => w.id === 'laser');
-    expect(laser?.dps).toBe(500);
+    const list = weaponDpsList([weapon(), weapon({ id: 'ballista', dmg: 500, time: 0 })]);
+    const ballista = list.find((w) => w.id === 'ballista');
+    expect(ballista?.dps).toBe(500);
     expect(list.find((w) => w.id === 'dagger')?.dps).toBe(10);
   });
 
-  it('按总伤害从高到低排序，负伤害归零', () => {
+  it('按 DPS 从高到低排序，负伤害归零', () => {
     const list = weaponDpsList([
-      weapon({ id: 'a', dmg: 100 }),
-      weapon({ id: 'b', dmg: 900 }),
+      weapon({ id: 'a', dmg: 1000, time: 100 }),
+      weapon({ id: 'b', dmg: 900, time: 10 }),
       weapon({ id: 'c', dmg: -5 }),
     ]);
+    // b 总伤害更低但 DPS 更高，仍排在第一位
     expect(list.map((w) => w.id)).toEqual(['b', 'a', 'c']);
     expect(list[2].dmg).toBe(0);
+  });
+
+  it('有效升级分数：初始 4 分，每级 +1，进化 +2', () => {
+    expect(weaponScore([0, 0, 0], false)).toBe(4);
+    expect(weaponScore([2, 1, 0], false)).toBe(7);
+    expect(weaponScore([4, 4, 4], true)).toBe(18);
+    expect(weaponScore([-1, 2], false)).toBe(6);
   });
 });
 

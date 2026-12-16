@@ -3,13 +3,13 @@ import { CURSE_PARTS, UPGRADES, WEAPON_BY_ID, WEAPONS } from './config';
 import type { UpgradeState, WeaponView } from './upgrades';
 import {
   COMPOSED_CURSES,
-  DISABLED_WEAPONS,
   availableCurses,
   buildUpgradePool,
   composeCurses,
   drawSingleOption,
   drawUpgradeOptions,
   findCurse,
+  pickCardCount,
 } from './upgrades';
 
 function state(overrides: Partial<UpgradeState> = {}): UpgradeState {
@@ -28,19 +28,56 @@ function state(overrides: Partial<UpgradeState> = {}): UpgradeState {
 const maxed = (id: string): number[] => WEAPON_BY_ID.get(id)!.tracks.map((t) => t.levels.length);
 const weapon = (id: string, tracks: number[]): WeaponView => ({ id, tracks });
 
+describe('局外多选换算候选数量', () => {
+  it('未升级时固定 4 张', () => {
+    expect(pickCardCount(0, () => 0)).toBe(4);
+    expect(pickCardCount(0, () => 0.99)).toBe(4);
+  });
+
+  it('每满 10 级折 1 张保底', () => {
+    expect(pickCardCount(1, () => 0)).toBe(5);
+    expect(pickCardCount(2, () => 0)).toBe(6);
+    expect(pickCardCount(3, () => 0)).toBe(7);
+  });
+
+  it('余数按 10% 一档折算概率', () => {
+    expect(pickCardCount(1.1, () => 0.05)).toBe(6);
+    expect(pickCardCount(1.1, () => 0.5)).toBe(5);
+    expect(pickCardCount(2.9, () => 0.85)).toBe(7);
+    expect(pickCardCount(2.9, () => 0.95)).toBe(6);
+  });
+});
+
 describe('升级卡池', () => {
-  it('初始状态包含所有未持有武器、属性与吸血', () => {
+  it('初始状态只包含威胁 0 解锁的 5 把武器', () => {
     const pool = buildUpgradePool(state());
     const kinds = pool.map((p) => p.opt.kind);
-    expect(kinds.filter((k) => k === 'new')).toHaveLength(
-      WEAPONS.filter((w) => !DISABLED_WEAPONS.has(w.id)).length
-    );
+    const unlocked = WEAPONS.filter((w) => w.unlockThreat <= 0);
+    expect(unlocked).toHaveLength(5);
+    expect(kinds.filter((k) => k === 'new')).toHaveLength(unlocked.length);
     expect(kinds.filter((k) => k === 'stat')).toHaveLength(UPGRADES.length);
     expect(kinds).toContain('leech');
     expect(kinds).toContain('rare');
     expect(kinds.every((k) => k === 'new' || k === 'stat' || k === 'leech' || k === 'rare')).toBe(
       true
     );
+  });
+
+  it('威胁每提升 1 级多解锁 1 把武器，未达门槛的武器不进入卡池', () => {
+    const newIdsAt = (threat: number): Set<string> =>
+      new Set(
+        buildUpgradePool(state({ threat }))
+          .filter((p) => p.opt.kind === 'new')
+          .map((p) => p.opt.id)
+      );
+    expect(newIdsAt(0).has('boomerang')).toBe(false);
+    expect(newIdsAt(1).has('boomerang')).toBe(true);
+    expect(newIdsAt(5).has('vortex')).toBe(false);
+    expect(newIdsAt(6).has('vortex')).toBe(true);
+    expect(newIdsAt(6).has('ballista')).toBe(false);
+    expect(newIdsAt(7).has('ballista')).toBe(true);
+    expect(newIdsAt(7).has('machinegun')).toBe(false);
+    expect(newIdsAt(8).has('machinegun')).toBe(true);
   });
 
   it('吸血 8 层封顶后不再出现，卡面显示下一层的击杀回血比例', () => {
@@ -69,13 +106,20 @@ describe('升级卡池', () => {
     expect(pool.filter((p) => p.opt.kind === 'new').some((p) => p.opt.id === def.id)).toBe(false);
   });
 
-  it('武器没有持有上限，持有 5 把后仍会出现未拥有的新武器', () => {
-    const weapons = WEAPONS.slice(0, 5).map((w) => weapon(w.id, [0, 0, 0]));
+  it('武器没有持有上限，持有初始 5 把后仍会出现未拥有的新武器', () => {
+    const weapons = WEAPONS.filter((w) => w.unlockThreat <= 0).map(
+      (w) => weapon(w.id, [0, 0, 0])
+    );
     const pool = buildUpgradePool(state({ weapons }));
     const newIds = pool.filter((p) => p.opt.kind === 'new').map((p) => p.opt.id);
-    expect(newIds.length).toBeGreaterThan(0);
-    // 已拥有的武器不会重复出现
-    expect(newIds.some((id) => weapons.some((w) => w.id === id))).toBe(false);
+    // 威胁 0 时的 5 把已全部持有，因此没有新武器卡
+    expect(newIds).toHaveLength(0);
+    // 提升威胁后同样的持有状态会解锁新武器
+    const unlocked = buildUpgradePool(state({ weapons, threat: 1 }))
+      .filter((p) => p.opt.kind === 'new')
+      .map((p) => p.opt.id);
+    expect(unlocked).toEqual(['boomerang']);
+    expect(unlocked.some((id) => weapons.some((w) => w.id === id))).toBe(false);
   });
 
   it('新武器卡开局占总权重 25%，按指数（半衰期 50 秒）衰减到 3% 下限', () => {
@@ -121,7 +165,7 @@ describe('升级卡池', () => {
   });
 
   it('池为空时用恢复卡补足 4 张', () => {
-    const weapons = WEAPONS.filter((w) => !DISABLED_WEAPONS.has(w.id)).map((w) =>
+    const weapons = WEAPONS.map((w) =>
       weapon(w.id, maxed(w.id))
     );
     const statStacks = new Map(UPGRADES.map((u) => [u.id, u.max]));
@@ -151,7 +195,7 @@ describe('升级抽卡', () => {
 
   it('四张卡里没有武器相关卡时，用剩余武器卡保底替换一张', () => {
     // 除飞刀外全部满级：没有新武器卡，只剩飞刀三条未满的轨
-    const owned = WEAPONS.filter((w) => !DISABLED_WEAPONS.has(w.id) && w.id !== 'dagger').map((w) =>
+    const owned = WEAPONS.filter((w) => w.id !== 'dagger').map((w) =>
       weapon(w.id, maxed(w.id))
     );
     const picks = drawUpgradeOptions(

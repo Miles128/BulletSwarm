@@ -10,10 +10,11 @@ import { createRunState } from '../game/runState';
 import type { MetaProgress, RunResult } from '../game/meta';
 import { recordRun } from '../game/meta';
 import { metaBonusTotals } from '../game/metaUpgrades';
-import { analyzeRun, averageKillRate, loadBalanceLog, saveBalanceEntry } from '../game/balance';
+import { analyzeRun, averageKillRate, loadBalanceLog, saveBalanceEntry, weaponScore } from '../game/balance';
 import { ultimateUnlocked } from '../game/ultimates';
 import { BASE_HP, CD_MUL_FLOOR, REVIVE_HEAL, REVIVE_IFRAME, REVIVE_MAX } from '../game/constants';
-import { reviveCost, startCardDraws } from '../game/rules';
+import { reviveCost, startCardDraws, threatLevel, characterStats } from '../game/rules';
+import { threatUnlocks } from '../game/threatUnlocks';
 import { sfx } from '../audio/sfx';
 import type { Ui } from '../ui/ui';
 
@@ -83,23 +84,27 @@ function resetRunState(host: RunFlowHost): void {
 function applyRunSetup(host: RunFlowHost): void {
   const run = host.getRun();
   const meta = host.getMeta();
-  // 角色差异：初始武器 + 被动属性
+  // 角色差异：初始武器 + 被动属性；跨局威胁等级再按效应分放大正收益
   const ch = (CHARACTER_BY_ID.get(host.getCharacterId()) ?? CHARACTERS[0]) as CharacterDef;
+  const stats = characterStats(ch, run.threat);
   const bonus = metaBonusTotals(meta);
-  run.speedMul = ch.speedMul * (1 + bonus.speed);
+  run.speedMul = stats.speedMul * (1 + bonus.speed);
   // 坚韧与角色被动叠乘，留 0.1 下限防止数据误配成负伤害
-  run.playerDmgTakenMul = Math.max(0.1, ch.dmgTakenMul * (1 - bonus.dmgTaken));
-  run.maxHp = Math.round(BASE_HP * ch.hpMul * (1 + bonus.hp));
+  run.playerDmgTakenMul = Math.max(0.1, stats.dmgTakenMul * (1 - bonus.dmgTaken));
+  run.maxHp = Math.round(BASE_HP * stats.hpMul * (1 + bonus.hp));
   run.hp = run.maxHp;
   run.metaRegen = bonus.regen;
-  run.critChance = 0.2 + ch.critAdd;
-  run.cdMul = Math.max(CD_MUL_FLOOR, ch.cdMul * (1 - bonus.cd));
-  run.dmgMul = ch.dmgMul;
-  run.regenStacks = ch.regen;
+  run.critChance = 0.2 + stats.critAdd;
+  run.cdMul = Math.max(CD_MUL_FLOOR, stats.cdMul * (1 - bonus.cd));
+  run.dmgMul = stats.dmgMul;
+  run.regenStacks = stats.regen;
+  run.weaponMods = stats.weaponMods;
   run.metaDmgMul = 1 + bonus.dmg;
   run.xpMul *= 1 + bonus.xp;
   run.undyingCharges = Math.round(bonus.revive);
-  run.pickFiveChance = Math.min(1, bonus.pick5);
+  run.pickBonus = bonus.pick5;
+  // 局外「鉴宝」：非首领宝物掉率 +1%/级，与威胁的 -4%/级 形成对冲
+  run.dropMul = 1 + bonus.loot;
 
   // 属性面板的对比基准：角色被动结算完成后的初始值
   run.baseStats.dmgMul = run.dmgMul;
@@ -111,7 +116,7 @@ function applyRunSetup(host: RunFlowHost): void {
   run.baseStats.maxHp = run.maxHp;
   run.baseStats.regen = run.regenStacks;
   // 减伤基准取角色被动值，让局外「坚韧」与局内护甲卡一起计入面板减免比例
-  run.baseStats.dmgTakenMul = ch.dmgTakenMul;
+  run.baseStats.dmgTakenMul = stats.dmgTakenMul;
 
   host.player.setPosition(0, 0).setVisible(true).setAlpha(1).clearTint().setRotation(0);
   host.hostScene.cameras.main.centerOn(0, 0);
@@ -322,6 +327,7 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
         name: w.evoName ?? w.def.name,
         dmg: w.dealt,
         time: w.time,
+        score: weaponScore(w.trackLv, !!w.evo),
       })),
     },
     history
@@ -335,39 +341,52 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
     weapons: report.weapons,
     advices: report.advices,
   });
-  host.ui.showGameOver(
-    {
-      time: run.elapsed,
-      kills: run.kills,
-      coins: run.coins,
-      level: run.level,
-      maxCombo: run.bestCombo,
-      bossKills: host.enemySystem.bossKills,
-      victory,
-      /** 已经杀掉第 3 只首领（结算过或之后继续挑战）都算通关 */
-      cleared: run.reachedVictory,
-      settled,
-      weapons: report.weapons,
-      killRate: report.killRate,
-      killTimeline: report.killTimeline,
-      advices: report.advices,
-      recorded: log.length,
-      avgKillRate: averageKillRate(log),
-      // 方案 A：本局剩余金币的 50% 结转进钱包
-      carry,
-      wallet: meta.wallet,
-      threatGain,
-      threatPoints: meta.threatPoints,
-    },
-    () => {
-      resetRun(host);
-      host.setRunning(true);
-      announceThreat(host);
-    },
-    // 局内实时解锁的成就同样计入本局「新成就」汇总
-    [...host.getLiveUnlocked(), ...unlocked].map((a) =>
-      a.reward > 0 ? `${a.name} +${a.reward.toLocaleString('zh-CN')}` : a.name
-    ),
-    () => host.quitToMenu()
+  const prevThreatLevel = threatLevel(prevThreat);
+  const nextThreatLevel = threatLevel(meta.threatPoints);
+  const restart = () => {
+    resetRun(host);
+    host.setRunning(true);
+    announceThreat(host);
+  };
+  // 局内实时解锁的成就同样计入本局「新成就」汇总
+  const achievements = [...host.getLiveUnlocked(), ...unlocked].map((a) =>
+    a.reward > 0 ? `${a.name} +${a.reward.toLocaleString('zh-CN')}` : a.name
   );
+  const summary = {
+    time: run.elapsed,
+    kills: run.kills,
+    coins: run.coins,
+    level: run.level,
+    maxCombo: run.bestCombo,
+    bossKills: host.enemySystem.bossKills,
+    victory,
+    /** 已经杀掉第 3 只首领（结算过或之后继续挑战）都算通关 */
+    cleared: run.reachedVictory,
+    settled,
+    weapons: report.weapons,
+    killRate: report.killRate,
+    killTimeline: report.killTimeline,
+    advices: report.advices,
+    recorded: log.length,
+    avgKillRate: averageKillRate(log),
+    // 方案 A：本局剩余金币的 50% 结转进钱包
+    carry,
+    wallet: meta.wallet,
+    threatGain,
+    threatPoints: meta.threatPoints,
+    threatLevelFrom: prevThreatLevel,
+  };
+  // 威胁升级：先播升级动画并列出解锁内容，再进入结算页
+  if (nextThreatLevel > prevThreatLevel) {
+    host.ui.showThreatUp(
+      {
+        from: prevThreatLevel,
+        to: nextThreatLevel,
+        groups: threatUnlocks(prevThreatLevel, nextThreatLevel),
+      },
+      () => host.ui.showGameOver(summary, restart, achievements, () => host.quitToMenu())
+    );
+    return;
+  }
+  host.ui.showGameOver(summary, restart, achievements, () => host.quitToMenu());
 }

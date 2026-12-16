@@ -138,9 +138,6 @@ export function findCurse(id: string): CurseDef | undefined {
   return COMPOSED_CURSES.find((c) => c.id === id);
 }
 
-/** 已关闭的武器：保留数据与代码，仅不再进入升级 / 开局卡池 */
-export const DISABLED_WEAPONS: ReadonlySet<string> = new Set(['sword', 'laser']);
-
 /** 每把武器一条升级轨一张卡；三张合计权重 2.16（旧值 0.6 的 1.2 倍） */
 const TRACK_WEIGHT = 0.72;
 
@@ -219,7 +216,10 @@ export function buildUpgradePool(state: UpgradeState, includeNewWeapons = true):
   // 新武器：按目标占比反推每张卡权重，后期不会被升级轨与属性卡稀释到几乎不可见
   if (includeNewWeapons) {
     const owned = new Set(state.weapons.map((w) => w.id));
-    const candidates = WEAPONS.filter((def) => !owned.has(def.id) && !DISABLED_WEAPONS.has(def.id));
+    // 新武器按跨局威胁等级解锁：初始 5 把，每提升 1 级威胁再解锁 1 把
+    const candidates = WEAPONS.filter(
+      (def) => !owned.has(def.id) && def.unlockThreat <= state.threat
+    );
     if (candidates.length > 0) {
       const base = pool.reduce((n, p) => n + p.w, 0);
       const share = newWeaponShare(state.elapsed);
@@ -293,6 +293,18 @@ function healOption(index: number): UpgradeOption {
 /** 每次升级提供的候选卡数量 */
 export const OPTION_COUNT = 4;
 
+/**
+ * 局外「多选」换算本次升级的候选数量：
+ * 每级 10% 概率多 1 张，满 10 级折成 1 张保底。
+ * 10 级 = 保底 5 张，11 级 = 5 张 + 10% 概率 6 张，20 级 = 6 张，30 级 = 7 张。
+ */
+export function pickCardCount(bonus: number, roll: () => number = Math.random): number {
+  const levels = Math.max(0, bonus);
+  const whole = Math.floor(levels);
+  const frac = levels - whole;
+  return OPTION_COUNT + whole + (frac > 0 && roll() < frac ? 1 : 0);
+}
+
 /** 掉落卡牌抽到诅咒的概率 */
 export const INSTANT_CURSE_CHANCE = 0.05;
 
@@ -344,7 +356,7 @@ export function drawSingleOption(
   return pool.length > 0 ? takeWeighted(pool, roll) : healOption(0);
 }
 
-/** 抽取不重复的升级卡（默认 4 张，局外「多选」可抽 5 张），并按概率混入诅咒 */
+/** 抽取不重复的升级卡（默认 4 张，局外「多选」最多 7 张），并按概率混入诅咒 */
 export function drawUpgradeOptions(
   state: UpgradeState,
   roll: () => number = Math.random,

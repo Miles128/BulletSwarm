@@ -20,6 +20,11 @@ const LEVEL_NUMERIC_KEYS = [
   'arc',
   'width',
   'fuse',
+  'dur',
+  'tick',
+  'pull',
+  'vuln',
+  'vulnDur',
 ] as const;
 
 /** 升级轨与进化效果里的数值字段（同一套词汇，武器升级与满级特效共用） */
@@ -40,7 +45,6 @@ const EFFECT_NUMERIC_KEYS = [
   'chainKillAdd',
   'burstAdd',
   'echoAdd',
-  'burnAdd',
   'secondHitAdd',
   'catchCdMul',
   'chainDetAdd',
@@ -54,6 +58,10 @@ const EFFECT_NUMERIC_KEYS = [
   'homing',
   'echoExtraAdd',
   'firstHitMul',
+  'pullMul',
+  'collapseAdd',
+  'vulnAdd',
+  'vulnDur',
 ] as const;
 
 /** 必须为正倍率的字段 */
@@ -70,6 +78,7 @@ const RATE_KEYS: readonly string[] = [
   'fuseMul',
   'spinMul',
   'firstHitMul',
+  'pullMul',
 ];
 
 /** 必须为非负整数的字段 */

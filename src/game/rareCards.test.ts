@@ -8,7 +8,7 @@ import {
   rareAvailable,
   rareWeight,
 } from './rareCards';
-import { DISABLED_WEAPONS, buildUpgradePool } from './upgrades';
+import { buildUpgradePool } from './upgrades';
 import type { UpgradeState } from './upgrades';
 
 const card = (id: string) => {
@@ -18,7 +18,7 @@ const card = (id: string) => {
 };
 
 const state = (overrides: Partial<UpgradeState> = {}): UpgradeState => ({
-  weapons: WEAPONS.filter((w) => !DISABLED_WEAPONS.has(w.id)).map((w) => ({
+  weapons: WEAPONS.map((w) => ({
     id: w.id,
     tracks: w.tracks.map(() => 0),
   })),

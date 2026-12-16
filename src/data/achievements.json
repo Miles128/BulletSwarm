@@ -416,46 +416,6 @@
     ]
   },
   {
-    "id": "super_sword",
-    "name": "破军",
-    "desc": "跨局累计将巨剑进阶为超级版",
-    "icon": "破",
-    "category": "evolution",
-    "tier": "bronze",
-    "metric": "weaponEvolveCount",
-    "goal": 1,
-    "reward": 1000,
-    "weaponId": "sword",
-    "levels": [
-      { "name": "巨剑初成", "goal": 1, "reward": 1000 },
-      { "name": "巨剑精通", "goal": 5, "reward": 2000 },
-      { "name": "巨剑大成", "goal": 15, "reward": 3000 },
-      { "name": "巨剑宗师", "goal": 30, "reward": 4000 },
-      { "name": "巨剑化境", "goal": 50, "reward": 5000 },
-      { "name": "巨剑神话", "goal": 80, "reward": 6000 }
-    ]
-  },
-  {
-    "id": "super_laser",
-    "name": "湮灭光束",
-    "desc": "跨局累计将穿刺激光进阶为超级版",
-    "icon": "湮",
-    "category": "evolution",
-    "tier": "bronze",
-    "metric": "weaponEvolveCount",
-    "goal": 1,
-    "reward": 1000,
-    "weaponId": "laser",
-    "levels": [
-      { "name": "激光初成", "goal": 1, "reward": 1000 },
-      { "name": "激光精通", "goal": 5, "reward": 2000 },
-      { "name": "激光大成", "goal": 15, "reward": 3000 },
-      { "name": "激光宗师", "goal": 30, "reward": 4000 },
-      { "name": "激光化境", "goal": 50, "reward": 5000 },
-      { "name": "激光神话", "goal": 80, "reward": 6000 }
-    ]
-  },
-  {
     "id": "super_boomerang",
     "name": "刃轮回旋",
     "desc": "跨局累计将回旋镖进阶为超级版",

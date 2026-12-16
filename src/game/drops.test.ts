@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { DropBody } from './drops';
 import {
   COIN_SPLIT_THRESHOLD,
+  chestHitChance,
   coinDropPlan,
   dropChanceMul,
+  rollChest,
   specialDrops,
   stepDrop,
 } from './drops';
@@ -61,14 +63,16 @@ describe('掉落物运动', () => {
 });
 
 describe('掉落构成', () => {
-  it('宝箱虫必掉 3 件：首件固定宝石，后两件独立抽取', () => {
+  it('宝箱虫必掉 4 件：首件固定宝石 + 固定宝箱 + 两次独立抽取', () => {
     expect(specialDrops('treasure', seq([0.1, 0.2])).map((d) => d.kind)).toEqual([
       'gem',
+      'chest',
       'gem',
       'gem',
     ]);
     expect(specialDrops('treasure', seq([0.5, 0.5])).map((d) => d.kind)).toEqual([
       'gem',
+      'chest',
       'coins',
       'coins',
     ]);
@@ -80,7 +84,7 @@ describe('掉落构成', () => {
       'gem',
       'gem',
       'coins',
-      'card',
+      'chest',
       'draw',
     ]);
   });
@@ -98,6 +102,46 @@ describe('掉落构成', () => {
     expect(specialDrops('treasure', seq([0.7]), 10)).toEqual([]);
     // 首领不受威胁影响
     expect(specialDrops('boss', () => 0.99, 10)).toHaveLength(6);
+  });
+});
+
+describe('抽奖宝箱', () => {
+  it('抽中概率按开箱次数减半，首箱必中', () => {
+    expect(chestHitChance(0)).toBe(1);
+    expect(chestHitChance(1)).toBe(0.5);
+    expect(chestHitChance(2)).toBe(0.25);
+    expect(chestHitChance(3)).toBe(0.125);
+  });
+
+  it('8% 分支直接给属性卡，不再抽卡', () => {
+    expect(rollChest(0, seq([0.05]))).toEqual({ upgrade: true, cards: 0 });
+  });
+
+  it('首箱非属性分支必定抽中', () => {
+    expect(rollChest(0, seq([0.5, 0.5, 0.1]))).toEqual({ upgrade: false, cards: 1 });
+    expect(rollChest(0, seq([0.5, 0.5, 0.8]))).toEqual({ upgrade: false, cards: 2 });
+    expect(rollChest(0, seq([0.5, 0.5, 0.97]))).toEqual({ upgrade: false, cards: 3 });
+  });
+
+  it('第二箱起按 50% 递减，落空返回 0 张', () => {
+    expect(rollChest(1, seq([0.5, 0.49, 0.1]))).toEqual({ upgrade: false, cards: 1 });
+    expect(rollChest(1, seq([0.5, 0.5]))).toEqual({ upgrade: false, cards: 0 });
+    expect(rollChest(2, seq([0.5, 0.3]))).toEqual({ upgrade: false, cards: 0 });
+  });
+
+  it('宝箱掉率随怪物档位提高，精英另计', () => {
+    // 普通宝物判定落空，但宝箱判定命中（0.0004 < 0.0005）
+    expect(specialDrops('slime', seq([0.009, 0.0004]), 0)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
+    expect(specialDrops('elite', seq([0.5, 0.03]), 0)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
+  });
+
+  it('鉴宝的掉率倍率同时作用于普通宝物与宝箱，首领不变', () => {
+    // 0.015 超过基准总掉率 0.008，乘 2 后才命中
+    expect(specialDrops('slime', seq([0.015, 0.1, 0.5]), 0, 2)).toHaveLength(1);
+    expect(specialDrops('slime', seq([0.015, 0.1, 0.5]), 0, 1)).toHaveLength(0);
+    // 精英：普通宝物判定落空（0.7 > 0.6），宝箱判定命中（0.05 < 0.084）
+    expect(specialDrops('elite', seq([0.7, 0.05]), 0, 2)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
+    expect(specialDrops('boss', Math.random, 0, 2)).toHaveLength(6);
   });
 });
 

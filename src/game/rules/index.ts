@@ -7,3 +7,4 @@ export * from './evolution';
 export * from './progression';
 export * from './spawn';
 export * from './boss';
+export * from './characters';

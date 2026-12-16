@@ -2,6 +2,7 @@ import { META_UPGRADE_BY_ID, META_UPGRADES } from './config';
 import { saveMeta } from './meta';
 import type { MetaProgress } from './meta';
 import type { MetaStat, MetaUpgradeDef } from './types';
+import { OPTION_COUNT } from './upgrades';
 
 /**
  * 局外金币升级：默认价格 = baseCost × growth ^ 当前等级；
@@ -53,6 +54,7 @@ export function metaBonusTotals(meta: MetaProgress): MetaBonus {
     pick5: 0,
     regen: 0,
     dmgTaken: 0,
+    loot: 0,
   };
   for (const def of META_UPGRADES) {
     const lv = metaLevel(meta, def.id);
@@ -85,11 +87,19 @@ export function metaStatText(stat: MetaStat, sum: number, lv: number): string {
       return `累计 开局抽卡 ${Math.floor(lv / 10)} 张 + ${(lv % 10) * 10}% 概率`;
     case 'revive':
       return `累计 每局免死 ${Math.round(sum)} 次`;
-    case 'pick5':
-      return `累计 五选一概率 +${pct}%`;
+    case 'pick5': {
+      // 每 10 级折 1 张保底，余数按 10% 一档折算概率
+      const cards = OPTION_COUNT + Math.floor(lv / 10);
+      const chance = (lv % 10) * 10;
+      return chance > 0
+        ? `累计 升级 ${cards} 选一 + ${chance}% 概率多 1 张`
+        : `累计 升级 ${cards} 选一`;
+    }
     case 'regen':
       return `累计 每 4 秒回复 ${Math.round(sum * 100) / 100} 点生命`;
     case 'dmgTaken':
       return `累计 受伤 −${pct}%`;
+    case 'loot':
+      return `累计 宝物掉率 +${pct}%`;
   }
 }

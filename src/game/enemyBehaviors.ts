@@ -3,6 +3,7 @@ import { AFFIX_BY_ID, ENEMY_BY_ID } from './config';
 import type { AffixDef, EnemyDef, EnemyKind, HuntConfig, RangedConfig } from './types';
 import type { BossHazard, Enemy } from './entities';
 import { rangedPressure, spawnTuning, turnToward } from './rules';
+import { SLOW_TINT } from './tables/weaponVisuals';
 import { ZAP_FX_TIME } from './enemyDraw';
 import { sfx } from '../audio/sfx';
 import type { EnemyHost } from './enemies';
@@ -396,8 +397,12 @@ function countSlag(sys: BehaviorCore, ): number {
   return n;
 }
 
-/** 受击 / 蓄力闪烁结束后恢复本体配色：带词缀的精英保持词缀染色 */
+/** 受击 / 蓄力闪烁结束后恢复本体配色：冰霜减速优先压成冰蓝，否则保留词缀染色 */
 export function restoreTint(_sys: BehaviorCore, e: Enemy): void {
+  if (e.slowUntil > 0) {
+    e.spr.setTint(SLOW_TINT);
+    return;
+  }
   const affix = e.affix ? AFFIX_BY_ID.get(e.affix) : undefined;
   if (affix) e.spr.setTint(affix.color);
   else e.spr.clearTint();

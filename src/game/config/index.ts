@@ -104,6 +104,10 @@ const WEAPON_IDS = new Set<string>(WEAPONS.map((w) => w.id));
 
 for (const c of CHARACTERS) {
   if (!WEAPON_IDS.has(c.weapon)) fail(`characters[${c.id}].weapon`, `引用了不存在的武器 ${c.weapon}`);
+  // 角色专属倍率必须指向真实武器，否则会静默失效
+  for (const id of Object.keys(c.weaponMods ?? {})) {
+    if (!WEAPON_IDS.has(id)) fail(`characters[${c.id}].weaponMods`, `引用了不存在的武器 ${id}`);
+  }
 }
 for (const e of EVOLUTIONS) {
   if (!WEAPON_IDS.has(e.weaponId)) {

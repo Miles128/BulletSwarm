@@ -17,6 +17,7 @@ import {
   lifestealHeal,
   lifestealKillHeal,
   rollDamage,
+  vulnDamageMul,
 } from '../game/rules';
 import { createRunState } from '../game/runState';
 import type { RunState } from '../game/runState';
@@ -37,7 +38,7 @@ import {
   ultimateUnlocked,
   upgradeUltimateCd,
 } from '../game/ultimates';
-import { weaponDpsList } from '../game/balance';
+import { weaponDpsList, weaponScore } from '../game/balance';
 import {
   THEMES,
   THEME_BY_ID,
@@ -71,6 +72,7 @@ import {
   gainXp as cardsGainXp,
   levelUp as cardsLevelUp,
   openStartPick as cardsOpenStartPick,
+  openChest as cardsOpenChest,
   queueExtraPick as cardsQueueExtraPick,
   statRows as cardsStatRows,
   updateMeters as cardsUpdateMeters,
@@ -92,7 +94,6 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   /** 背景远层：只铺大色块与极少点缀，按相机 0.35 倍速滚动做纵深 */
   private bgFar!: Phaser.GameObjects.TileSprite;
   private lightning!: Phaser.GameObjects.Graphics;
-  private arcGfx!: Phaser.GameObjects.Graphics;
   weapons!: WeaponsSystem;
   /** 敌人与刷怪系统（对象池 / Boss / 事件波 / 血条 / 空间哈希） */
   enemySystem!: EnemySystem;
@@ -191,7 +192,6 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
 
     this.player = this.add.image(0, 0, this.tex('player')).setDepth(10);
     this.lightning = this.add.graphics().setDepth(30);
-    this.arcGfx = this.add.graphics().setDepth(30);
 
     // 画面缩放按设置里的偏好：相机 zoom 只改渲染比例，世界坐标与判定不受影响
     this.cameras.main.setZoom(this.viewZoom);
@@ -361,6 +361,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       tex: (key) => this.tex(key),
       blendMode: () => this.blendMode(),
       playerPos: () => ({ x: this.player.x, y: this.player.y }),
+      playerSpeed: () => BASE_SPEED * this.run.speedMul * this.playerCtl.ultMoveSpeedMul(),
       hash: () => this.enemySystem.hash,
       fx: this.fx,
       dealDamage: (e, base) => this.dealDamage(e, base),
@@ -371,6 +372,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       },
       areaMul: () => this.run.areaMul,
       cdMul: () => this.run.cdMul * this.playerCtl.ultAttackIntervalMul(),
+      weaponMod: (id) => this.run.weaponMods[id],
       bonusPierce: () => this.run.bonusPierce,
       now: () => this.time.now,
     });
@@ -380,7 +382,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       run: () => this.run,
       fx: this.fx,
       gainXp: (n) => cardsGainXp(this, n),
-      applyInstantCard: () => cardsApplyInstantCard(this),
+      openChest: () => cardsOpenChest(this),
       queueExtraPick: () => cardsQueueExtraPick(this),
       applyStatUpgrade: (up, fromCard) => cardsApplyStatUpgrade(this, up, fromCard),
       updateHud: () => this.updateHud(),
@@ -409,6 +411,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
         name: w.evoName ?? w.def.name,
         dmg: w.dealt,
         time: w.time,
+        score: weaponScore(w.trackLv, !!w.evo),
       }))
     );
     this.ui.showPause(
@@ -577,7 +580,6 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
 
   clearRunLayers(): void {
     this.lightning.clear();
-    this.arcGfx.clear();
   }
 
   clearTouchInput(): void {
@@ -717,8 +719,10 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
 
   private dealDamage(e: Enemy, base: number, color: number = WEAPON_FX.damage, fxK = 1): number {
     if (e.hp <= 0) return 0;
+    // 破甲减益：命中目标处于减益期时按倍率放大本次伤害
+    const vulnMul = vulnDamageMul(e.vulnMul, e.vulnUntil, this.time.now);
     // 局外「锋刃」走独立倍率，不参与局内增伤卡的加成展示
-    const { dmg, crit } = rollDamage(base * this.run.metaDmgMul, {
+    const { dmg, crit } = rollDamage(base * this.run.metaDmgMul * vulnMul, {
       dmgBonus: this.run.dmgMul - 1,
       critChance: this.run.critChance,
       critMult: this.run.critMult,
@@ -917,7 +921,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   // 特效表现层见 src/game/fx.ts
   private updateEffects(dt: number): void {
     this.fx.update(dt);
-    this.weapons.draw(this.lightning, this.arcGfx, dt);
+    this.weapons.draw(this.lightning, dt);
     this.aura.update(dt, this.player.x, this.player.y, this.run.level);
 
     const cam = this.cameras.main;

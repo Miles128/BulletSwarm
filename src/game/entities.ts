@@ -78,6 +78,9 @@ export interface Enemy {
   twinSpr?: Phaser.GameObjects.Image;
   /** 幻影合击：前摇锁定的幻影坐标，释放时从这些点齐射 */
   phantomPts: Array<{ x: number; y: number }>;
+  /** 破甲减益：受到伤害的倍率（1 表示无减益）与到期毫秒时间戳 */
+  vulnMul: number;
+  vulnUntil: number;
 }
 
 /** 敌方弹体：缓慢直线飞行，命中玩家或超时后回收 */
@@ -212,6 +215,32 @@ export interface Proj {
   baseTex: string;
   /** 进化无人机：拖尾加倍、额外撒金色星火，让金色尾迹更醒目 */
   evoTrail?: boolean;
+  /** 破城重弩：命中后施加的破甲比例（0.2 = 受到伤害 +20%）与持续秒数 */
+  vuln?: number;
+  vulnDur?: number;
+}
+
+/** 绞肉漩涡：持续时间内牵引并周期性绞杀范围内的敌人 */
+export interface VortexZone {
+  x: number;
+  y: number;
+  r: number;
+  /** 剩余持续时间（秒） */
+  t: number;
+  dur: number;
+  /** 两次伤害结算的间隔与倒计时（秒） */
+  tick: number;
+  tickT: number;
+  dmg: number;
+  /** 牵引速度（像素 / 秒） */
+  pull: number;
+  /** 结束坍缩补的伤害比例（0 表示不坍缩） */
+  collapse: number;
+  /** 奇点进化：绘制为暗核吸积盘，与基础漩涡区分 */
+  singular: boolean;
+  owner?: WeaponState;
+  /** 螺旋绘制相位（弧度） */
+  spin: number;
 }
 
 /** 金币掉落：与经验合并成同一件物品，拾取时同时结算金币与经验 */
@@ -229,7 +258,7 @@ export interface CoinDrop {
   t: number;
 }
 
-/** 怪物宝物：回血 / 属性宝石 / 额外金币 / 即时卡牌 / 额外抽卡机会 */
+/** 怪物宝物：回血 / 属性宝石 / 额外金币 / 抽奖宝箱 / 额外抽卡机会 */
 export interface Pickup {
   spr: Phaser.GameObjects.Image;
   kind: PickupKind;

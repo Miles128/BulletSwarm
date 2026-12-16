@@ -1,7 +1,7 @@
 import { BASE_HP } from './constants';
 import { emptyRareEffects } from './rareCards';
 import { threatLevel, threatScaling, nextXp } from './rules';
-import type { RareEffects } from './types';
+import type { RareEffects, WeaponMod } from './types';
 
 /** 属性面板的对比基准：角色被动结算完成后的初始值 */
 export interface RunBaseStats {
@@ -123,8 +123,14 @@ export interface RunState {
   metaDmgMul: number;
   undyingCharges: number;
   reviveCount: number;
-  /** 局外「多选」：抽卡变成五选一的概率（0 - 1） */
-  pickFiveChance: number;
+  /** 局外「多选」：升级候选卡的加成档位（每 1 点 = 多 1 张保底，小数部分为多 1 张的概率） */
+  pickBonus: number;
+  /** 本局已开过的抽奖宝箱数量：决定本次抽中概率 0.5^n（第 1 次必中） */
+  chestOpened: number;
+  /** 局外「鉴宝」：非首领宝物掉率倍率（1 + 0.01 × 等级），首领固定掉落不吃 */
+  dropMul: number;
+  /** 角色对单把武器的专属倍率：键为武器 id，空对象表示无 */
+  weaponMods: Record<string, WeaponMod>;
 
   /** 本局装备的大招 id：空字符串表示未装备 */
   ultId: string;
@@ -244,7 +250,10 @@ export function createRunState(threatPoints: number): RunState {
     metaDmgMul: 1,
     undyingCharges: 0,
     reviveCount: 0,
-    pickFiveChance: 0,
+    pickBonus: 0,
+    chestOpened: 0,
+    dropMul: 1,
+    weaponMods: {},
 
     ultId: '',
     ultCd: 0,

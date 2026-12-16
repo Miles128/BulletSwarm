@@ -1,8 +1,14 @@
 import Phaser from 'phaser';
-import type { Enemy, Proj, WeaponState } from './entities';
-import type { WeaponImplId, WeaponLevel } from './types';
+import type { Enemy, Proj, VortexZone, WeaponState } from './entities';
+import type { WeaponImplId, WeaponLevel, WeaponMod } from './types';
 import { EVOLUTION_BY_WEAPON, WEAPONS } from './config';
-import { damageFxIntensity, homingTargetWins, resolveWeapon, trackLevelSum } from './rules';
+import {
+  damageFxIntensity,
+  homingTargetWins,
+  resolveWeapon,
+  trackLevelSum,
+  vortexPullScale,
+} from './rules';
 import { EVO_LEVELS_REQUIRED } from './constants';
 import { WEAPON_FX } from './theme';
 import { EVO_GOLD, WEAPON_EVO_COLOR, WEAPON_HIT_COLOR } from './tables/weaponVisuals';
@@ -12,22 +18,25 @@ import type { SpatialHash } from './spatial';
 import { sfx } from '../audio/sfx';
 import {
   LIGHTNING_FX_TIME,
+  aoeDamage,
+  fireBallista,
   fireBoomerang,
   fireChain,
   fireDagger,
   fireFireball,
   fireFrost,
   frostPulse,
-  fireLaser,
+  fireMachineGun,
   fireMine,
   fireMissile,
   fireSpread,
-  fireSword,
+  fireVortex,
   attackBurst,
   chainMines,
   chargeBonus,
   explodeFire,
   explodeMine,
+  impactBallista,
   updateDrone,
   updateOrbit,
 } from './weaponsFire';
@@ -45,9 +54,23 @@ export interface FrostEcho {
   owner?: WeaponState;
 }
 
+/** 爆炸抛射物：火星 / 钢片 / 冰晶，生成时定好方向与速度，绘制期按时间推位移 */
+export interface BurstPart {
+  /** 抛射方向（弧度） */
+  ang: number;
+  /** 初速（像素 / 秒） */
+  sp: number;
+  /** 尺寸（像素） */
+  size: number;
+  /** 起飞延迟（秒） */
+  delay: number;
+  /** 自转速度（弧度 / 秒） */
+  spin: number;
+}
+
 /** 一次性 AOE 形状：只影响视觉，伤害半径由 explode 系列方法结算 */
 export interface BurstFx {
-  kind: 'fire' | 'mine' | 'volt' | 'frost' | 'frostEcho';
+  kind: 'fire' | 'mine' | 'volt' | 'frost' | 'frostEcho' | 'pierce';
   x: number;
   y: number;
   r: number;
@@ -56,22 +79,12 @@ export interface BurstFx {
   max: number;
   /** 电弧放射折线：生成时固定，避免逐帧随机抖动变成噪点 */
   paths?: { x: number; y: number }[][];
-}
-
-/** 激光灼痕：沿光束留下持续伤害区域，按固定间隔结算 */
-export interface BurnZone {
-  x: number;
-  y: number;
-  ang: number;
-  range: number;
-  width: number;
-  /** 每秒伤害 */
-  dps: number;
-  /** 剩余持续时间 */
-  t: number;
-  /** 距下次结算的倒计时 */
-  tick: number;
-  owner?: WeaponState;
+  /** 有向冲击（重弩凿击痕）的方向弧度 */
+  ang?: number;
+  /** 径向抛射的碎片：只向外飞散，不带重力与向上偏置 */
+  parts?: BurstPart[];
+  /** 覆盖主色（火球进化后的强调色） */
+  color?: number;
 }
 
 /** 武器系统依赖：场景注入玩家位置、空间索引、伤害结算与全局属性倍率 */
@@ -82,6 +95,8 @@ export interface WeaponsHost {
   blendMode: () => Phaser.BlendModes;
   /** 玩家当前位置（武器以玩家为原点开火） */
   playerPos: () => { x: number; y: number };
+  /** 玩家当前移动速度（像素 / 秒）：布雷按朝向回推一秒前的位置 */
+  playerSpeed: () => number;
   /** 当前帧重建后的空间哈希 */
   hash: () => SpatialHash<Enemy>;
   /** 表现层 */
@@ -96,6 +111,8 @@ export interface WeaponsHost {
   /** 全局属性倍率 */
   areaMul: () => number;
   cdMul: () => number;
+  /** 角色对单把武器的专属倍率：只作用于该武器，缺省返回 undefined */
+  weaponMod: (id: string) => WeaponMod | undefined;
   bonusPierce: () => number;
   /** 毫秒时间戳 */
   now: () => number;
@@ -106,9 +123,7 @@ export interface WeaponsHost {
  */
 
 /** 直接结算范围 / 射线伤害、不生成投射物的武器：开火时在玩家身边补一圈火花 */
-const DIRECT_HIT_WEAPONS = new Set(['chain', 'frost', 'sword', 'laser']);
-
-/** 闪电特效持续时间（秒）：比激光 / 挥砍更长，让连锁路径读得出来 */
+const DIRECT_HIT_WEAPONS = new Set(['chain', 'frost']);
 
 /** 把折线每段再插两个抖动点，生成锯齿电弧；jitter 越大越噼啪 */
 function jitterPath(pts: { x: number; y: number }[], jitter: number): { x: number; y: number }[] {
@@ -145,7 +160,7 @@ function strokePolyline(
 }
 
 /**
- * 玩家武器系统：拥有武器状态、投射物对象池与激光 / 闪电 / 挥砍特效计时。
+ * 玩家武器系统：拥有武器状态、投射物对象池与闪电 / AOE 特效计时。
  * 所有数值来自 src/data/weapons.json，行为与拆分前完全一致。
  */
 export class WeaponsSystem implements WeaponsCore {
@@ -157,15 +172,12 @@ export class WeaponsSystem implements WeaponsCore {
   /** 分叉闪电：链尾发散的多条电弧，与主电弧共用寿命 */
   lightningForks: { x: number; y: number }[][] = [];
   lightningT = 0;
-  beams: { x1: number; y1: number; x2: number; y2: number }[] = [];
-  beamT = 0;
-  arcT = 0;
-  arcData = { r: 0, a0: 0, a1: 0 };
   /** 一次性 AOE 形状：用 Graphics 绘制，避免每次爆炸新建贴图与 tween */
   readonly bursts: BurstFx[] = [];
-  /** 冰霜回响与激光灼痕：低频状态，用数组持有即可 */
+  /** 冰霜回响：低频状态，用数组持有即可 */
   readonly frostEcho: FrostEcho[] = [];
-  readonly burnZones: BurnZone[] = [];
+  /** 绞肉漩涡：持续牵引 + 周期绞杀的区域 */
+  readonly vortices: VortexZone[] = [];
   /** 当前伤害归属的武器：所有命中都经 hit() 累计到它身上 */
   active: WeaponState | null = null;
   /** 帧序号：环形刀刃用它区分同一段接触与新一次刀锋扫击 */
@@ -184,11 +196,12 @@ export class WeaponsSystem implements WeaponsCore {
     fireball: (_w, lv) => fireFireball(this, lv),
     chain: (_w, lv) => fireChain(this, lv),
     frost: (_w, lv) => fireFrost(this, lv),
-    sword: (_w, lv) => fireSword(this, lv),
-    laser: (_w, lv) => fireLaser(this, lv),
     boomerang: (_w, lv) => fireBoomerang(this, lv),
     mine: (_w, lv) => fireMine(this, lv),
     missile: (_w, lv) => fireMissile(this, lv),
+    vortex: (_w, lv) => fireVortex(this, lv),
+    ballista: (_w, lv) => fireBallista(this, lv),
+    machinegun: (_w, lv) => fireMachineGun(this, lv),
     // 持续型武器在 updateWeapons() 内驱动，没有单次开火
     orbit: () => false,
     drone: () => false,
@@ -234,7 +247,7 @@ export class WeaponsSystem implements WeaponsCore {
     const state: WeaponState = {
       def,
       trackLv: def.tracks.map(() => 0),
-      cur: def.base,
+      cur: this.scaled(def.id, def.base),
       timer: 0.25,
       angle: 0,
       blades: [],
@@ -273,8 +286,15 @@ export class WeaponsSystem implements WeaponsCore {
 
   /** 轨道等级 + 进化效果落到当前数值，环绕武器同步刀片数量 */
   private refresh(w: WeaponState): void {
-    w.cur = resolveWeapon(w.def, w.trackLv, w.evo);
+    w.cur = this.scaled(w.def.id, resolveWeapon(w.def, w.trackLv, w.evo));
     if (w.def.id === 'orbit') this.syncBlades(w, w.cur.count ?? 2);
+  }
+
+  /** 角色对单把武器的专属倍率：数值解析后叠乘，升级轨与进化自动继承 */
+  private scaled(id: string, lv: WeaponLevel): WeaponLevel {
+    const mod = this.host.weaponMod(id);
+    if (!mod) return lv;
+    return { ...lv, dmg: lv.dmg * (mod.dmgMul ?? 1), cd: lv.cd * (mod.cdMul ?? 1) };
   }
 
   /** 重开一局：投射物回池、刀片销毁、武器与特效计时清空 */
@@ -286,13 +306,9 @@ export class WeaponsSystem implements WeaponsCore {
     this.lightningPts.length = 0;
     this.lightningForks.length = 0;
     this.lightningT = 0;
-    this.beams.length = 0;
-    this.beamT = 0;
-    this.arcT = 0;
-    this.arcData = { r: 0, a0: 0, a1: 0 };
     this.bursts.length = 0;
     this.frostEcho.length = 0;
-    this.burnZones.length = 0;
+    this.vortices.length = 0;
     this.active = null;
   }
 
@@ -309,9 +325,57 @@ export class WeaponsSystem implements WeaponsCore {
   update(dt: number): void {
     this.frameSeq += 1;
     this.updateEchoes(dt);
-    this.updateBurn(dt);
+    this.updateVortices(dt);
     this.updateWeapons(dt);
     this.updateProjectiles(dt);
+  }
+
+  /** 绞肉漩涡：每帧牵引范围内敌人，并按固定间隔结算绞杀伤害 */
+  private updateVortices(dt: number): void {
+    for (let i = this.vortices.length - 1; i >= 0; i--) {
+      const z = this.vortices[i];
+      z.t -= dt;
+      z.spin += dt * 7;
+      z.tickT -= dt;
+      const hitTick = z.tickT <= 0;
+      if (hitTick) z.tickT += z.tick;
+      this.active = z.owner ?? null;
+      this.host.hash().forEachNear(z.x, z.y, z.r + 80, (e) => {
+        if (e.hp <= 0) return;
+        const dx = z.x - e.x;
+        const dy = z.y - e.y;
+        const d = Math.hypot(dx, dy);
+        if (d > z.r + e.radius) return;
+        // 牵引：首领免疫、精英半速，把怪逐步卷向中心
+        const pullScale = vortexPullScale(e.kind, e.bossNo);
+        if (pullScale > 0 && d > 6) {
+          const step = Math.min(z.pull * pullScale * dt, d - 4);
+          e.x += (dx / d) * step;
+          e.y += (dy / d) * step;
+        }
+        if (hitTick) this.hit(e, z.dmg);
+      });
+      if (z.t <= 0) {
+        // 进化「奇点」：消散瞬间坍缩，对残留范围内的敌人补一次大伤害
+        if (z.collapse > 0) {
+          this.active = z.owner ?? null;
+          aoeDamage(this, z.x, z.y, z.r, z.dmg * z.collapse);
+          // 坍缩爆发：径向火花代替硬圆环
+          for (let s = 0; s < 10; s++) {
+            const a = (s / 10) * Math.PI * 2;
+            this.host.fx.spark(
+              z.x + Math.cos(a) * z.r * 0.55,
+              z.y + Math.sin(a) * z.r * 0.55,
+              s % 2 === 0 ? WEAPON_FX.vortexHi : WEAPON_FX.vortex,
+              1.1,
+              0.26
+            );
+          }
+        }
+        this.vortices.splice(i, 1);
+      }
+    }
+    this.active = null;
   }
 
   /** 冰霜回响：延迟到点后在原位置再爆一次 */
@@ -327,39 +391,8 @@ export class WeaponsSystem implements WeaponsCore {
     this.active = null;
   }
 
-  /** 激光灼痕：按 0.25 秒一跳结算路径范围伤害 */
-  private updateBurn(dt: number): void {
-    for (let i = this.burnZones.length - 1; i >= 0; i--) {
-      const z = this.burnZones[i];
-      z.t -= dt;
-      z.tick -= dt;
-      if (z.tick <= 0) {
-        z.tick += 0.25;
-        this.active = z.owner ?? null;
-        this.burnTick(z);
-      }
-      if (z.t <= 0) this.burnZones.splice(i, 1);
-    }
-    this.active = null;
-  }
-
-  private burnTick(z: BurnZone): void {
-    const cos = Math.cos(z.ang);
-    const sin = Math.sin(z.ang);
-    const cx = z.x + cos * (z.range / 2);
-    const cy = z.y + sin * (z.range / 2);
-    this.host.hash().forEachNear(cx, cy, z.range / 2 + 60, (e) => {
-      if (e.hp <= 0) return;
-      const t = Phaser.Math.Clamp((e.x - z.x) * cos + (e.y - z.y) * sin, 0, z.range);
-      const px = z.x + cos * t;
-      const py = z.y + sin * t;
-      if (Math.hypot(e.x - px, e.y - py) > z.width + e.radius) return;
-      this.hit(e, z.dps * 0.25);
-    });
-  }
-
-  /** 激光 / 闪电 / 挥砍光弧 / AOE 形状的逐帧绘制 */
-  draw(gfx: Phaser.GameObjects.Graphics, arcGfx: Phaser.GameObjects.Graphics, dt: number): void {
+  /** 闪电 / AOE 形状的逐帧绘制 */
+  draw(gfx: Phaser.GameObjects.Graphics, dt: number): void {
     gfx.clear();
     // 一次性 AOE 形状：火团 / 十字 / 电弧，各自跑独立寿命
     for (let i = this.bursts.length - 1; i >= 0; i--) {
@@ -384,15 +417,37 @@ export class WeaponsSystem implements WeaponsCore {
         gfx.strokePath();
       }
     }
-    if (this.beamT > 0) {
-      this.beamT -= dt;
-      const ba = Math.max(0, this.beamT / 0.2);
-      // 青绿三光柱：外圈扩散、中段主色、核心高亮，形成可读的呼吸感
-      for (const b of this.beams) {
-        gfx.lineStyle(26, 0x2ee6a8, ba * 0.16).lineBetween(b.x1, b.y1, b.x2, b.y2);
-        gfx.lineStyle(11, 0x5cffe8, ba * 0.42).lineBetween(b.x1, b.y1, b.x2, b.y2);
-        gfx.lineStyle(4, 0xffffff, ba).lineBetween(b.x1, b.y1, b.x2, b.y2);
+    // 绞肉漩涡：内部柔光 + 旋入碎屑 + 三条螺旋臂，外缘不描硬圈
+    for (const z of this.vortices) {
+      const fade = Math.min(1, (z.t / z.dur) * 2.4);
+      // 进化「奇点」换成暗核吸积盘，一眼能看出与基础漩涡不同
+      if (z.singular) {
+        this.drawSingularity(gfx, z, fade);
+        continue;
       }
+      this.softGlow(gfx, z.x, z.y, z.r, WEAPON_FX.vortex, fade * 0.18);
+      this.softHalo(gfx, z.x, z.y, z.r, z.r * 0.3, WEAPON_FX.vortex, fade * 0.68);
+      // 旋入碎屑：位置由自身相位推导，逐帧不新建对象
+      for (let s = 0; s < 12; s++) {
+        const ph = (z.spin * 0.14 + s / 12) % 1;
+        const a = z.spin * 0.6 + (s * Math.PI * 2) / 12 + ph * 2.4;
+        const rr = z.r * (1 - ph * 0.82);
+        gfx.fillStyle(s % 3 === 0 ? WEAPON_FX.vortexHi : WEAPON_FX.vortex, fade * (1 - ph) * 0.9);
+        gfx.fillCircle(z.x + Math.cos(a) * rr, z.y + Math.sin(a) * rr, 2.6 + ph * 4.4);
+      }
+      for (let arm = 0; arm < 3; arm++) {
+        const a0 = z.spin + (arm * Math.PI * 2) / 3;
+        for (let seg = 0; seg < 3; seg++) {
+          const rr = z.r * (0.24 + seg * 0.26);
+          const wide = 5 - seg * 1.2;
+          gfx.lineStyle(wide, seg === 2 ? WEAPON_FX.vortexHi : WEAPON_FX.vortex, fade * (0.78 - seg * 0.14));
+          gfx.beginPath();
+          gfx.arc(z.x, z.y, rr, a0 + seg * 0.5, a0 + seg * 0.5 + 1.1);
+          gfx.strokePath();
+        }
+      }
+      // 中心亮核：被撕碎的吸力中心
+      this.softGlow(gfx, z.x, z.y, z.r * 0.2, WEAPON_FX.vortexHi, fade * 0.5);
     }
     if (this.lightningT > 0) {
       this.lightningT -= dt;
@@ -422,40 +477,25 @@ export class WeaponsSystem implements WeaponsCore {
         strokePolyline(gfx, path, 3.5, 0xe8dcff, alpha * 0.75);
       }
     }
-
-    arcGfx.clear();
-    if (this.arcT > 0) {
-      this.arcT -= dt;
-      const alpha = Math.max(0, this.arcT / 0.14);
-      const p = this.host.playerPos();
-      const ar = this.arcData.r * 0.8;
-      // 先铺一层大范围光晕，再叠一道高亮刃光，让挥砍在密集怪群里也读得出来
-      arcGfx.lineStyle(26, 0xffd166, alpha * 0.25);
-      arcGfx.beginPath();
-      arcGfx.arc(p.x, p.y, ar, this.arcData.a0, this.arcData.a1);
-      arcGfx.strokePath();
-      arcGfx.lineStyle(12, 0xffffff, alpha * 0.9);
-      arcGfx.beginPath();
-      arcGfx.arc(p.x, p.y, ar, this.arcData.a0, this.arcData.a1);
-      arcGfx.strokePath();
-    }
   }
 
   /** 绘制一次性 AOE 形状：火团 / 十字冲击 / 电弧 / 冰晶 / 分裂小火点 */
   private drawBurst(gfx: Phaser.GameObjects.Graphics, b: BurstFx, k: number): void {
     const grow = 1 - k;
     if (b.kind === 'fire') {
-      const r = b.r * (0.4 + 0.6 * grow);
-      gfx.fillStyle(WEAPON_FX.fire, k * 0.32);
-      gfx.fillCircle(b.x, b.y, r * 0.72);
-      gfx.lineStyle(5, WEAPON_FX.fire, k * 0.45);
-      gfx.strokeCircle(b.x, b.y, r);
-      gfx.lineStyle(2.5, WEAPON_FX.fireHi, k * 0.85);
-      gfx.strokeCircle(b.x, b.y, r * 0.86);
+      const r = b.r * (0.45 + 0.55 * grow);
+      const base = b.color ?? WEAPON_FX.fire;
+      // 只有一条柔边火带（对应真实爆炸半径）+ 中心火团，不叠第二层硬环
+      this.softHalo(gfx, b.x, b.y, r, r * 0.34, base, k * 0.9);
+      this.softGlow(gfx, b.x, b.y, r * 0.82, base, k * 0.42);
+      this.softGlow(gfx, b.x, b.y, r * 0.4, WEAPON_FX.fireHi, k * 0.95);
+      this.drawShards(gfx, b, 'fire');
       return;
     }
     if (b.kind === 'mine') {
       const len = b.r * (0.35 + 0.65 * grow);
+      // 柔边钢环铺底，让范围可读但不出现硬边圆圈
+      this.softHalo(gfx, b.x, b.y, b.r * (0.45 + 0.55 * grow), b.r * 0.22, WEAPON_FX.mineSteel, k * 0.55);
       gfx.lineStyle(Math.max(3, 16 * k), WEAPON_FX.mineSteel, k * 0.85);
       gfx.lineBetween(b.x, b.y - len, b.x, b.y + len);
       gfx.lineBetween(b.x - len, b.y, b.x + len, b.y);
@@ -469,19 +509,15 @@ export class WeaponsSystem implements WeaponsCore {
           b.y + Math.sin(a) * len * 0.92
         );
       }
-      gfx.fillStyle(WEAPON_FX.mineCore, k * 0.55);
-      gfx.fillCircle(b.x, b.y, 4 + b.r * 0.1 * k);
+      this.drawShards(gfx, b, 'mine');
       return;
     }
     if (b.kind === 'frost' || b.kind === 'frostEcho') {
-      const echo = b.kind === 'frostEcho';
-      // 主脉冲向外扩张，回响向内收缩，同一套冰晶素材反向运动
-      const r = echo ? b.r * (1 - 0.35 * grow) : b.r * (0.55 + 0.45 * grow);
-      gfx.lineStyle(echo ? 2 : 3, echo ? WEAPON_FX.frostHi : WEAPON_FX.frost, k * 0.55);
-      gfx.strokeCircle(b.x, b.y, r);
-      this.drawIceShards(gfx, b, r, k, echo, grow);
-      gfx.fillStyle(WEAPON_FX.frostHi, k * 0.35);
-      gfx.fillCircle(b.x, b.y, r * (echo ? 0.12 : 0.18));
+      this.drawFrostNova(gfx, b, k);
+      return;
+    }
+    if (b.kind === 'pierce') {
+      this.drawPierceBurst(gfx, b, k);
       return;
     }
     if (!b.paths) return;
@@ -492,33 +528,221 @@ export class WeaponsSystem implements WeaponsCore {
     gfx.fillCircle(b.x, b.y, 3 + 8 * k);
   }
 
-  /** 冰晶碎片：主脉冲从内向外炸开，回响从外向内收，用运动方向区分二者 */
-  private drawIceShards(
+  /** 径向柔光团：由外向内叠同心圆，中心最亮、边缘自然消失，没有硬边 */
+  private softGlow(
     gfx: Phaser.GameObjects.Graphics,
-    b: BurstFx,
+    x: number,
+    y: number,
     r: number,
-    alpha: number,
-    echo: boolean,
-    grow: number
+    color: number,
+    alpha: number
   ): void {
-    const spin = (b.max - b.t) * (echo ? -1.2 : 1.4);
-    for (let i = 0; i < 12; i++) {
-      const a = spin + (i / 12) * Math.PI * 2;
-      const d = echo ? r * (1.05 - 0.55 * grow) : r * (0.5 + 0.55 * grow);
-      const s = r * 0.055;
+    if (r <= 1) return;
+    const layers = 7;
+    gfx.fillStyle(color, alpha / layers);
+    for (let i = 0; i < layers; i++) {
+      gfx.fillCircle(x, y, r * (1 - (i / layers) * 0.84));
+    }
+  }
+
+  /** 柔边光带：在半径 r 附近叠一组钟形透明度的同心圆环，边界完全羽化 */
+  private softHalo(
+    gfx: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    r: number,
+    width: number,
+    color: number,
+    alpha: number
+  ): void {
+    const layers = 7;
+    for (let i = 0; i < layers; i++) {
+      const t = i / (layers - 1);
+      const w = Math.sin(Math.PI * t);
+      if (w <= 0.02) continue;
+      gfx.lineStyle(Math.max(1, width * (0.45 + 0.55 * w)), color, (alpha * w) / 3.4);
+      gfx.strokeCircle(x, y, Math.max(1, r - width + width * 2 * t));
+    }
+  }
+
+  /**
+   * 奇点：暗核 + 高亮视界环 + 倾斜吸积盘 + 向内坍缩的引力流线。
+   * 与基础漩涡的青绿螺旋拉开差异：光被「吞掉」，中心不再有亮核。
+   */
+  private drawSingularity(gfx: Phaser.GameObjects.Graphics, z: VortexZone, fade: number): void {
+    // 外圈引力雾：青绿柔光向外散开，衬出中间的暗核
+    this.softGlow(gfx, z.x, z.y, z.r, WEAPON_FX.vortex, fade * 0.14);
+    // 倾斜吸积盘：内外两圈反向旋转的椭圆轨，用压扁比例伪造俯视视角
+    const cosT = Math.cos(0.55);
+    const sinT = Math.sin(0.55);
+    for (let ring = 0; ring < 2; ring++) {
+      const rr = z.r * (0.58 + ring * 0.2);
+      const dir = ring === 0 ? 1 : -1;
+      const a0 = z.spin * (1.1 + ring * 0.7) * dir;
+      gfx.lineStyle(
+        ring === 0 ? 5 : 2.5,
+        ring === 0 ? WEAPON_FX.vortex : WEAPON_FX.vortexHi,
+        fade * (ring === 0 ? 0.5 : 0.8)
+      );
+      gfx.beginPath();
+      for (let i = 0; i <= 26; i++) {
+        const a = a0 + (i / 26) * Math.PI * 2;
+        const ex = Math.cos(a) * rr;
+        const ey = Math.sin(a) * rr * 0.38;
+        const px = z.x + ex * cosT - ey * sinT;
+        const py = z.y + ex * sinT + ey * cosT;
+        if (i === 0) gfx.moveTo(px, py);
+        else gfx.lineTo(px, py);
+      }
+      gfx.strokePath();
+    }
+    // 引力流线：外侧短划向内收，越靠内越亮，读作正在被吸进去
+    for (let i = 0; i < 14; i++) {
+      const ph = (z.spin * 0.22 + i / 14) % 1;
+      const a = z.spin * 0.5 + (i * Math.PI * 2) / 14;
+      const r1 = z.r * (0.96 - ph * 0.6);
+      const r0 = r1 + z.r * (0.16 + ph * 0.12);
+      gfx.lineStyle(
+        2.4 - ph * 1.2,
+        i % 4 === 0 ? WEAPON_FX.vortexHi : WEAPON_FX.vortex,
+        fade * (0.22 + ph * 0.6)
+      );
+      gfx.lineBetween(
+        z.x + Math.cos(a) * r0,
+        z.y + Math.sin(a) * r0,
+        z.x + Math.cos(a) * r1,
+        z.y + Math.sin(a) * r1
+      );
+    }
+    // 事件视界：暗核压住所有光，边缘只留一道细亮环
+    gfx.fillStyle(0x0a0616, fade * 0.92);
+    gfx.fillCircle(z.x, z.y, z.r * 0.3);
+    gfx.lineStyle(3, WEAPON_FX.vortexHi, fade * 0.85);
+    gfx.strokeCircle(z.x, z.y, z.r * 0.32);
+    // 核心余晖：被吞掉的光在中心留一点微亮
+    this.softGlow(gfx, z.x, z.y, z.r * 0.14, WEAPON_FX.vortexHi, fade * 0.3);
+  }
+
+  /** 爆炸抛射物：火球画拖尾火星，地雷画旋转钢片，冰霜画六角冰晶 */
+  private drawShards(gfx: Phaser.GameObjects.Graphics, b: BurstFx, style: 'fire' | 'mine' | 'frost'): void {
+    const parts = b.parts;
+    if (!parts) return;
+    const elapsed = b.max - b.t;
+    for (const p of parts) {
+      const at = elapsed - p.delay;
+      if (at <= 0) continue;
+      const life = Math.max(0.05, b.max - p.delay);
+      const kk = Math.min(1, at / life);
+      // 减速位移：速度随时间快速衰减，碎屑不会一路飞到屏幕外
+      const d = p.sp * at * (1 - 0.45 * kk);
+      const nx = Math.cos(p.ang);
+      const ny = Math.sin(p.ang);
+      const x = b.x + nx * d;
+      const y = b.y + ny * d;
+      const alpha = (1 - kk) * 0.95;
+      if (style === 'fire') {
+        gfx.lineStyle(Math.max(1, p.size * 0.45), kk < 0.5 ? WEAPON_FX.fireHi : WEAPON_FX.fire, alpha);
+        gfx.lineBetween(x, y, x - nx * p.size * 2.4, y - ny * p.size * 2.4);
+        continue;
+      }
+      if (style === 'mine') {
+        const spin = p.spin * at;
+        const dx = Math.cos(spin);
+        const dy = Math.sin(spin);
+        const w = p.size * 0.32;
+        gfx.fillStyle(kk < 0.5 ? WEAPON_FX.mineAccent : WEAPON_FX.mineSteel, alpha);
+        gfx.fillPoints(
+          [
+            { x: x + dx * p.size - dy * w, y: y + dy * p.size + dx * w },
+            { x: x + dx * p.size + dy * w, y: y + dy * p.size - dx * w },
+            { x: x - dx * p.size + dy * w, y: y - dy * p.size - dx * w },
+            { x: x - dx * p.size - dy * w, y: y - dy * p.size + dx * w },
+          ],
+          true
+        );
+        continue;
+      }
+      // 冰晶：六角小晶片
+      gfx.lineStyle(Math.max(1, p.size * 0.3), kk < 0.55 ? WEAPON_FX.frostHi : WEAPON_FX.frost, alpha);
+      for (let i = 0; i < 3; i++) {
+        const a = p.spin * at + (i / 3) * Math.PI;
+        gfx.lineBetween(
+          x + Math.cos(a) * p.size,
+          y + Math.sin(a) * p.size,
+          x - Math.cos(a) * p.size,
+          y - Math.sin(a) * p.size
+        );
+      }
+    }
+  }
+
+  /**
+   * 冰霜新星：冰面柔光铺底 + 一条柔边冰环 + 六角雪花 + 抛射冰晶。
+   * 主脉冲向外扩张、回响向内收缩；只有一条光带（=真实半径），边界靠多层圆环羽化，不描硬边。
+   */
+  private drawFrostNova(gfx: Phaser.GameObjects.Graphics, b: BurstFx, k: number): void {
+    const echo = b.kind === 'frostEcho';
+    const grow = 1 - k;
+    const r = echo ? b.r * (1 - 0.35 * grow) : b.r * (0.45 + 0.55 * grow);
+    // 冰面：极淡冷蓝铺满范围，边缘自然消失
+    this.softGlow(gfx, b.x, b.y, r, WEAPON_FX.frostField, k * (echo ? 0.08 : 0.12));
+    // 唯一一条柔边冰带
+    this.softHalo(gfx, b.x, b.y, r, r * 0.26, WEAPON_FX.frost, k * 0.9);
+    // 雪花：六主枝 + 侧枝，主脉冲放大旋转、回响反向收缩
+    const spin = (b.max - b.t) * (echo ? -1.5 : 1.1);
+    this.drawSnowflake(gfx, b.x, b.y, r * (echo ? 0.66 : 0.42 + 0.3 * grow), spin, k * 0.8);
+    // 中心冰核
+    this.softGlow(gfx, b.x, b.y, r * (echo ? 0.16 : 0.24), WEAPON_FX.frostHi, k * 0.9);
+    this.drawShards(gfx, b, 'frost');
+  }
+
+  /** 雪花：六条主枝，每枝两侧两根侧枝，越靠外越短 */
+  private drawSnowflake(
+    gfx: Phaser.GameObjects.Graphics,
+    x: number,
+    y: number,
+    r: number,
+    spin: number,
+    alpha: number
+  ): void {
+    const core = Math.max(1.5, r * 0.04);
+    for (let i = 0; i < 6; i++) {
+      const a = spin + (i / 6) * Math.PI * 2;
       const nx = Math.cos(a);
       const ny = Math.sin(a);
-      const cx = b.x + nx * d;
-      const cy = b.y + ny * d;
-      gfx.fillStyle(i % 2 === 0 ? WEAPON_FX.frostHi : WEAPON_FX.frost, alpha * 0.8);
-      gfx.beginPath();
-      gfx.moveTo(cx + nx * s, cy + ny * s);
-      gfx.lineTo(cx - ny * s * 0.55, cy + nx * s * 0.55);
-      gfx.lineTo(cx - nx * s, cy - ny * s);
-      gfx.lineTo(cx + ny * s * 0.55, cy - nx * s * 0.55);
-      gfx.closePath();
-      gfx.fillPath();
+      gfx.lineStyle(core, WEAPON_FX.frostHi, alpha);
+      gfx.lineBetween(x, y, x + nx * r, y + ny * r);
+      for (const side of [-1, 1]) {
+        const ba = a + side * 0.62;
+        const bx = Math.cos(ba);
+        const by = Math.sin(ba);
+        for (const f of [0.45, 0.72]) {
+          const px = x + nx * r * f;
+          const py = y + ny * r * f;
+          const len = r * (0.34 - f * 0.2);
+          gfx.lineStyle(Math.max(1, core * 0.7), WEAPON_FX.frost, alpha);
+          gfx.lineBetween(px, py, px + bx * len, py + by * len);
+        }
+      }
     }
+  }
+
+  /** 破城重弩命中：沿箭矢方向拉出一道钢青凿击痕 + 金属碎屑，不铺圆环 */
+  private drawPierceBurst(gfx: Phaser.GameObjects.Graphics, b: BurstFx, k: number): void {
+    const ang = b.ang ?? 0;
+    const nx = Math.cos(ang);
+    const ny = Math.sin(ang);
+    const len = b.r * (1.15 - 0.55 * (1 - k));
+    const spread = 0.45;
+    for (const side of [-1, 1]) {
+      const a = ang + side * spread;
+      gfx.lineStyle(9, WEAPON_HIT_COLOR.ballista, k * 0.35);
+      gfx.lineBetween(b.x - Math.cos(a) * len * 0.55, b.y - Math.sin(a) * len * 0.55, b.x + Math.cos(a) * len, b.y + Math.sin(a) * len);
+    }
+    gfx.lineStyle(7, WEAPON_FX.ballistaHi, k * 0.55);
+    gfx.lineBetween(b.x - nx * len * 0.5, b.y - ny * len * 0.5, b.x + nx * len, b.y + ny * len);
+    gfx.lineStyle(2.5, 0xffffff, k * 0.8);
+    gfx.lineBetween(b.x - nx * len * 0.3, b.y - ny * len * 0.3, b.x + nx * len * 0.7, b.y + ny * len * 0.7);
   }
 
   syncBlades(w: WeaponState, count: number): void {
@@ -735,7 +959,14 @@ export class WeaponsSystem implements WeaponsCore {
       // 进化「蜂群导弹」：首个目标吃额外伤害倍率
       const firstMul = p.firstHitUsed ? 1 : (p.firstHitMul ?? 1);
       p.firstHitUsed = true;
+      // 破城重弩：命中沿弹道补一道钢青凿击痕，和爆炸类武器区分开
+      if (p.baseTex === 'ballista') impactBallista(this, p.x, p.y, Math.atan2(p.vy, p.vx));
       this.hit(e, p.dmg * chargeBonus(this, p) * firstMul);
+      // 破城重弩：命中后施加破甲减益，刷新持续时间但不叠加
+      if (p.vuln && p.vuln > 0) {
+        e.vulnMul = 1 + p.vuln;
+        e.vulnUntil = this.host.now() + (p.vulnDur ?? 4) * 1000;
+      }
       // 连追：命中后不消失，直接转向下一个目标（Boss 优先）
       if ((p.retarget ?? 0) > 0) {
         const next = this.homingTarget(p.x, p.y, 360, p.hit);

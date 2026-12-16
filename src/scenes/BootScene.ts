@@ -13,12 +13,14 @@ const STICKER_HALO = [
   'elite',
   'dagger',
   'bullet',
+  'mgbullet',
   'shuriken',
   'drone',
   'droneevo',
   'droneshot',
   'droneevoshot',
   'missile',
+  'ballista',
   'fireball',
   'blade',
   'boomerang',
@@ -39,7 +41,7 @@ const STICKER_HALO = [
   'medkit',
   'gem',
   'shard',
-  'card',
+  'chest',
   'coinbag',
   'ticket',
 ];
@@ -246,6 +248,14 @@ export default class BootScene extends Phaser.Scene {
     g.lineStyle(1.5, w.outline, 1).strokePoints(bulletPts, true, true);
     make('bullet', 12, 12);
 
+    // 机枪曳光弹：细长金橙弹体 + 白热弹芯，朝右生成，按飞行方向旋转
+    g.fillStyle(w.mg, 0.22).fillRoundedRect(0, 2, 18, 6, 3);
+    g.fillStyle(w.mg, 1).fillRoundedRect(2, 3, 13, 4, 2);
+    g.lineStyle(1.3, w.outline, 1).strokeRoundedRect(2, 3, 13, 4, 2);
+    g.fillStyle(w.mgHi, 1).fillTriangle(16, 2, 20, 5, 16, 8);
+    g.fillStyle(w.mgHi, 0.95).fillRect(5, 4.2, 6, 1.4);
+    make('mgbullet', 20, 10);
+
     // 散射飞镖：珊瑚四角镖
     const shurikenPts = points([
       [12, 1],
@@ -301,6 +311,16 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(w.missileHi, 1).fillTriangle(21, 2, 26, 7, 21, 12);
     g.fillStyle(w.outline, 1).fillTriangle(3, 4, 0, 1, 0, 7);
     make('missile', 28, 14);
+
+    // 破城重弩：粗重弩箭，钢灰箭身 + 淡金箭头，朝右生成
+    g.fillStyle(w.ballistaHi, 0.18).fillRoundedRect(2, 3, 34, 6, 3);
+    g.fillStyle(w.ballista, 1).fillRoundedRect(4, 4, 26, 4, 2);
+    g.lineStyle(1.5, w.outline, 1).strokeRoundedRect(4, 4, 26, 4, 2);
+    g.fillStyle(w.ballistaHi, 1).fillTriangle(30, 1, 40, 6, 30, 11);
+    g.lineStyle(1.5, w.outline, 1).strokeTriangle(30, 1, 40, 6, 30, 11);
+    g.fillStyle(w.outline, 1).fillTriangle(4, 4, 0, 1, 0, 9);
+    g.fillStyle(w.ballistaHi, 0.9).fillRect(8, 2, 5, 1.5);
+    make('ballista', 40, 12);
 
     // 火球
     g.fillStyle(w.fire, 0.22).fillCircle(12, 12, 11);
@@ -725,27 +745,14 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(p.shardHi, 1).fillRect(11, 8, 3, 10).fillRect(8, 11, 9, 4);
     make('shard', 26, 26);
 
-    // 升级卡牌：圆角卡面 + 中央星标
-    g.fillStyle(p.coinHi, 1).fillRoundedRect(3, 2, 20, 22, 5);
-    g.lineStyle(2.5, p.outline, 1).strokeRoundedRect(3, 2, 20, 22, 5);
-    g.fillStyle(p.coin, 1).fillRoundedRect(6.5, 6, 13, 15, 3);
-    g.fillStyle(p.coinHi, 1).fillPoints(
-      points([
-        [13, 7.5],
-        [14.41, 11.06],
-        [18.23, 11.3],
-        [15.28, 13.74],
-        [16.23, 17.45],
-        [13, 15.4],
-        [9.77, 17.45],
-        [10.72, 13.74],
-        [7.77, 11.3],
-        [11.59, 11.06],
-      ]),
-      true,
-      true
-    );
-    make('card', 26, 26);
+    // 抽奖宝箱：箱体 + 盖子 + 锁扣，比升级卡牌更「重」的轮廓
+    g.fillStyle(p.coin, 1).fillRoundedRect(2, 9, 22, 14, 4);
+    g.fillStyle(p.coinHi, 1).fillRoundedRect(2, 3.5, 22, 9, 4);
+    g.fillStyle(p.coinHi, 1).fillRect(5, 5, 16, 2);
+    g.lineStyle(2, p.outline, 1).lineBetween(2.5, 11, 23.5, 11);
+    g.fillStyle(p.outline, 1).fillRoundedRect(10.5, 9.5, 5, 7, 2);
+    g.lineStyle(2.5, p.outline, 1).strokeRoundedRect(2, 3, 22, 20, 5);
+    make('chest', 26, 26);
 
     // 命中火花：四角星（会被 tint 成主题彩纸色）
     const sparkPts = points([

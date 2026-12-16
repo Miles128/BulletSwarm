@@ -214,7 +214,6 @@ export interface DropWeights {
   heal: number;
   gem: number;
   coin: number;
-  card: number;
   draw: number;
 }
 
@@ -225,37 +224,47 @@ export interface DropWeights {
 export const LEVEL_DROP_RATE: readonly number[] = [0.008, 0.014, 0.022, 0.035];
 
 /**
- * 各等级的条件掉落权重：宝石按 75% 折算后，其余四类等比补足到 100。
- * Lv1 回血 31.3 / 宝石 37.5 / 金币 22.5 / 卡牌 7.5 / 抽卡 1.2
- * Lv2 回血 27.5 / 宝石 37.5 / 金币 22.5 / 卡牌 10 / 抽卡 2.5
- * Lv3 回血 22.5 / 宝石 37.5 / 金币 20 / 卡牌 15 / 抽卡 5
- * Lv4 回血 18.5 / 宝石 36 / 金币 17.2 / 卡牌 19.7 / 抽卡 8.6
+ * 各等级的条件掉落权重：即时卡牌改为独立的抽奖宝箱掉率后，
+ * 剩余四类按原比例等比补足到 100（回血 / 宝石 / 金币 / 抽卡）。
+ * Lv1 33.8 / 40.5 / 24.3 / 1.3；Lv2 30.6 / 41.7 / 25.0 / 2.8
+ * Lv3 26.5 / 44.1 / 23.5 / 5.9；Lv4 23.0 / 44.8 / 21.4 / 10.7
  */
 export const LEVEL_DROP_WEIGHTS: readonly DropWeights[] = [
-  { heal: 31.3, gem: 37.5, coin: 22.5, card: 7.5, draw: 1.2 },
-  { heal: 27.5, gem: 37.5, coin: 22.5, card: 10, draw: 2.5 },
-  { heal: 22.5, gem: 37.5, coin: 20, card: 15, draw: 5 },
-  { heal: 18.5, gem: 36, coin: 17.2, card: 19.7, draw: 8.6 },
+  { heal: 33.8, gem: 40.5, coin: 24.3, draw: 1.3 },
+  { heal: 30.6, gem: 41.7, coin: 25.0, draw: 2.8 },
+  { heal: 26.5, gem: 44.1, coin: 23.5, draw: 5.9 },
+  { heal: 23.0, gem: 44.8, coin: 21.4, draw: 10.7 },
 ];
 
 /** 精英（任意怪的精英变体）固定掉率与条件权重 */
 export const ELITE_DROP_RATE = 0.3;
 export const ELITE_DROP_WEIGHTS: DropWeights = {
-  heal: 24.1,
-  gem: 33.8,
-  coin: 18.1,
-  card: 16.9,
-  draw: 7.1,
+  heal: 29.0,
+  gem: 40.7,
+  coin: 21.8,
+  draw: 8.5,
 };
 
 /** 宝箱虫额外两件的条件权重（第 1 件固定宝石，因此回血为 0） */
 export const TREASURE_DROP_WEIGHTS: DropWeights = {
   heal: 0,
-  gem: 30,
-  coin: 46.7,
-  card: 17.5,
-  draw: 5.8,
+  gem: 36.4,
+  coin: 56.6,
+  draw: 7.0,
 };
+
+/**
+ * 抽奖宝箱：独立于权重表的低概率掉落，按普通怪掉落等级 1-4。
+ * 小怪 0.05%，等级越高略升；精英另计，宝箱虫与首领固定各给 1 个。
+ */
+export const CHEST_DROP_RATE: readonly number[] = [0.0005, 0.0012, 0.0028, 0.0058];
+export const ELITE_CHEST_RATE = 0.042;
+/** 宝箱里有 8% 直接给一张局内属性卡，其余按「抽中」判定给 1-3 张升级卡 */
+export const CHEST_UPGRADE_CHANCE = 0.08;
+/** 第 n 次开箱的抽中概率：0.5^n（本局第 1 次必中） */
+export const CHEST_HIT_DECAY = 0.5;
+/** 抽中后的张数权重：1 / 2 / 3 张 */
+export const CHEST_CARD_WEIGHTS: readonly number[] = [70, 25, 5];
 
 /** 属性宝石单次加成幅度：只加单一属性 2% */
 export const GEM_BONUS = 0.02;
@@ -347,7 +356,7 @@ export const THREAT_SPEED = 0;
 export const THREAT_DMG = 0.1;
 export const THREAT_COIN = 0;
 /**
- * 非首领怪物的非金币掉落（回血 / 宝石 / 即时卡 / 抽卡）随威胁累乘衰减：
+ * 非首领怪物的非金币掉落（回血 / 宝石 / 抽奖宝箱 / 抽卡）随威胁累乘衰减：
  * 每高 1 级，掉落概率 ×(1 − 4%)。
  */
 export const THREAT_DROP_RATE = 0.04;

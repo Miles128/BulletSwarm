@@ -13,6 +13,7 @@ export const META_STATS = [
   'pick5',
   'regen',
   'dmgTaken',
+  'loot',
 ] as const;
 
 export type MetaStat = (typeof META_STATS)[number];
@@ -59,6 +60,12 @@ export interface UltimateDef {
   value: number;
 }
 
+/** 角色对单把武器的专属倍率：只作用于该武器，升级轨与进化自动继承 */
+export interface WeaponMod {
+  dmgMul?: number;
+  cdMul?: number;
+}
+
 /** 可选角色：解锁门槛与被动数值全在 characters.json */
 export interface CharacterDef {
   id: string;
@@ -66,7 +73,12 @@ export interface CharacterDef {
   icon: string;
   weapon: string;
   desc: string;
+  /** 解锁金币：累计金币达到后满足第一个条件 */
   unlock: number;
+  /** 解锁威胁等级：跨局威胁等级达到后满足第二个条件 */
+  unlockThreat: number;
+  /** 单把武器的专属倍率，键为武器 id */
+  weaponMods?: Record<string, WeaponMod>;
   hpMul: number;
   speedMul: number;
   /** 受到伤害倍率，1 为不减免，0.5 表示受到伤害 -50% */

@@ -67,6 +67,32 @@ export function mineSpreadAngles(count: number, rand: () => number = Math.random
   return angles;
 }
 
+/**
+ * 布雷落点：以「按朝向回推一秒」的身后位置为圆心，在半径 radius（地雷本体半径）的圆内随机撒点。
+ * back 是一秒的位移距离（像素），玩家跑动时地雷就跟在身后。
+ */
+export function mineSpawnPoints(
+  px: number,
+  py: number,
+  facing: number,
+  back: number,
+  count: number,
+  radius: number,
+  rand: () => number = Math.random
+): Array<{ x: number; y: number }> {
+  const cx = px - Math.cos(facing) * Math.max(0, back);
+  const cy = py - Math.sin(facing) * Math.max(0, back);
+  const r0 = Math.max(0, radius);
+  const pts: Array<{ x: number; y: number }> = [];
+  for (let i = 0; i < Math.max(0, count); i++) {
+    // 圆内面积均匀：半径按 sqrt 抽样，避免落点全挤在圆心
+    const a = rand() * Math.PI * 2;
+    const d = r0 * Math.sqrt(rand());
+    pts.push({ x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d });
+  }
+  return pts;
+}
+
 export interface CombatMods {
   dmgBonus: number;
   critChance: number;
@@ -139,6 +165,27 @@ export function damageFxIntensity(dmg: number): number {
 /** 金币面额结算：诅咒金币倍率 × 连杀加成，取整后至少 1 金币 */
 export function coinGain(value: number, coinMul: number, combo: number): number {
   return Math.max(1, Math.round(value * coinMul * (1 + comboCoinBonus(combo))));
+}
+
+/**
+ * 漩涡牵引力度：首领完全免疫，精英只吃一半，普通怪全额。
+ * 返回 0 表示该目标不会被拉动（但仍会受到持续伤害）。
+ */
+export function vortexPullScale(kind: string, bossNo: number): number {
+  if (bossNo > 0) return 0;
+  return kind === 'elite' ? 0.5 : 1;
+}
+
+/** 破甲减益的增伤倍率：减益未过期时返回 1 + 破甲比例，否则为 1 */
+export function vulnDamageMul(vulnMul: number, untilMs: number, nowMs: number): number {
+  if (nowMs >= untilMs) return 1;
+  return Math.max(1, vulnMul);
+}
+
+/** 漩涡总跳数：持续时间 / 结算间隔，至少 1 跳（用于强度推导与单测） */
+export function vortexTicks(dur: number, tick: number): number {
+  if (tick <= 0) return 1;
+  return Math.max(1, Math.round(dur / tick));
 }
 
 

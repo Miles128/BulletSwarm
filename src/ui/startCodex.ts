@@ -37,7 +37,6 @@ import { BOSS_ULTIMATE_TIERS, BS, bossUnlockedSkillCount } from '../game/bossSki
 import { ultProjectileCount } from '../game/rules';
 import { RARE_CARD_CHANCE } from '../game/rareCards';
 import type { UltimateDef } from '../game/types';
-import { DISABLED_WEAPONS } from '../game/upgrades';
 import { fmtNum, fmtTime } from './dom';
 import { ULT_ART, WEAPON_ART, spriteSpan } from './sprites';
 import { mechanicSections } from './startMechanics';
@@ -60,6 +59,11 @@ const WEAPON_STAT_LABELS: Record<string, string> = {
   arc: '扇角(°)',
   width: '宽度',
   fuse: '引信(秒)',
+  dur: '持续(秒)',
+  tick: '结算间隔(秒)',
+  pull: '牵引速度',
+  vuln: '破甲',
+  vulnDur: '破甲(秒)',
 };
 
 /** 怪物行为速览：图鉴文案，数值仍以 JSON 数据为准 */
@@ -142,8 +146,8 @@ const ULT_NAMES: Readonly<Record<number, string>> = {
 /** 数字展示：整数直出，小数最多两位 */
 const statVal = (v: number): string => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))));
 
-/** 折叠卡：图鉴统一形态，默认收起，点开后看描述与数值 */
-const fold = (icon: string, name: string, tag: string, body: string): string => `<details class="fold">
+/** 折叠卡：图鉴统一形态，默认收起，点开后看描述与数值；locked 为未解锁置灰 */
+const fold = (icon: string, name: string, tag: string, body: string, locked = false): string => `<details class="fold${locked ? ' locked' : ''}">
   <summary><span class="fi">${icon}</span>${name}${tag ? `<span class="ftag">${tag}</span>` : ''}</summary>
   <div class="fbody">${body}</div>
 </details>`;
@@ -177,8 +181,8 @@ const enemyFold = (def: (typeof ENEMIES)[number]): string => {
   );
 };
 
-/** 武器折叠卡：基础数值与三条升级轨的全部等级效果；已停用武器在标签位注明 */
-const weaponFold = (def: (typeof WEAPONS)[number]): string => {
+/** 武器折叠卡：基础数值与三条升级轨的全部等级效果；未解锁在标签位注明 */
+const weaponFold = (def: (typeof WEAPONS)[number], level: number): string => {
   const base = stats(
     Object.entries(def.base)
       .filter(([k, v]) => typeof v === 'number' && WEAPON_STAT_LABELS[k])
@@ -192,23 +196,19 @@ const weaponFold = (def: (typeof WEAPONS)[number]): string => {
           .join('')}</div>`
     )
     .join('');
-  const off = DISABLED_WEAPONS.has(def.id);
-  return fold(
-    spriteSpan(WEAPON_ART[def.id]) || def.icon,
-    def.name,
-    `${off ? '已停用 · ' : ''}${def.tag}`,
-    `${def.desc}${base}${tracks}`
-  );
+  const locked = def.unlockThreat > level;
+  const tag = `${locked ? `威胁 Lv.${def.unlockThreat} 解锁 · ` : ''}${def.tag}`;
+  return fold(spriteSpan(WEAPON_ART[def.id]) || def.icon, def.name, tag, `${def.desc}${base}${tracks}`, locked);
 };
 
-/** 进化折叠卡：来源武器与进化效果，来源武器已停用时注明 */
+/** 进化折叠卡：来源武器与进化效果 */
 const evoFold = (def: (typeof EVOLUTIONS)[number]): string => {
   const weapon = WEAPONS.find((w) => w.id === def.weaponId);
   const name = weapon?.name ?? def.weaponId;
   return fold(
     spriteSpan(WEAPON_ART[def.weaponId]) || weapon?.icon || '超',
     def.name,
-    `源自 ${name}${DISABLED_WEAPONS.has(def.weaponId) ? ' · 已停用' : ''}`,
+    `源自 ${name}`,
     def.desc
   );
 };
@@ -250,7 +250,6 @@ const eventFold = (def: (typeof THREAT_EVENTS)[number]): string =>
 export function codexSections(threatLv: number): DocSection[] {
   const monsters = ENEMIES.filter((e) => e.id !== 'boss');
   const bosses = ENEMIES.filter((e) => e.id === 'boss');
-  const usableEvo = EVOLUTIONS.length - EVOLUTIONS.filter((e) => DISABLED_WEAPONS.has(e.weaponId)).length;
   return [
     {
       id: 'terrain',
@@ -287,14 +286,14 @@ export function codexSections(threatLv: number): DocSection[] {
     {
       id: 'weapon',
       title: '武器',
-      count: `${WEAPONS.length - DISABLED_WEAPONS.size} 可用 · 共 ${WEAPONS.length}`,
-      note: `基础数值为 1 级状态；每把 ${WEAPONS[0].tracks.length} 条轨 × 每条 ${WEAPONS[0].tracks[0].levels.length} 级，展开可查看逐级效果。标注「已停用」的武器数据保留但不会进入卡池。`,
-      body: `<div class="cdx-grid">${WEAPONS.map(weaponFold).join('')}</div>`,
+      count: `${WEAPONS.length} 把`,
+      note: `基础数值为 1 级状态；每把 ${WEAPONS[0].tracks.length} 条轨 × 每条 ${WEAPONS[0].tracks[0].levels.length} 级，展开可查看逐级效果。初始可用 5 把，威胁每提升 1 级再解锁 1 把。`,
+      body: `<div class="cdx-grid">${WEAPONS.map((def) => weaponFold(def, threatLv)).join('')}</div>`,
     },
     {
       id: 'evo',
       title: '进化超武',
-      count: `${EVOLUTIONS.length} 条 · 可用 ${usableEvo}`,
+      count: `${EVOLUTIONS.length} 条`,
       note: `${WEAPONS[0].tracks.length} 条轨合计 ${EVO_LEVELS_REQUIRED} 级自动进化，不占卡牌位。`,
       body: `<div class="cdx-grid">${EVOLUTIONS.map(evoFold).join('')}</div>`,
     },
@@ -302,7 +301,7 @@ export function codexSections(threatLv: number): DocSection[] {
       id: 'card',
       title: '卡牌',
       count: `属性 ${UPGRADES.length} · 稀有 ${RARE_CARDS.length}`,
-      note: '升级四选一与掉落即时卡共用这套属性卡；稀有卡混在普通卡池里，单张概率固定。',
+      note: '升级四选一与抽奖宝箱的 8% 属性卡共用这套属性卡；稀有卡混在普通卡池里，单张概率固定。',
       body: `<h4 class="cdx-h4">属性卡</h4>
         <div class="cdx-grid">${UPGRADES.map(upgradeFold).join('')}</div>
         <h4 class="cdx-h4">稀有卡</h4>

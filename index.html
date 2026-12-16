@@ -10,6 +10,79 @@
     <title>BulletSwarm · 弹幕幸存者</title>
   </head>
   <body>
+    <!-- 图标 sprite：界面按钮统一引用，避免外部图片资源 -->
+    <svg class="icon-sprite" aria-hidden="true" focusable="false">
+      <symbol
+        id="i-gear"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <circle cx="12" cy="12" r="3" />
+        <path
+          d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"
+        />
+      </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor">
+        <rect x="7" y="5" width="4" height="14" rx="1" />
+        <rect x="13" y="5" width="4" height="14" rx="1" />
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M8 5l11 7-11 7z" />
+      </symbol>
+      <symbol
+        id="i-sound"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M11 5 6 9H2v6h4l5 4z" />
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07" />
+      </symbol>
+      <symbol
+        id="i-mute"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M11 5 6 9H2v6h4l5 4z" />
+        <path d="M22 9l-6 6M16 9l6 6" />
+      </symbol>
+      <symbol
+        id="i-close"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+      >
+        <path d="M6 6l12 12M18 6L6 18" />
+      </symbol>
+      <symbol
+        id="i-shuffle"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      >
+        <path d="M16 3h5v5" />
+        <path d="M4 20 21 3" />
+        <path d="M21 16v5h-5" />
+        <path d="M15 15l6 6" />
+        <path d="M4 4l5 5" />
+      </symbol>
+    </svg>
     <div id="app">
       <div id="game"></div>
 
@@ -35,8 +108,13 @@
           <div class="banner-s" id="banner-s"></div>
         </div>
         <div id="toasts" class="toasts"></div>
-        <button id="settings-btn" class="sfx-btn settings-btn">设置</button>
-        <button id="pause-btn" class="sfx-btn pause-btn">暂停</button>
+        <button id="settings-btn" class="sfx-btn settings-btn" aria-label="设置" title="设置">
+          <svg class="icon" aria-hidden="true"><use href="#i-gear" /></svg>
+        </button>
+        <button id="pause-btn" class="sfx-btn pause-btn" aria-label="暂停" title="暂停">
+          <svg class="icon i-pause" aria-hidden="true"><use href="#i-pause" /></svg>
+          <svg class="icon i-play" aria-hidden="true"><use href="#i-play" /></svg>
+        </button>
         <div class="hud-tl">
           <div class="lv-row">
             <span class="lvl" id="lvl">Lv.1</span>
@@ -64,7 +142,9 @@
         <div class="settings-panel">
           <div class="settings-head">
             <h2>设置</h2>
-            <button class="set-close" id="settings-close">关闭</button>
+            <button class="set-close" id="settings-close" aria-label="关闭" title="关闭">
+              <svg class="icon" aria-hidden="true"><use href="#i-close" /></svg>
+            </button>
           </div>
           <div class="settings-body">
             <div class="set-row">
@@ -74,7 +154,10 @@
             <div class="set-row">
               <span class="set-label">配色</span>
               <div class="set-line">
-                <button class="set-btn" id="set-reroll">换个颜色</button>
+                <button class="set-btn" id="set-reroll">
+                  <svg class="icon" aria-hidden="true"><use href="#i-shuffle" /></svg>
+                  换个颜色
+                </button>
                 <span class="set-hint">保留当前主题质感，重新随机色相</span>
               </div>
             </div>
@@ -83,7 +166,10 @@
               <div class="set-line">
                 <input class="set-range" id="set-volume" type="range" min="0" max="100" step="5" />
                 <b class="set-val" id="set-volume-val">100%</b>
-                <button class="set-btn" id="set-mute">音效 开</button>
+                <button class="set-btn set-icon" id="set-mute" aria-label="音效 开" title="音效 开">
+                  <svg class="icon i-sound" aria-hidden="true"><use href="#i-sound" /></svg>
+                  <svg class="icon i-mute" aria-hidden="true"><use href="#i-mute" /></svg>
+                </button>
               </div>
             </div>
             <div class="set-row">

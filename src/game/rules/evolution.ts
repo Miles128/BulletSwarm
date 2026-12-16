@@ -19,6 +19,7 @@ const MUL_KEYS = [
   'fuseMul',
   'spinMul',
   'firstHitMul',
+  'pullMul',
 ] as const;
 
 /** 按加法叠加的增益字段 */
@@ -31,7 +32,6 @@ const ADD_KEYS = [
   'chainKillAdd',
   'burstAdd',
   'echoAdd',
-  'burnAdd',
   'secondHitAdd',
   'chainDetAdd',
   'chargeMaxAdd',
@@ -41,6 +41,8 @@ const ADD_KEYS = [
   'chainNoFalloff',
   'homing',
   'echoExtraAdd',
+  'collapseAdd',
+  'vulnAdd',
 ] as const;
 
 /** 把多级升级 / 进化效果累积成一份等效增益（乘区连乘、加区求和） */
@@ -95,7 +97,6 @@ export function mergeEvolution(base: WeaponLevel, evo?: EvolutionEffects): Weapo
     // 末端爆裂：每级半径 +15%（60 → 69 → 79 → 91），与纯 AOE 卡牌的单级上限一致
     burst: evo.burstAdd ? 60 * 1.15 ** (evo.burstAdd - 1) : undefined,
     echo: evo.echoAdd,
-    burn: evo.burnAdd ? 0.1 + 0.25 * evo.burnAdd : undefined,
     secondHit: evo.secondHitAdd,
     catchCd: evo.catchCdMul,
     chainDet: evo.chainDetAdd !== undefined ? 1 + evo.chainDetAdd : undefined,
@@ -108,6 +109,12 @@ export function mergeEvolution(base: WeaponLevel, evo?: EvolutionEffects): Weapo
     homing: evo.homing ? true : undefined,
     echoExtra: evo.echoExtraAdd,
     firstHitMul: evo.firstHitMul,
+    // 绞肉漩涡：牵引速度与结束坍缩伤害；持续 / 结算间隔沿用基础值
+    pull: base.pull !== undefined ? base.pull * (evo.pullMul ?? 1) : base.pull,
+    collapse: evo.collapseAdd,
+    // 破城重弩：破甲比例在基础值上累加，持续时间沿用基础值
+    vuln: base.vuln !== undefined ? base.vuln + (evo.vulnAdd ?? 0) : evo.vulnAdd,
+    vulnDur: base.vulnDur ?? evo.vulnDur,
   };
 }
 

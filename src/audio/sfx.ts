@@ -40,7 +40,13 @@ export type SfxName =
   | 'bossMeteor'
   | 'bossMeteorHit'
   | 'bossSweep'
-  | 'sweepHit';
+  | 'sweepHit'
+  | 'chestRoll'
+  | 'chestTick'
+  | 'chestStop'
+  | 'chestWin'
+  | 'chestRare'
+  | 'chestFail';
 
 /** 高频音效节流（毫秒），避免多武器同帧叠加爆音 */
 const THROTTLE: Partial<Record<SfxName, number>> = {
@@ -209,6 +215,41 @@ class Sfx {
       case 'heartbeat':
         this.tone({ f: 74, to: 46, d: 0.12, type: 'sine', v: 0.11 });
         this.tone({ f: 62, to: 40, d: 0.14, type: 'sine', v: 0.09, delay: 0.18 });
+        break;
+      case 'chestRoll':
+        // 鉴宝开始：三连木质咔哒 + 一点气流，像把手摇起来
+        [360, 470, 590].forEach((f, i) => {
+          this.tone({ f, to: f * 1.1, d: 0.05, type: 'square', v: 0.03, delay: i * 0.13 });
+        });
+        this.noise(0.18, 0.02);
+        break;
+      case 'chestTick':
+        // 转盘的滑动 tick：极短木质声，由界面每 90ms 触发一次
+        this.tone({ f: 900, to: 720, d: 0.025, type: 'square', v: 0.013 });
+        break;
+      case 'chestStop':
+        // 单张卡定格：短促下坠 + 一点金属亮
+        this.tone({ f: 520, to: 300, d: 0.06, type: 'square', v: 0.034 });
+        this.tone({ f: 1180, to: 980, d: 0.05, type: 'triangle', v: 0.02, delay: 0.02 });
+        break;
+      case 'chestWin':
+        // 鉴得一张卡：三音上滑，和升级音区分开
+        [784, 988, 1319].forEach((f, i) => {
+          this.tone({ f, d: 0.12, type: 'triangle', v: 0.045, delay: i * 0.06 });
+        });
+        break;
+      case 'chestRare':
+        // 属性卡 / 多张卡：四音琶音 + 高音泛音 + 轻噪声
+        [659, 880, 1109, 1319].forEach((f, i) => {
+          this.tone({ f, d: 0.14, type: 'triangle', v: 0.05, delay: i * 0.07 });
+        });
+        this.tone({ f: 1760, d: 0.3, type: 'sine', v: 0.032, delay: 0.28 });
+        this.noise(0.2, 0.03);
+        break;
+      case 'chestFail':
+        // 空箱：两连下沉，明确告诉玩家这次什么都没有
+        this.tone({ f: 300, to: 180, d: 0.12, type: 'sine', v: 0.04 });
+        this.tone({ f: 180, to: 120, d: 0.16, type: 'sine', v: 0.034, delay: 0.1 });
         break;
       case 'victory':
         [523, 659, 784, 1047, 1319].forEach((f, i) => {

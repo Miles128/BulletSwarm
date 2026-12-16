@@ -3,7 +3,7 @@ import { achievementMaxedCount } from '../game/meta';
 import type { MetaProgress } from '../game/meta';
 import type { AchievementCategory, CharacterDef, UltimateDef } from '../game/types';
 import { ULTIMATE_MAX_CD_LEVEL, ultimateCdCost } from '../game/ultimates';
-import { threatProgress, threatScaling, ultimateCooldown } from '../game/rules';
+import { characterUnlocked, threatProgress, threatScaling, ultimateCooldown } from '../game/rules';
 import { ULT_UNLOCK_COST } from '../game/constants';
 import { sfx } from '../audio/sfx';
 import { fmtNum, fmtTime } from './dom';
@@ -67,10 +67,14 @@ export class StartPanel {
     this.overlay.element.classList.remove('start-dense');
 
     /** 角色横卡：图标 + 名称 / 说明 + 选中标记，未解锁置灰并提示解锁条件 */
-    const charCard = (def: CharacterDef, m: MetaProgress): string => {
-      const locked = m.lifetimeCoins < def.unlock;
+    const charCard = (def: CharacterDef, m: MetaProgress, threat: number): string => {
+      // 解锁同时要求累计金币与跨局威胁等级
+      const need: string[] = [];
+      if (m.lifetimeCoins < def.unlock) need.push(`累计 ${fmtNum(def.unlock)} 金币`);
+      if (threat < def.unlockThreat) need.push(`威胁 ${def.unlockThreat} 级`);
+      const locked = need.length > 0;
       const on = def.id === sel;
-      // 角色图标直接用局内的玩家贴图，靠色相区分四个角色
+      // 角色图标直接用局内的玩家贴图，靠色相区分各角色
       const art = spriteSpan('player') || def.icon;
       return `<button class="char ${on ? 'sel' : ''}${locked ? ' locked' : ''}" data-id="${def.id}" ${
         locked ? 'disabled' : ''
@@ -78,7 +82,7 @@ export class StartPanel {
         <span class="cicon" style="--h:${CHARACTER_HUE[def.id] ?? 0}deg">${art}</span>
         <span class="cmain">
           <b>${def.name}</b>
-          <i>${locked ? `累计 ${fmtNum(def.unlock)} 金币解锁` : def.desc}</i>
+          <i>${locked ? `${need.join(' · ')}解锁` : def.desc}</i>
         </span>
         <span class="ctag">${locked ? '未解锁' : on ? '已选' : ''}</span>
       </button>`;
@@ -125,7 +129,9 @@ export class StartPanel {
       const { level: threat } = threatProgress(m.threatPoints);
       const ts = threatScaling(threat);
       const pct = (mul: number): number => Math.round((mul - 1) * 100);
-      const unlockedChars = characters.filter((c) => m.lifetimeCoins >= c.unlock).length;
+      const unlockedChars = characters.filter((c) =>
+        characterUnlocked(c, m.lifetimeCoins, threat)
+      ).length;
       const unlockedUlts = ultimates.filter((u) => m.ultimateUnlocks.includes(u.id));
       const curChar = characters.find((c) => c.id === sel) ?? characters[0];
       const curUlt = ultimates.find((u) => u.id === selUlt) ?? null;
@@ -157,7 +163,9 @@ export class StartPanel {
         : '';
       this.overlay.element.innerHTML = `
         <div class="panel start-panel">
-          <button class="start-settings" data-settings>设置</button>
+          <button class="start-settings" data-settings aria-label="设置" title="设置">
+            <svg class="icon" aria-hidden="true"><use href="#i-gear" /></svg>
+          </button>
           ${stageFoes || stageItems ? `<div class="stage-art" aria-hidden="true">${stageFoes}${stageItems}</div>` : ''}
           <div class="start-head">
             ${heroStrip}
@@ -179,7 +187,7 @@ export class StartPanel {
               <div class="play-grid">
                 <div>
                   <h3 class="sec-title">角色 <span class="cnt">${unlockedChars} / ${characters.length}</span></h3>
-                  <div class="chars">${characters.map((c) => charCard(c, m)).join('')}</div>
+                  <div class="chars">${characters.map((c) => charCard(c, m, threat)).join('')}</div>
                   <h3 class="sec-title">
                     大招 <span class="cnt">${unlockedUlts.length} / ${ultimates.length}</span>
                     <span class="spacer"></span>
@@ -232,6 +240,8 @@ export class StartPanel {
           .forEach((p) => p.classList.toggle('active', p.dataset.pane === tab));
         // 阅读型分页把舞台压回不透明，文字压在动态演示上也不花
         this.overlay.element.classList.toggle('start-dense', tab !== 'play');
+        // 切页后内容区回到顶部：上一页滚到中间时，新分页会从半截开始显示
+        this.overlay.element.querySelector<HTMLElement>('.start-body')?.scrollTo({ top: 0 });
         handlers.onTab?.(tab);
       };
       const tabOf = (v: string | undefined): StartTab =>

@@ -625,8 +625,13 @@ export class EnemySystem {
       if (this.zaps[i].t <= 0) this.zaps.splice(i, 1);
     }
     for (const e of this.enemies) {
+      // 冰霜减速结束：把冰蓝染色还原本体配色（与受击闪白互不覆盖）
+      const slowEnded = e.slowUntil > 0 && now > e.slowUntil;
+      if (slowEnded) e.slowUntil = 0;
       if (e.flashUntil && now > e.flashUntil) {
         e.flashUntil = 0;
+        restoreTint(this, e);
+      } else if (slowEnded) {
         restoreTint(this, e);
       }
       const dx = p.x - e.x;

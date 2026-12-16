@@ -1,12 +1,14 @@
 import { sfx } from '../audio/sfx';
 import type { ThemeId } from '../game/theme';
 import { Alerts } from './alerts';
+import { ChestReveal } from './chest';
+import type { ChestRevealResult } from './chest';
 import { queryDom } from './dom';
 import { Hud } from './hud';
 import type { HudState } from './hud';
 import { Overlay } from './overlay';
 import { Panels } from './panels';
-import type { GameOverSummary, RerollContext } from './panels';
+import type { GameOverSummary, RerollContext, ThreatUpSummary } from './panels';
 import { refreshSpriteDom, setSpriteTheme } from './sprites';
 import { StartPanel } from './start';
 import type { StartPanelHandlers } from './start';
@@ -18,6 +20,7 @@ import type { WeaponDps } from '../game/balance';
 export type { HudState, StatRow } from './hud';
 export type { RerollContext } from './panels';
 export type { StartPanelHandlers } from './start';
+export type { ChestRevealResult } from './chest';
 
 /** DOM 层的 HUD / 开始页 / 四选一 / 结算，全部覆盖在 canvas 之上。 */
 export class Ui {
@@ -25,6 +28,7 @@ export class Ui {
   private overlay = new Overlay(this.dom.overlay);
   private hud = new Hud(this.dom);
   private alerts = new Alerts(this.dom);
+  private chestReveal = new ChestReveal();
   private settings = new SettingsPanel();
   private start = new StartPanel(this.overlay, this.hud, () => this.openSettings());
   private panels = new Panels(this.overlay);
@@ -141,6 +145,10 @@ export class Ui {
     this.alerts.toast(text, kind);
   }
 
+  showChest(result: ChestRevealResult): void {
+    this.chestReveal.show(result);
+  }
+
   showEventAlert(kind: string, title: string, sub: string, seconds: number, icon?: string, color?: number): void {
     this.alerts.showEventAlert(kind, title, sub, seconds, icon, color);
   }
@@ -205,5 +213,9 @@ export class Ui {
 
   showGameOver(s: GameOverSummary, onRestart: () => void, newAchievements: string[], onQuit: () => void): void {
     this.panels.showGameOver(s, onRestart, newAchievements, onQuit);
+  }
+
+  showThreatUp(s: ThreatUpSummary, onContinue: () => void): void {
+    this.panels.showThreatUp(s, onContinue);
   }
 }

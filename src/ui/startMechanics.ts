@@ -46,6 +46,13 @@ import { BOSS_DROPS } from '../game/drops';
 import type { PickupKind } from '../game/drops';
 import { EVENT_TUNING } from '../game/eventTuning';
 import { WALLET_CARRY_RATE } from '../game/meta';
+import {
+  CHEST_CARD_WEIGHTS,
+  CHEST_DROP_RATE,
+  CHEST_HIT_DECAY,
+  CHEST_UPGRADE_CHANCE,
+  ELITE_CHEST_RATE,
+} from '../game/constants';
 import { RARE_CARD_CHANCE } from '../game/rareCards';
 import { OPTION_COUNT } from '../game/upgrades';
 
@@ -54,7 +61,7 @@ const PICKUP_LABELS: Record<PickupKind, string> = {
   heal: '回血',
   gem: '宝石',
   coins: '金币',
-  card: '即时卡',
+  chest: '抽奖宝箱',
   draw: '抽卡券',
 };
 
@@ -246,7 +253,11 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '普通掉落',
-          `金币必掉；另有回血、属性宝石（一次免费随机属性卡，+${p(GEM_BONUS)}%）、即时升级卡与抽卡券等稀有掉落。`
+          `金币必掉；另有回血、属性宝石（一次免费随机属性卡，+${p(GEM_BONUS)}%）、抽奖宝箱与抽卡券等稀有掉落。`
+        ),
+        row(
+          '抽奖宝箱',
+          `小怪按掉落等级 ${CHEST_DROP_RATE.map((v) => (v * 100).toFixed(2)).join(' / ')}% 掉落，精英 ${(ELITE_CHEST_RATE * 100).toFixed(1)}%，宝箱虫与首领固定 1 个；首箱必中，之后每箱抽中概率按 ${(CHEST_HIT_DECAY * 100).toFixed(0)}% 递减，抽中给 1-${CHEST_CARD_WEIGHTS.length} 张升级卡，另有 ${(CHEST_UPGRADE_CHANCE * 100).toFixed(0)}% 直接给一张局内属性卡。`
         ),
         row('首领掉落', `首领固定掉落 ${describeDrops(BOSS_DROPS)}，不受威胁掉率衰减影响。`)
       ),

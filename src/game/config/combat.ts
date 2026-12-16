@@ -36,6 +36,8 @@ export function parseWeapons(raw: unknown): WeaponDef[] {
       icon: strOf(o, 'icon', path),
       tag: strOf(o, 'tag', path),
       desc: strOf(o, 'desc', path),
+      // 未填视为开局解锁；填了就必须是非负整数
+      unlockThreat: o.unlockThreat === undefined ? 0 : intOf(o, 'unlockThreat', path),
       base: parseWeaponLevel(o.base, `${path}.base`),
       tracks: parseWeaponTracks(o.tracks, `${path}.tracks`),
     };

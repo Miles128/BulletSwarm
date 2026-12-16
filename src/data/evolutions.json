@@ -52,26 +52,6 @@
     }
   },
   {
-    "weaponId": "sword",
-    "name": "破军",
-    "desc": "伤害 ×1.5、范围 ×1.15、扇形 +30°",
-    "effects": {
-      "dmgMul": 1.5,
-      "rangeMul": 1.15,
-      "arcAdd": 30
-    }
-  },
-  {
-    "weaponId": "laser",
-    "name": "湮灭光束",
-    "desc": "光束 +1 道、宽度 ×1.3、伤害 ×1.2",
-    "effects": {
-      "countAdd": 1,
-      "widthMul": 1.3,
-      "dmgMul": 1.2
-    }
-  },
-  {
     "weaponId": "boomerang",
     "name": "刃轮回旋",
     "desc": "一次飞出 2 枚回旋镖，冷却 +25%",
@@ -104,6 +84,33 @@
     "effects": {
       "firstHitMul": 2,
       "speedMul": 2
+    }
+  },
+  {
+    "weaponId": "vortex",
+    "name": "奇点",
+    "desc": "漩涡消散时坍缩，额外造成 150% 伤害；牵引速度 ×1.5",
+    "effects": {
+      "collapseAdd": 1.5,
+      "pullMul": 1.5
+    }
+  },
+  {
+    "weaponId": "ballista",
+    "name": "弑神弩",
+    "desc": "弩箭伤害 ×1.2；破甲再 +20%（合计 +40%）",
+    "effects": {
+      "dmgMul": 1.2,
+      "vulnAdd": 0.2
+    }
+  },
+  {
+    "weaponId": "machinegun",
+    "name": "加特林风暴",
+    "desc": "追加一根枪管（每轮双发），射击间隔 +20%",
+    "effects": {
+      "countAdd": 1,
+      "cdMul": 1.2
     }
   }
 ]

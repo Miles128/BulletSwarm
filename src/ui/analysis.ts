@@ -1,16 +1,17 @@
 import type { BalanceAdvice, WeaponDps } from '../game/balance';
 import { fmtTime } from './dom';
 
-/** 结算页武器伤害排行：按占比画条，附 DPS 与持有时间，直观看出主力输出 */
+/** 结算页武器 DPS 排行：按 DPS 画条，附总伤害、有效升级分数与持有时间 */
 export const weaponDamageHtml = (list: WeaponDps[]): string => {
   if (list.length === 0) return '';
   const total = list.reduce((n, w) => n + w.dmg, 0);
+  const topDps = Math.max(1, ...list.map((w) => w.dps));
   return `
       <div class="dmglist">
-        <div class="dmg-title">武器总伤害与 DPS${total > 0 ? ` · 合计 ${total.toLocaleString('zh-CN')}` : ''}</div>
+        <div class="dmg-title">武器 DPS 排行 · 有效升级分数${total > 0 ? ` · 合计伤害 ${total.toLocaleString('zh-CN')}` : ''}</div>
         ${list
           .map((w) => {
-            const pct = total > 0 ? Math.round((w.dmg / total) * 100) : 0;
+            const pct = Math.round((w.dps / topDps) * 100);
             return `
             <div class="dmgrow">
               <span class="ic">${w.icon}</span>
@@ -18,6 +19,7 @@ export const weaponDamageHtml = (list: WeaponDps[]): string => {
               <span class="dbar"><i style="width:${pct}%"></i></span>
               <b>${w.dmg.toLocaleString('zh-CN')}</b>
               <span class="dps">${w.dps.toLocaleString('zh-CN')}<i>/s</i></span>
+              <span class="score" title="有效升级分数：初始 4 分 · 每张升级卡 +1 · 进化 +2">评${w.score}</span>
               <span class="uptime">${fmtTime(w.time)}</span>
             </div>`;
           })

@@ -35,6 +35,17 @@ describe('局外升级累计加成', () => {
     expect(totals.dmg).toBe(0);
     expect(totals.dmgTaken).toBe(0);
   });
+
+  it('鉴宝按每级 1% 累加宝物掉率', () => {
+    const meta = freshMeta();
+    meta.upgrades.loot = 100;
+    expect(metaBonusTotals(meta).loot).toBeCloseTo(1, 8);
+  });
+
+  it('鉴宝文案按满级显示 +100%', () => {
+    expect(metaStatText('loot', 1, 100)).toBe('累计 宝物掉率 +100%');
+    expect(metaStatText('loot', 0.15, 15)).toBe('累计 宝物掉率 +15%');
+  });
 });
 
 describe('局外升级文案', () => {

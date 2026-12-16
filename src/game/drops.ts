@@ -1,4 +1,9 @@
 import {
+  CHEST_CARD_WEIGHTS,
+  CHEST_DROP_RATE,
+  CHEST_HIT_DECAY,
+  CHEST_UPGRADE_CHANCE,
+  ELITE_CHEST_RATE,
   ELITE_DROP_RATE,
   ELITE_DROP_WEIGHTS,
   LEVEL_DROP_RATE,
@@ -62,8 +67,8 @@ export function stepDrop(
   return d < cfg.pickRadius;
 }
 
-/** 怪物宝物类型：回血 / 属性宝石 / 额外金币 / 即时卡牌 / 额外抽卡机会 */
-export type PickupKind = 'heal' | 'gem' | 'coins' | 'card' | 'draw';
+/** 怪物宝物类型：回血 / 属性宝石 / 额外金币 / 抽奖宝箱 / 额外抽卡机会 */
+export type PickupKind = 'heal' | 'gem' | 'coins' | 'chest' | 'draw';
 
 /** 空投补给固定内容：2 份回血 + 1 颗属性宝石 + 1 次抽卡 */
 export const SUPPLY_DROPS: readonly PickupKind[] = ['heal', 'heal', 'gem', 'draw'];
@@ -92,8 +97,8 @@ export const ENEMY_DROP_LEVEL: Readonly<Partial<Record<EnemyKind, number>>> = {
   flame: 4,
 };
 
-/** 首领固定 6 件：3 宝石 + 1 大额金币 + 1 即时卡 + 1 抽卡机会（机制页文案据此生成） */
-export const BOSS_DROPS: readonly PickupKind[] = ['gem', 'gem', 'gem', 'coins', 'card', 'draw'];
+/** 首领固定 6 件：3 宝石 + 1 大额金币 + 1 抽奖宝箱 + 1 抽卡机会（机制页文案据此生成） */
+export const BOSS_DROPS: readonly PickupKind[] = ['gem', 'gem', 'gem', 'coins', 'chest', 'draw'];
 
 const TAU = Math.PI * 2;
 
@@ -114,8 +119,6 @@ export function pickDropKind(w: DropWeights, roll: () => number = Math.random): 
   if (r < acc) return 'gem';
   acc += w.coin;
   if (r < acc) return 'coins';
-  acc += w.card;
-  if (r < acc) return 'card';
   return 'draw';
 }
 
@@ -126,38 +129,76 @@ export function dropChanceMul(threat = 0): number {
 
 /**
  * 掉落决策（不含普通金币 / 经验）：
- * - 普通怪按掉落等级走总掉率与条件权重
- * - 精英 30% 掉一件
- * - 宝箱虫必掉 3 件：1 宝石 + 2 次额外抽取
+ * - 普通怪按掉落等级走总掉率与条件权重，并额外掷一次抽奖宝箱
+ * - 精英 30% 掉一件，另掷 4.2% 宝箱
+ * - 宝箱虫必掉：1 宝石 + 1 抽奖宝箱 + 2 次额外抽取
  * - 首领必掉 6 件固定组合
  * 非首领怪物的整体掉率随威胁等级累乘下降（首领不受影响）。
  */
 export function specialDrops(
   kind: EnemyKind,
   roll: () => number = Math.random,
-  threat = 0
+  threat = 0,
+  dropMul = 1
 ): SpecialDrop[] {
   if (kind === 'boss') return ringDrops(BOSS_DROPS, 34);
-  const rateMul = dropChanceMul(threat);
+  const rateMul = dropChanceMul(threat) * dropMul;
   if (kind === 'treasure') {
     // 宝箱虫属于非首领怪，威胁高时整包宝物按概率落空
     if (rateMul < 1 && roll() > rateMul) return [];
     return [
       { kind: 'gem', dx: 0, dy: 0 },
       ...ringDrops(
-        [pickDropKind(TREASURE_DROP_WEIGHTS, roll), pickDropKind(TREASURE_DROP_WEIGHTS, roll)],
+        ['chest', pickDropKind(TREASURE_DROP_WEIGHTS, roll), pickDropKind(TREASURE_DROP_WEIGHTS, roll)],
         18
       ),
     ];
   }
+  const out: SpecialDrop[] = [];
   if (kind === 'elite') {
-    if (roll() > ELITE_DROP_RATE * rateMul) return [];
-    return [{ kind: pickDropKind(ELITE_DROP_WEIGHTS, roll), dx: 0, dy: 0 }];
+    if (roll() <= ELITE_DROP_RATE * rateMul) {
+      out.push({ kind: pickDropKind(ELITE_DROP_WEIGHTS, roll), dx: 0, dy: 0 });
+    }
+    if (roll() <= ELITE_CHEST_RATE * rateMul) out.push({ kind: 'chest', dx: 0, dy: 0 });
+    return out;
   }
   const lv = ENEMY_DROP_LEVEL[kind];
   if (!lv) return [];
-  if (roll() > LEVEL_DROP_RATE[lv - 1] * rateMul) return [];
-  return [{ kind: pickDropKind(LEVEL_DROP_WEIGHTS[lv - 1], roll), dx: 0, dy: 0 }];
+  if (roll() <= LEVEL_DROP_RATE[lv - 1] * rateMul) {
+    out.push({ kind: pickDropKind(LEVEL_DROP_WEIGHTS[lv - 1], roll), dx: 0, dy: 0 });
+  }
+  // 抽奖宝箱独立成一次判定：不受局外加成影响，只吃威胁衰减
+  if (roll() <= CHEST_DROP_RATE[lv - 1] * rateMul) out.push({ kind: 'chest', dx: 0, dy: 0 });
+  return out;
+}
+
+/** 抽奖宝箱的结算结果：属性卡或若干张升级卡 */
+export interface ChestResult {
+  /** 8% 分支：一张局内属性卡 */
+  upgrade: boolean;
+  /** 抽中的升级卡张数，0 表示这一箱空了 */
+  cards: number;
+}
+
+/** 第 n 次开箱的抽中概率（n 从 0 开始）：100% / 50% / 25% … */
+export function chestHitChance(opened: number): number {
+  return Math.pow(CHEST_HIT_DECAY, Math.max(0, Math.floor(opened)));
+}
+
+/**
+ * 开箱结算：先掷 8% 属性卡，再按 0.5^n 判定是否抽中升级卡，
+ * 抽中后按 70 / 25 / 5 的权重给 1-3 张。概率不受局外加成影响。
+ */
+export function rollChest(opened: number, roll: () => number = Math.random): ChestResult {
+  if (roll() < CHEST_UPGRADE_CHANCE) return { upgrade: true, cards: 0 };
+  if (roll() >= chestHitChance(opened)) return { upgrade: false, cards: 0 };
+  const r = roll() * 100;
+  let acc = 0;
+  for (let i = 0; i < CHEST_CARD_WEIGHTS.length; i++) {
+    acc += CHEST_CARD_WEIGHTS[i];
+    if (r < acc) return { upgrade: false, cards: i + 1 };
+  }
+  return { upgrade: false, cards: 1 };
 }
 
 /**

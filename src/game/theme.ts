@@ -103,26 +103,41 @@ export const WEAPON_FX = {
   volt: 0x9d5cff,
   voltHi: 0xc4a2ff,
   voltDeep: 0x6b2bff,
-  /** 冰霜新星：冰蓝主色 + 冰晶高光，主脉冲与回响共用 */
-  frost: 0x25b8e6,
-  frostHi: 0x9fe8ff,
+  /** 冰霜新星：冰蓝主色 + 冰白高光 + 深冰蓝轮廓 + 冰面淡蓝，主脉冲与回响共用 */
+  frost: 0x8fdcff,
+  frostHi: 0xf4fbff,
+  frostDeep: 0x2f6bd8,
+  frostField: 0x63c4ff,
   drone: 0x54c7ff,
   droneHi: 0xd6f2ff,
   missile: 0x9fb4c8,
   missileHi: 0xffc04d,
+  /** 绞肉漩涡：旋涡青绿与高亮色，与冰霜的冰蓝区分开 */
+  vortex: 0x39f0c8,
+  vortexHi: 0xd6fff4,
+  /** 破城重弩：重钢弩箭的暗钢与箭头高光 */
+  ballista: 0x6b7f95,
+  ballistaHi: 0xffe9a8,
+  /** 机关枪：枪口金橙弹体 + 白热弹芯，与琥珀地雷 / 珊瑚飞镖的暖色阶区分 */
+  mg: 0xffb43c,
+  mgHi: 0xfff3d1,
   /** 武器命中 / 伤害反馈的固定色，不随主题彩纸色板随机 */
   damage: 0xffd166,
   critSpark: 0xffd166,
   /** 击杀彩纸的固定三色，保证每套主题下的战斗反馈颜色一致且都够醒目 */
   killSparks: [0xffb020, 0xff6a3d, 0x2f9fff],
   explodeSpark: 0xffb066,
+  /** 弹道拖尾：同族武器按色相拉开，暖色（金 / 珊瑚 / 琥珀）留给物理投射物，
+   *  导弹改玫瑰红、重弩改钢青，避免弹道在怪群里混成一片橙色 */
   trailDagger: 0xffcf4d,
   trailShuriken: 0xff7a4d,
   trailFire: 0xff7a33,
-  trailMissile: 0xffb347,
+  trailMissile: 0xff5470,
   trailBoomerang: 0xaaff5c,
   trailDrone: 0xa7e3ff,
   trailMine: 0xff8a50,
+  trailBallista: 0x9fb8d0,
+  trailMg: 0xffc84d,
   trailDefault: 0x9fe8ff,
 } as const;
 

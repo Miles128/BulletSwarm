@@ -15,7 +15,7 @@ const metaTotalText = (def: MetaUpgradeDef, lv: number): string =>
 const MUP_GROUPS: ReadonlyArray<{ title: string; ids: readonly string[] }> = [
   { title: '生存', ids: ['vitality', 'regen', 'resist', 'undying'] },
   { title: '输出', ids: ['edge', 'haste', 'multipick', 'swift'] },
-  { title: '经济与成长', ids: ['study', 'headstart', 'legacy'] },
+  { title: '经济与成长', ids: ['study', 'headstart', 'legacy', 'loot'] },
 ];
 
 /** 局外升级格：图标 + 等级 / 说明 / 累计加成 + 下一级价格，余额不足或满级置灰 */
@@ -25,14 +25,13 @@ const metaCard = (def: MetaUpgradeDef, m: MetaProgress): string => {
   const cost = metaUpgradeCost(def, lv);
   const afford = !maxed && m.wallet >= cost;
   const lvText = Number.isFinite(def.max) ? `${lv}/${def.max}` : `${lv}`;
+  // 三行压成「名称+价格 / 说明 / 累计」三段栅格：说明与累计换行占满整行，卡高固定在一行文字量
   return `<button class="mup ${maxed ? 'maxed' : ''}" data-up="${def.id}" ${afford ? '' : 'disabled'}>
     <span class="mi">${spriteSpan(META_ART[def.id]) || def.icon}</span>
-    <span class="mm">
-      <b>${def.name}<i>Lv.${lvText}</i></b>
-      <i>${def.desc}</i>
-      <em>${metaTotalText(def, lv)}</em>
-    </span>
+    <b class="mn">${def.name}<i>Lv.${lvText}</i></b>
     <span class="mc">${maxed ? '已满级' : `${fmtNum(cost)} 金币`}</span>
+    <i class="md">${def.desc}</i>
+    <em class="mt">${metaTotalText(def, lv)}</em>
   </button>`;
 };
 
@@ -57,11 +56,11 @@ export function upgradePane(m: MetaProgress): string {
         <span class="tbadge">刷怪速度 +${pct(ts.spawn)}%</span>
       </div>
     </div>
-    ${MUP_GROUPS.map((group) => {
+    <div class="mup-groups">${MUP_GROUPS.map((group) => {
       const defs = META_UPGRADES.filter((d) => group.ids.includes(d.id));
       return `<div class="mup-group">
         <h4>${group.title}</h4>
         <div class="mup-grid">${defs.map((def) => metaCard(def, m)).join('')}</div>
       </div>`;
-    }).join('')}`;
+    }).join('')}</div>`;
 }

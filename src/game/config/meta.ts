@@ -16,6 +16,7 @@ import type {
   MetaUpgradeDef,
   UltimateDef,
   UltimateKindId,
+  WeaponMod,
 } from '../types';
 import { fail, intOf, listOf, numOf, objOf, strOf } from '../dataUtils';
 import type { Obj } from './effects';
@@ -33,6 +34,7 @@ export function parseCharacters(raw: unknown): CharacterDef[] {
       weapon: strOf(o, 'weapon', path),
       desc: strOf(o, 'desc', path),
       unlock: intOf(o, 'unlock', path),
+      unlockThreat: intOf(o, 'unlockThreat', path),
       hpMul: numOf(o, 'hpMul', path),
       speedMul: numOf(o, 'speedMul', path),
       dmgTakenMul: numOf(o, 'dmgTakenMul', path),
@@ -47,8 +49,34 @@ export function parseCharacters(raw: unknown): CharacterDef[] {
     if (def.dmgTakenMul <= 0) fail(`${path}.dmgTakenMul`, '必须大于 0');
     if (def.cdMul <= 0) fail(`${path}.cdMul`, '必须大于 0');
     if (def.regen < 0) fail(`${path}.regen`, '不能为负数');
+    if (o.weaponMods !== undefined) def.weaponMods = parseWeaponMods(o.weaponMods, path);
     return def;
   });
+}
+
+/** 单把武器的专属倍率：键为武器 id，至少给一个倍率字段，武器 id 的存在性在配置汇总处校验 */
+function parseWeaponMods(raw: unknown, path: string): Record<string, WeaponMod> {
+  const o = objOf(raw, `${path}.weaponMods`);
+  const out: Record<string, WeaponMod> = {};
+  for (const [id, value] of Object.entries(o)) {
+    const p = `${path}.weaponMods.${id}`;
+    const mod = objOf(value, p);
+    const parsed: WeaponMod = {};
+    if (mod.dmgMul !== undefined) {
+      parsed.dmgMul = numOf(mod, 'dmgMul', p);
+      if (parsed.dmgMul <= 0) fail(`${p}.dmgMul`, '必须大于 0');
+    }
+    if (mod.cdMul !== undefined) {
+      parsed.cdMul = numOf(mod, 'cdMul', p);
+      if (parsed.cdMul <= 0) fail(`${p}.cdMul`, '必须大于 0');
+    }
+    if (parsed.dmgMul === undefined && parsed.cdMul === undefined) {
+      fail(p, '至少要有一个倍率字段 dmgMul / cdMul');
+    }
+    out[id] = parsed;
+  }
+  if (Object.keys(out).length === 0) fail(`${path}.weaponMods`, '不能为空对象');
+  return out;
 }
 
 function metaStatOf(o: Obj, path: string): MetaStat {

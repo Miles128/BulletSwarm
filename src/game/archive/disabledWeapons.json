@@ -1,0 +1,151 @@
+{
+  "note": "备用数据：已停用的巨剑（sword）与穿刺激光（laser）。主流程不再加载本文件；恢复时把 weapons / evolutions / achievements 分别粘回 src/data/weapons.json、evolutions.json、achievements.json，并按 disabledWeapons.ts 顶部注释接回代码。",
+  "weapons": [
+    {
+      "id": "laser",
+      "name": "穿刺激光",
+      "icon": "光",
+      "tag": "直线 · 元素",
+      "desc": "发射贯穿整条直线的激光",
+      "unlockThreat": 0,
+      "base": { "dmg": 150, "cd": 4.4, "range": 460, "width": 22, "count": 1 },
+      "tracks": [
+        {
+          "id": "burn",
+          "name": "灼痕",
+          "levels": [
+            { "desc": "路径留下灼痕，每秒 50% 伤害，持续 0.35 秒", "burnAdd": 0.25 },
+            { "desc": "灼痕持续 +0.25 秒（0.35 → 0.60 秒）", "burnAdd": 0.25 },
+            { "desc": "灼痕持续 +0.25 秒（0.60 → 0.85 秒）", "burnAdd": 0.25 },
+            { "desc": "灼痕持续 +0.25 秒（0.85 → 1.10 秒）", "burnAdd": 0.25 }
+          ]
+        },
+        {
+          "id": "focus",
+          "name": "聚光",
+          "levels": [
+            { "desc": "光束宽度 +20%（22 → 26）", "widthMul": 1.2 },
+            { "desc": "光束宽度 +20%（26 → 32）", "widthMul": 1.2 },
+            { "desc": "光束宽度 +20%（32 → 38）", "widthMul": 1.2 },
+            { "desc": "光束宽度 +20%（38 → 46）", "widthMul": 1.2 }
+          ]
+        },
+        {
+          "id": "recharge",
+          "name": "速充",
+          "levels": [
+            { "desc": "冷却 -20%（4.40 → 3.52 秒）", "cdMul": 0.8 },
+            { "desc": "冷却 -20%（3.52 → 2.82 秒）", "cdMul": 0.8 },
+            { "desc": "冷却 -20%（2.82 → 2.25 秒）", "cdMul": 0.8 },
+            { "desc": "冷却 -20%（2.25 → 1.80 秒）", "cdMul": 0.8 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sword",
+      "name": "巨剑",
+      "icon": "剑",
+      "tag": "近战 · 扇形",
+      "desc": "挥舞巨剑，斩击身前的扇形区域",
+      "unlockThreat": 0,
+      "base": { "dmg": 150, "cd": 4.0, "range": 200, "arc": 170 },
+      "tracks": [
+        {
+          "id": "dmg",
+          "name": "锋刃",
+          "levels": [
+            { "desc": "伤害 +25%（150 → 188）", "dmgMul": 1.25 },
+            { "desc": "伤害 +25%（188 → 234）", "dmgMul": 1.25 },
+            { "desc": "伤害 +25%（234 → 293）", "dmgMul": 1.25 },
+            { "desc": "伤害 +25%（293 → 366）", "dmgMul": 1.25 }
+          ]
+        },
+        {
+          "id": "tempo",
+          "name": "疾斩",
+          "levels": [
+            { "desc": "挥砍频率 +25%（冷却 4.00 → 3.20 秒）", "cdMul": 0.8 },
+            { "desc": "挥砍频率 +25%（冷却 3.20 → 2.56 秒）", "cdMul": 0.8 },
+            { "desc": "挥砍频率 +25%（冷却 2.56 → 2.05 秒）", "cdMul": 0.8 },
+            { "desc": "挥砍频率 +25%（冷却 2.05 → 1.64 秒）", "cdMul": 0.8 }
+          ]
+        },
+        {
+          "id": "trait",
+          "name": "剑势",
+          "levels": [
+            { "desc": "扇形角度 +20%（170° → 204°）", "arcMul": 1.2 },
+            { "desc": "扇形角度 +20%（204° → 245°）", "arcMul": 1.2 },
+            { "desc": "扇形角度 +20%（245° → 294°）", "arcMul": 1.2 },
+            { "desc": "扇形角度 +20%（294° → 352°）", "arcMul": 1.2 }
+          ]
+        }
+      ]
+    }
+  ],
+  "evolutions": [
+    {
+      "weaponId": "sword",
+      "name": "破军",
+      "desc": "伤害 ×1.5、范围 ×1.15、扇形 +30°",
+      "effects": {
+        "dmgMul": 1.5,
+        "rangeMul": 1.15,
+        "arcAdd": 30
+      }
+    },
+    {
+      "weaponId": "laser",
+      "name": "湮灭光束",
+      "desc": "光束 +1 道、宽度 ×1.3、伤害 ×1.2",
+      "effects": {
+        "countAdd": 1,
+        "widthMul": 1.3,
+        "dmgMul": 1.2
+      }
+    }
+  ],
+  "achievements": [
+    {
+      "id": "super_sword",
+      "name": "破军",
+      "desc": "跨局累计将巨剑进阶为超级版",
+      "icon": "破",
+      "category": "evolution",
+      "tier": "bronze",
+      "metric": "weaponEvolveCount",
+      "goal": 1,
+      "reward": 1000,
+      "weaponId": "sword",
+      "levels": [
+        { "name": "巨剑初成", "goal": 1, "reward": 1000 },
+        { "name": "巨剑精通", "goal": 5, "reward": 2000 },
+        { "name": "巨剑大成", "goal": 15, "reward": 3000 },
+        { "name": "巨剑宗师", "goal": 30, "reward": 4000 },
+        { "name": "巨剑化境", "goal": 50, "reward": 5000 },
+        { "name": "巨剑神话", "goal": 80, "reward": 6000 }
+      ]
+    },
+    {
+      "id": "super_laser",
+      "name": "湮灭光束",
+      "desc": "跨局累计将穿刺激光进阶为超级版",
+      "icon": "湮",
+      "category": "evolution",
+      "tier": "bronze",
+      "metric": "weaponEvolveCount",
+      "goal": 1,
+      "reward": 1000,
+      "weaponId": "laser",
+      "levels": [
+        { "name": "激光初成", "goal": 1, "reward": 1000 },
+        { "name": "激光精通", "goal": 5, "reward": 2000 },
+        { "name": "激光大成", "goal": 15, "reward": 3000 },
+        { "name": "激光宗师", "goal": 30, "reward": 4000 },
+        { "name": "激光化境", "goal": 50, "reward": 5000 },
+        { "name": "激光神话", "goal": 80, "reward": 6000 }
+      ]
+    }
+  ]
+}
