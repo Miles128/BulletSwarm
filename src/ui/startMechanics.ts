@@ -143,7 +143,7 @@ export function mechanicSections(threat: number): DocSection[] {
       body: rows(
         row(
           '操作',
-          'WASD / 方向键移动，空格或 Shift 冲刺，R 大招；触屏点屏移动。升级面板内 R 重抽，T 换肤，M 静音，Esc 暂停。'
+          'WASD / 方向键移动，空格或 Shift 冲刺，R 大招；触屏拖左下摇杆移动。升级面板内 R 重抽，T 换肤，M 静音，Esc 暂停。'
         ),
         row(
           '升级',

@@ -32,9 +32,9 @@ const HEAVY = new Set(['tank', 'brute', 'bulwark']);
 const THREAT = new Set(['pouncer', 'thunder', 'bulwark', 'stalker', 'flame']);
 
 /** 同屏小怪上限：演示只要氛围，满了就等下一只 */
-const MAX_FOES = 16;
+const MAX_FOES = 64;
 /** 固定刷怪节奏：演示里永不加速，也不会随时间变密 */
-const SPAWN_EVERY = 0.7;
+const SPAWN_EVERY = 0.12;
 /** 玩家自动走位速度 */
 const HERO_SPEED = 152;
 /** 离边缘留出的安全距离，避免自动走位把玩家顶出画面 */
@@ -367,10 +367,11 @@ export class StartDemo {
       .setScrollFactor(0)
       .setDepth(9)
       .setScale(scale);
-    if (warm) {
-      // 首屏铺场：散在玩家周围的半路上，看起来这局已经打了一会儿
+    if (warm || Math.random() < 0.5) {
+      // 首屏铺场，以及后续一半的怪：直接落在画面内的半路上
+      // 大屏视野宽度是手机的几倍，全靠边缘刷怪会长时间看不见怪
       const ang = Math.random() * Math.PI * 2;
-      const dist = Phaser.Math.Between(170, 360);
+      const dist = warm ? Phaser.Math.Between(170, 360) : Phaser.Math.Between(380, 720);
       spr
         .setPosition(
           Phaser.Math.Clamp(this.hx + Math.cos(ang) * dist, v.left + 40, v.right - 40),

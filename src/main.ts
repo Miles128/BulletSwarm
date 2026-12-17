@@ -5,6 +5,7 @@ import GameScene from './scenes/GameScene';
 import { Ui } from './ui/ui';
 import { createSpriteBook, setSpriteBook } from './ui/sprites';
 import { THEME_BY_ID, loadTheme, syncDocumentTheme } from './game/theme';
+import { enableHiDpi } from './game/hiDpi';
 
 const theme = loadTheme();
 syncDocumentTheme(theme);
@@ -39,6 +40,8 @@ const boot = (): void => {
         g.registry.set('ui', ui);
         // 主界面直接用局内贴图当美术元素，启动时把主题贴图导出成 DOM 可用的数据 URL
         setSpriteBook(createSpriteBook(g.textures));
+        // 按设备像素比渲染：iPhone 等高 DPR 屏上不再是整幅画面放大三倍采样
+        enableHiDpi(g);
       },
     },
   });

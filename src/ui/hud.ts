@@ -19,9 +19,8 @@ export interface HudState {
   time: number;
   kills: number;
   coins: number;
-  /** 最近 5 秒的每秒伤害 / 治疗 */
+  /** 最近 5 秒的每秒伤害 */
   dps: number;
-  hps: number;
   dashCd: number;
   /** 当前可用冲刺次数：备用冲刺会给出 2 次 */
   dashCharges: number;
@@ -72,7 +71,6 @@ export class Hud {
     dom.kills.textContent = String(s.kills);
     dom.coins.textContent = String(s.coins);
     dom.dpsEl.textContent = fmtRate(s.dps);
-    dom.hpsEl.textContent = fmtRate(s.hps);
 
     const sig = s.weapons.map((w) => `${w.icon}${w.name}${w.tracks.join(',')}`).join('|');
     if (sig !== this.weaponSig) {
@@ -104,16 +102,17 @@ export class Hud {
         .join('');
     }
 
-    const charge = s.dashCharges > 1 ? ` ×${s.dashCharges}` : '';
+    // 冲刺键只画图标，读秒与剩余次数放到图标下方的小字
+    const charge = s.dashCharges > 1 ? `×${s.dashCharges}` : '';
     if (s.dashCd > 0) {
       dom.dashEl.textContent = `冲刺 ${s.dashCd.toFixed(1)}s${charge}`;
       dom.dashEl.className = '';
-      dom.dashBtn.textContent = `${s.dashCd.toFixed(1)}s${charge}`;
+      dom.dashCd.textContent = `${s.dashCd.toFixed(1)}s${charge}`;
       dom.dashBtn.className = 'dash-btn';
     } else {
       dom.dashEl.textContent = `冲刺 就绪${charge}`;
       dom.dashEl.className = 'ready';
-      dom.dashBtn.textContent = `冲刺${charge}`;
+      dom.dashCd.textContent = charge;
       dom.dashBtn.className = 'dash-btn ready';
     }
 
@@ -137,17 +136,19 @@ export class Hud {
       dom.bossbar.classList.add('hidden');
     }
 
-    // 大招按钮：未装备隐藏；生效中显示剩余增益，冷却中显示读秒
+    // 大招键同样只画图标：图标是大招的首字，就绪时发光，读秒写在小字里
     if (s.ultimate) {
       const active = s.ultimate.active > 0;
       const ready = s.ultimate.cd <= 0;
       const suffix = active
         ? `${s.ultimate.active.toFixed(1)}s`
         : ready
-          ? '就绪 · R'
+          ? ''
           : `${Math.ceil(s.ultimate.cd)}s`;
       dom.ultBtn.classList.remove('hidden');
-      dom.ultBtn.textContent = `${s.ultimate.icon} ${s.ultimate.name} · ${suffix}`;
+      dom.ultIco.textContent = s.ultimate.icon;
+      dom.ultCd.textContent = suffix;
+      dom.ultBtn.setAttribute('aria-label', `大招 ${s.ultimate.name}`);
       dom.ultBtn.classList.toggle('ready', ready && !active);
     } else {
       dom.ultBtn.classList.add('hidden');

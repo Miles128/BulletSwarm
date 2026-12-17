@@ -41,6 +41,39 @@
   --new-weapon-tag-bg: #0c2c40;
 }
 
+/*
+ * 界面缩放基准：所有界面尺寸都以 rem 书写，根字号就是全局 UI 缩放旋钮。
+ * 桌面 16px 与原 px 设计完全等价；手机按屏幕宽度逐档收缩，避免整块界面过大。
+ */
+html {
+  font-size: 16px;
+}
+
+@media (max-width: 900px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 680px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 430px) {
+  html {
+    font-size: 13px;
+  }
+}
+
+/* 横屏手机高度优先：按矮屏收一档，纵向控件不挤占视野 */
+@media (max-height: 430px) {
+  html {
+    font-size: 13px;
+  }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -55,6 +88,9 @@ body {
   font-family: var(--ui-font);
   /* 像素字体在 macOS 上用灰度抗锯齿会糊掉笔画，关掉更接近点阵屏 */
   -webkit-font-smoothing: none;
+  /* iOS 旋转 / 切后台返回时会自动放大字号，锁住避免界面突然变大 */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   overscroll-behavior: none;
   touch-action: none;
 }
@@ -81,26 +117,33 @@ body {
   inset: 0;
   pointer-events: none;
   user-select: none;
+  /*
+   * 局内信息块统一淡化：HUD 直接压在战斗画面上，底色留太多会挡住弹幕与敌人。
+   * 变量只在本层覆盖，开始页 / 各面板仍用 :root 的不透明底色。
+   */
+  --hud-panel: rgba(18, 31, 42, 0.6);
+  --hud-panel-strong: rgba(18, 31, 42, 0.68);
+  --hud-panel-soft: rgba(18, 31, 42, 0.5);
 }
 
 .hud-tl {
   position: absolute;
-  left: 18px;
-  top: 16px;
-  width: 260px;
+  left: 1.125rem;
+  top: 1rem;
+  width: 16.25rem;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .lv-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .lvl {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--accent);
   white-space: nowrap;
@@ -108,7 +151,7 @@ body {
 
 .bar {
   position: relative;
-  height: 14px;
+  height: 0.875rem;
   background: var(--bar-bg);
   border: 0;
   border-radius: 999px;
@@ -118,7 +161,7 @@ body {
 
 .xp {
   flex: 1;
-  height: 8px;
+  height: 0.5rem;
 }
 
 .bar i {
@@ -142,40 +185,42 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.03125rem;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 
 .hud-tr {
   position: absolute;
-  right: 18px;
-  top: 16px;
+  right: 1.125rem;
+  top: 1rem;
   display: flex;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .stat {
-  min-width: 74px;
-  padding: 8px 12px;
-  background: var(--hud-panel);
+  min-width: 4.625rem;
+  padding: 0.5rem 0.75rem;
+  /* 局内信息块不再画底板，靠文字描边阴影直接压在画面上，边界感降到最低 */
+  background: none;
   border: 0;
-  border-radius: 12px;
-  box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.95);
+  border-radius: 0.75rem;
+  box-shadow: none;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0.125rem;
   text-align: center;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55);
 }
 
 .stat .k {
-  font-size: 13px;
-  color: var(--muted);
+  font-size: 0.8125rem;
+  color: var(--text);
 }
 
 .stat b {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -183,60 +228,58 @@ body {
   color: var(--coin);
 }
 
-/* 实时输出 / 恢复：数值过千按 k 缩写，颜色沿用伤害与治疗的口径 */
+/* 实时输出：数值过千按 k 缩写，颜色沿用伤害口径 */
 #dps {
   color: var(--accent);
-}
-
-#hps {
-  color: #7bd88f;
 }
 
 /* 武器芯片贴屏幕左边缘，自下而上一列堆叠 */
 .hud-bl {
   position: absolute;
-  left: 10px;
-  bottom: 18px;
+  left: 0.625rem;
+  bottom: 1.125rem;
   display: flex;
   flex-direction: column-reverse;
   align-items: flex-start;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .wchip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 8px 5px 5px;
-  background: var(--hud-panel-strong);
+  gap: 0.375rem;
+  padding: 0.3125rem 0.5rem 0.3125rem 0.3125rem;
+  /* 武器芯片同样不画底板，只留图标与等级文字 */
+  background: none;
   border: 0;
-  border-radius: 10px;
-  box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.95);
+  border-radius: 0.625rem;
+  box-shadow: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55);
 }
 
 .wchip .ic {
-  width: 24px;
-  height: 24px;
+  width: 1.5rem;
+  height: 1.5rem;
   display: grid;
   place-items: center;
-  border-radius: 7px;
+  border-radius: 0.4375rem;
   background: var(--chip-bg);
   color: var(--accent);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
 }
 
 .pips {
   display: flex;
-  gap: 3px;
+  gap: 0.1875rem;
 }
 
 /* 武器芯片按升级轨分组成段，组间留双倍间距 */
 .pips b {
   display: flex;
-  gap: 3px;
+  gap: 0.1875rem;
   font-weight: inherit;
-  margin-right: 4px;
+  margin-right: 0.25rem;
 }
 
 .pips b:last-child {
@@ -244,9 +287,9 @@ body {
 }
 
 .pips i {
-  width: 6px;
-  height: 6px;
-  border-radius: 3px;
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 0.1875rem;
   background: var(--pips-off);
 }
 
@@ -257,15 +300,16 @@ body {
 .hud-bc {
   position: absolute;
   left: 50%;
-  bottom: 20px;
+  bottom: 1.25rem;
   transform: translateX(-50%);
-  font-size: 14px;
+  font-size: 0.875rem;
   color: var(--muted);
-  background: var(--hud-panel-soft);
+  background: none;
   border: 0;
   border-radius: 999px;
-  padding: 6px 14px;
-  box-shadow: 0 10px 24px -20px rgba(0, 0, 0, 0.95);
+  padding: 0.375rem 0.875rem;
+  box-shadow: none;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55);
 }
 
 .hud-bc .ready {
@@ -273,31 +317,33 @@ body {
   font-weight: 700;
 }
 
-/* 属性面板：紧凑双列，宽度贴合内容，不留多余空白 */
+/* 属性面板：紧凑双列，宽度贴合内容，不画底板，直接融入画面 */
 .hud-buffs {
   display: grid;
   grid-template-columns: repeat(2, auto);
   width: max-content;
   max-width: 100%;
-  gap: 0 10px;
-  margin-top: 2px;
-  padding: 4px 8px;
-  background: var(--hud-panel-soft);
+  gap: 0 0.625rem;
+  margin-top: 0.125rem;
+  padding: 0.125rem 0;
+  background: none;
   border: 0;
-  border-radius: 9px;
-  font-size: 13px;
+  border-radius: 0.5625rem;
+  font-size: 0.8125rem;
   line-height: 1.5;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.55);
 }
 
 .brow {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 0.25rem;
   min-width: 0;
 }
 
 .brow .k {
-  color: var(--muted);
+  /* 属性名不画底板后直接用正文色，浅色主题下也读得清 */
+  color: var(--text);
   white-space: nowrap;
 }
 
@@ -330,34 +376,30 @@ body {
   background: var(--overlay-bg);
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
-  padding: 20px;
+  padding: 1.25rem;
 }
 
 #overlay.show {
   display: flex;
 }
 
-/* 主界面：底下画布在跑演示。整屏只有一层均匀的 30% 压暗，不磨砂、不渐变、无边框；
-   阅读页把同一层压到 78%，保证长文可读 */
+/* 主界面：整屏界面，不再是一张浮在演示上的卡片；画布只作背景底噪 */
 #overlay:has(.start-panel) {
-  --scrim: 0.3;
-  background: rgba(3, 7, 11, var(--scrim));
-  /* 取消 #overlay 基础规则里的全屏磨砂，背景保持演示的原始清晰度 */
+  display: block;
+  /* 整屏界面靠面板自己的暗色渐变压住演示，遮罩本身不再盖一层纯色 */
+  background: transparent;
+  /* 取消 #overlay 基础规则里的全屏磨砂 */
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-  /* 主界面整体上移：标题与英雄展示贴近屏幕顶部，把高度让给下方列表 */
-  align-items: flex-start;
-  padding-top: max(22px, env(safe-area-inset-top));
-  padding-bottom: 16px;
+  padding: 0;
 }
 
-#overlay.start-dense:has(.start-panel) {
-  --scrim: 0.78;
-}
+/* 开始页背景由画布自己染暗（见 GameScene.showStart 的背景 tint），这里不再加滤镜，避免叠出灰雾 */
 
 .panel {
-  width: min(780px, 94vw);
+  width: min(48.75rem, 94vw);
   max-height: 92vh;
+  max-height: 92dvh;
   overflow-y: auto;
   text-align: center;
   animation: pop 0.16s ease-out;
@@ -365,11 +407,11 @@ body {
 
 /* 局外「多选」触发五选一时加宽面板，避免五张卡挤在四列网格里 */
 .panel.wide {
-  width: min(1040px, 96vw);
+  width: min(65rem, 96vw);
 }
 
 .panel.wider {
-  width: min(1240px, 96vw);
+  width: min(77.5rem, 96vw);
 }
 
 @keyframes pop {
@@ -384,34 +426,34 @@ body {
 }
 
 .panel h1 {
-  margin: 0 0 6px;
-  font-size: 40px;
-  letter-spacing: 2px;
+  margin: 0 0 0.375rem;
+  font-size: 2.5rem;
+  letter-spacing: 0.125rem;
 }
 
 .panel h2 {
-  margin: 0 0 6px;
-  font-size: 30px;
+  margin: 0 0 0.375rem;
+  font-size: 1.875rem;
 }
 
 .panel .sub {
-  margin: 0 0 22px;
+  margin: 0 0 1.375rem;
   color: var(--muted);
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.7;
 }
 
 .btn {
   pointer-events: auto;
   display: inline-block;
-  margin-top: 8px;
-  padding: 12px 34px;
+  margin-top: 0.5rem;
+  padding: 0.75rem 2.125rem;
   border: none;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   background: var(--accent);
   color: var(--btn-ink);
-  font: 700 18px/1 var(--ui-font);
-  letter-spacing: 1px;
+  font: 700 1.125rem/1 var(--ui-font);
+  letter-spacing: 0.0625rem;
   cursor: pointer;
   transition: transform 0.1s, filter 0.1s;
 }
@@ -443,19 +485,19 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  margin-top: 20px;
+  gap: 0.625rem;
+  margin-top: 1.25rem;
 }
 
 .pause-actions .btn {
-  min-width: 200px;
+  min-width: 12.5rem;
 }
 
 .cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 18px;
+  gap: 0.875rem;
+  margin-top: 1.125rem;
 }
 
 .cards.five {
@@ -464,7 +506,7 @@ body {
 
 /* 六张以上（多选 11 级起）：按面板宽度自适应列数，仍保持一行 */
 .cards.many {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9.375rem, 1fr));
 }
 
 @media (max-width: 900px) {
@@ -482,7 +524,7 @@ body {
     grid-template-columns: 1fr;
   }
   .panel h1 {
-    font-size: 30px;
+    font-size: 1.875rem;
   }
 }
 
@@ -490,10 +532,10 @@ body {
   pointer-events: auto;
   position: relative;
   text-align: left;
-  padding: 16px;
+  padding: 1rem;
   background: var(--panel);
   border: 0;
-  border-radius: 16px;
+  border-radius: 1rem;
   color: var(--text);
   cursor: pointer;
   font: inherit;
@@ -509,60 +551,60 @@ body {
 
 .card .tag {
   display: inline-block;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--accent);
   border: 0;
   background: var(--tag-bg);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 0.125rem 0.5rem;
 }
 
 .card .icon {
-  width: 40px;
-  height: 40px;
-  margin: 12px 0 10px;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0.75rem 0 0.625rem;
   display: grid;
   place-items: center;
-  border-radius: 10px;
+  border-radius: 0.625rem;
   background: var(--chip-bg);
   border: 0;
   color: var(--accent);
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 700;
 }
 
 .card .name {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 700;
-  margin-bottom: 6px;
+  margin-bottom: 0.375rem;
 }
 
 .card .desc {
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--muted);
   line-height: 1.6;
-  min-height: 42px;
+  min-height: 2.625rem;
 }
 
 .card .meta {
-  margin-top: 10px;
+  margin-top: 0.625rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
 .card .key {
   position: absolute;
-  top: 10px;
-  right: 12px;
-  font-size: 13px;
+  top: 0.625rem;
+  right: 0.75rem;
+  font-size: 0.8125rem;
   color: var(--muted);
   background: var(--panel);
   border: 0;
-  border-radius: 6px;
-  padding: 0 6px;
+  border-radius: 0.375rem;
+  padding: 0 0.375rem;
 }
 
 /* ---------- 升级动画：标题弹入 + 卡牌逐张浮入 ---------- */
@@ -590,18 +632,18 @@ body {
 
 /* ---------- 威胁升级：徽标呼吸 + 等级弹入 + 解锁条目逐条浮入 ---------- */
 .panel.threatup {
-  width: min(560px, 92vw);
+  width: min(35rem, 92vw);
 }
 
 .tup-kicker {
   display: inline-block;
-  margin-bottom: 10px;
-  padding: 5px 16px;
+  margin-bottom: 0.625rem;
+  padding: 0.3125rem 1rem;
   border-radius: 999px;
   background: rgba(255, 138, 92, 0.16);
   color: #ff8a5c;
-  font-size: 14px;
-  letter-spacing: 3px;
+  font-size: 0.875rem;
+  letter-spacing: 0.1875rem;
   animation: threatPulse 1.6s ease-in-out infinite;
 }
 
@@ -619,9 +661,9 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  margin: 0 0 8px;
-  font-size: 34px;
+  gap: 0.875rem;
+  margin: 0 0 0.5rem;
+  font-size: 2.125rem;
 }
 
 .tup-title span {
@@ -654,14 +696,14 @@ body {
 .tup-list {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  margin: 14px 0 6px;
+  gap: 0.625rem;
+  margin: 0.875rem 0 0.375rem;
   text-align: left;
 }
 
 .tup-group {
-  padding: 10px 14px;
-  border-radius: 12px;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.75rem;
   background: var(--panel-2);
   border: 1px solid var(--border);
   animation: threatItemIn 0.3s ease-out backwards;
@@ -688,8 +730,8 @@ body {
 
 .tup-lv {
   color: var(--text);
-  font-size: 15px;
-  margin-bottom: 6px;
+  font-size: 0.9375rem;
+  margin-bottom: 0.375rem;
 }
 
 .tup-lv b {
@@ -702,15 +744,15 @@ body {
   list-style: none;
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 0.375rem 0.625rem;
 }
 
 .tup-group li {
-  padding: 3px 10px;
-  border-radius: 8px;
+  padding: 0.1875rem 0.625rem;
+  border-radius: 0.5rem;
   background: rgba(79, 209, 197, 0.12);
   color: var(--accent);
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 
 /* 卡牌逐张浮入：重抽会重建节点，动画随之重播 */
@@ -746,33 +788,33 @@ body {
 }
 
 .hint {
-  margin-top: 16px;
-  font-size: 14px;
+  margin-top: 1rem;
+  font-size: 0.875rem;
   color: var(--muted);
 }
 
 .stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: 20px 0 8px;
+  gap: 0.75rem;
+  margin: 1.25rem 0 0.5rem;
 }
 
 .stats .s {
   background: var(--panel-2);
   border: 0;
-  border-radius: 14px;
-  padding: 14px 8px;
+  border-radius: 0.875rem;
+  padding: 0.875rem 0.5rem;
 }
 
 .stats .s b {
   display: block;
-  font-size: 24px;
+  font-size: 1.5rem;
   font-variant-numeric: tabular-nums;
 }
 
 .stats .s span {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
@@ -784,20 +826,20 @@ body {
     width: 52vw;
   }
   .hud-buffs {
-    gap: 0 6px;
-    padding: 3px 6px;
-    font-size: 12px;
+    gap: 0 0.375rem;
+    padding: 0.1875rem 0.375rem;
+    font-size: 0.75rem;
   }
   .hud-tr {
-    gap: 6px;
+    gap: 0.375rem;
     /* 五块面板在窄屏换行，右对齐并让出中间的连杀区域 */
     flex-wrap: wrap;
     justify-content: flex-end;
     max-width: 46vw;
   }
   .stat {
-    min-width: 56px;
-    padding: 6px 8px;
+    min-width: 3.5rem;
+    padding: 0.375rem 0.5rem;
   }
 }
 
@@ -815,14 +857,14 @@ body {
 .hud-tc {
   position: absolute;
   left: 50%;
-  top: 14px;
+  top: 0.875rem;
   transform: translateX(-50%);
 }
 
 .combo {
-  font-size: 22px;
+  font-size: 1.375rem;
   font-weight: 800;
-  letter-spacing: 1px;
+  letter-spacing: 0.0625rem;
   color: var(--accent);
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
   opacity: 0;
@@ -852,23 +894,23 @@ body {
 
 .bossbar {
   position: absolute;
-  top: 56px;
+  top: 3.5rem;
   left: 50%;
   transform: translateX(-50%);
-  width: min(560px, 72vw);
+  width: min(35rem, 72vw);
   text-align: center;
 }
 
 .bossbar .bossname {
-  font-size: 14px;
-  letter-spacing: 2px;
+  font-size: 0.875rem;
+  letter-spacing: 0.125rem;
   color: #ffb3b3;
-  margin-bottom: 4px;
+  margin-bottom: 0.25rem;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
 }
 
 .bar.boss {
-  height: 12px;
+  height: 0.75rem;
   background: #2b1017;
 }
 
@@ -879,17 +921,17 @@ body {
 /* 特殊事件预警：顶部事件卡 + 全屏边缘脉冲 */
 .eventbar {
   position: absolute;
-  top: 98px;
+  top: 6.125rem;
   left: 50%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-width: 300px;
+  gap: 0.625rem;
+  min-width: 18.75rem;
   max-width: 74vw;
-  padding: 8px 14px 12px;
+  padding: 0.5rem 0.875rem 0.75rem;
   /* 无边界：不画描边，改用事件色染一层柔光和顶部渐隐底色区分类型 */
   border: 0;
-  border-radius: 14px;
+  border-radius: 0.875rem;
   background: rgba(11, 17, 22, 0.86);
   background:
     radial-gradient(120% 160% at 50% -30%, color-mix(in srgb, currentColor 26%, transparent), transparent 72%),
@@ -916,42 +958,42 @@ body {
   flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.625rem;
   background: currentColor;
   color: #0b1116;
-  font-size: 19px;
+  font-size: 1.1875rem;
   font-weight: 800;
 }
 
 .eventbar .event-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0.125rem;
   min-width: 0;
 }
 
 .eventbar .event-text b {
   color: currentColor;
-  font-size: 16px;
-  letter-spacing: 2px;
+  font-size: 1rem;
+  letter-spacing: 0.125rem;
   white-space: nowrap;
 }
 
 .eventbar .event-text span {
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: #cfe0ec;
   white-space: nowrap;
 }
 
 .eventbar .event-timer {
   position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 4px;
-  height: 3px;
-  border-radius: 2px;
+  left: 0.625rem;
+  right: 0.625rem;
+  bottom: 0.25rem;
+  height: 0.1875rem;
+  border-radius: 0.125rem;
   background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
@@ -1108,17 +1150,17 @@ body {
 }
 
 .banner-t {
-  font-size: 32px;
+  font-size: 2rem;
   font-weight: 800;
-  letter-spacing: 3px;
+  letter-spacing: 0.1875rem;
   color: #ffd166;
   text-shadow: 0 3px 14px rgba(0, 0, 0, 0.75);
 }
 
 .banner-s {
-  margin-top: 6px;
-  font-size: 15px;
-  letter-spacing: 1px;
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+  letter-spacing: 0.0625rem;
   color: #e8f2f8;
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
 }
@@ -1143,17 +1185,17 @@ body {
 
 .toasts {
   position: absolute;
-  right: 18px;
-  top: 164px;
+  right: 1.125rem;
+  top: 10.25rem;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
   align-items: flex-end;
 }
 
 .toast {
-  padding: 6px 12px;
-  font-size: 14px;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
   font-weight: 700;
   color: var(--btn-ink);
   background: var(--accent);
@@ -1174,7 +1216,7 @@ body {
 
 /* 成就提示：金色渐变 + 微光，和普通提示拉开层级 */
 .toast.ach {
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: #3a2400;
   background: linear-gradient(135deg, #ffe9a8, var(--coin));
   box-shadow:
@@ -1194,20 +1236,20 @@ body {
 
 .icon {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   pointer-events: none;
 }
 
 .sfx-btn {
   pointer-events: auto;
   position: absolute;
-  right: 18px;
-  top: 84px;
+  right: 1.125rem;
+  top: 5.25rem;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 2.375rem;
+  height: 2.375rem;
   padding: 0;
   color: var(--accent);
   background: var(--hud-panel);
@@ -1238,8 +1280,20 @@ body {
 .chars {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  margin: 0 0 16px;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+/* 折叠开关只在手机上出现，桌面端角色列表本来就是全量展示 */
+.chars-more {
+  display: none;
+}
+
+/* 宽屏角色卡排三列，整屏界面里单卡不会被拉成一条长条 */
+@media (min-width: 1024px) {
+  .chars {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .char {
@@ -1248,13 +1302,13 @@ body {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  padding: 11px 13px;
+  gap: 0.625rem;
+  padding: 0.6875rem 0.8125rem;
   text-align: left;
   /* 只用一块统一底色区分层级，不再描边也不再叠高光 */
   background: var(--panel);
   border: 0;
-  border-radius: 14px;
+  border-radius: 0.875rem;
   color: var(--text);
   cursor: pointer;
   font: inherit;
@@ -1267,52 +1321,66 @@ body {
     var(--panel-hi);
 }
 
-/* 选中的角色：左侧光条 + 青绿透光底，替代整圈高亮边框 */
+/* 选中的角色：整块实色底，不做半透明叠色，压住底下的演示也不会透光 */
 .char.sel {
-  /* 选中只换一层强调色，不描边、不竖条 */
-  background: rgba(79, 209, 197, 0.16);
+  /* 选中换成金黄渐变底 + 一圈金色描边，和分段控件同一语言 */
+  background: linear-gradient(150deg, #3a2b12, #241a10);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.75);
 }
 
 .char.locked {
-  opacity: 0.5;
+  /* 未解锁不再整体半透明：压暗底色 + 弱化文字，卡片保持不透明 */
+  background: var(--panel-2);
   cursor: not-allowed;
 }
 
-/* 图鉴里的未解锁卡片：灰掉但保留完整信息，方便玩家规划升级路线 */
+.char.locked .cmain b,
+.char.locked .cmain i,
+.char.locked .ctag {
+  color: var(--muted);
+}
+
+/* 图鉴里的未解锁卡片：同样用压暗底色代替整体半透明，信息保留完整，方便规划升级路线 */
 .fold.locked {
-  opacity: 0.5;
+  background: var(--panel-2);
   filter: grayscale(0.6);
 }
 
 .char .cicon {
-  width: 44px;
-  height: 44px;
+  width: 3rem;
+  height: 3rem;
   display: grid;
   place-items: center;
-  border-radius: 13px;
-  background: radial-gradient(circle at 32% 26%, rgba(79, 209, 197, 0.34), rgba(79, 209, 197, 0.06) 72%);
-  color: #b9f6ef;
-  font-size: 21.5px;
+  border-radius: 0.875rem;
+  /* 角色图背后一块按角色色相走的实色凹槽，图像本身不再只是一个小圆点 */
+  background:
+    radial-gradient(circle at 34% 24%, rgba(255, 210, 63, 0.3), rgba(255, 210, 63, 0.04) 74%),
+    #120f1a;
+  border: 1px solid rgba(255, 210, 63, 0.28);
+  color: #ffe9a8;
+  font-size: 1.34375rem;
   font-weight: 800;
-  text-shadow: 0 0 12px rgba(79, 209, 197, 0.7);
+  text-shadow: 0 0 12px rgba(255, 210, 63, 0.6);
 }
 
 .char .cmain b {
   display: block;
-  font-size: 20.5px;
+  font-size: 1.28125rem;
 }
 
 .char .cmain i {
   display: block;
-  margin-top: 3px;
+  margin-top: 0.1875rem;
   font-style: normal;
-  font-size: 16px;
+  font-size: 1rem;
   line-height: 1.5;
   color: var(--muted);
+  /* 解锁条件整词换行，不在「威胁」这种词中间断开 */
+  word-break: keep-all;
 }
 
 .char .ctag {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--accent);
   white-space: nowrap;
@@ -1323,9 +1391,9 @@ body {
 }
 
 .meta-line {
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--muted);
-  margin-bottom: 10px;
+  margin-bottom: 0.625rem;
 }
 
 .meta-line b {
@@ -1334,34 +1402,34 @@ body {
 
 /* 威胁进度卡：橙色光带从左侧晕开，右端淡尽，没有描边也没有左竖条 */
 .threat-card {
-  padding: 7px 14px;
-  margin-bottom: 7px;
+  padding: 0.4375rem 0.875rem;
+  margin-bottom: 0.4375rem;
   background: linear-gradient(90deg, rgba(255, 138, 92, 0.2), rgba(255, 138, 92, 0) 88%);
   border: 0;
-  border-radius: 12px;
+  border-radius: 0.75rem;
 }
 
 .threat-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 5px;
+  gap: 0.625rem;
+  margin-bottom: 0.3125rem;
 }
 
 .threat-head b {
-  font-size: 18px;
+  font-size: 1.125rem;
   color: #ff8a5c;
   white-space: nowrap;
 }
 
 .threat-head span {
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--muted);
 }
 
 .tbar {
-  height: 6px;
+  height: 0.375rem;
   overflow: hidden;
   background: var(--bar-bg);
   border-radius: 999px;
@@ -1377,13 +1445,13 @@ body {
 .tbadges {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 5px;
+  gap: 0.375rem;
+  margin-top: 0.3125rem;
 }
 
 .tbadge {
-  padding: 2px 8px;
-  font-size: 14.5px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.90625rem;
   font-weight: 700;
   color: #ffb089;
   background: rgba(255, 138, 92, 0.1);
@@ -1406,19 +1474,19 @@ body {
 .mup-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 18px;
+  gap: 0.5rem;
+  font-size: 1.125rem;
   font-weight: 600;
   color: var(--muted);
-  margin: 0 0 4px;
+  margin: 0 0 0.25rem;
 }
 
 /* 强化分组：生存 / 输出 / 经济三栏并排，每组一列卡片，整页压进一屏 */
 .mup-groups {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 4px;
+  gap: 0.625rem;
+  margin-bottom: 0.25rem;
 }
 
 .mup-group {
@@ -1429,25 +1497,25 @@ body {
 .mup-group > h4 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 6px;
-  font-size: 16px;
+  gap: 0.5rem;
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 1px;
+  letter-spacing: 0.0625rem;
   color: #7f97a7;
 }
 
 .mup-group > h4::after {
   content: "";
   flex: 1;
-  height: 1px;
+  height: 0.0625rem;
   background: rgba(255, 255, 255, 0.09);
 }
 
 .mup-grid {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 /* 卡片三段栅格：图标+名称+价格 / 说明 / 累计加成，图标纵跨前两行避免撑高首行 */
@@ -1460,13 +1528,13 @@ body {
     "icon desc desc"
     "sum sum sum";
   align-items: center;
-  gap: 1px 8px;
-  padding: 4px 10px;
+  gap: 0.0625rem 0.5rem;
+  padding: 0.25rem 0.625rem;
   text-align: left;
   background:
     var(--panel);
   border: 0;
-  border-radius: 10px;
+  border-radius: 0.625rem;
   color: var(--text);
   cursor: pointer;
   font: inherit;
@@ -1496,18 +1564,18 @@ body {
   grid-area: icon;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 0.5rem;
   background: radial-gradient(circle at 32% 26%, rgba(79, 209, 197, 0.34), rgba(79, 209, 197, 0.06) 72%);
   color: #b9f6ef;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 800;
 }
 
 .mup .mn {
   grid-area: name;
-  font-size: 17px;
+  font-size: 1.0625rem;
   line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
@@ -1515,16 +1583,16 @@ body {
 }
 
 .mup .mn i {
-  margin-left: 5px;
+  margin-left: 0.3125rem;
   font-style: normal;
-  font-size: 15px;
+  font-size: 0.9375rem;
   color: var(--accent);
 }
 
 .mup .md {
   grid-area: desc;
   font-style: normal;
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.25;
   color: var(--muted);
 }
@@ -1532,7 +1600,7 @@ body {
 .mup .mt {
   grid-area: sum;
   font-style: normal;
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.25;
   font-weight: 700;
   color: var(--accent);
@@ -1540,7 +1608,7 @@ body {
 
 .mup .mc {
   grid-area: price;
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 700;
   color: var(--coin);
   text-align: right;
@@ -1619,13 +1687,13 @@ body {
 
 .reroll {
   pointer-events: auto;
-  margin-top: 14px;
-  padding: 9px 18px;
-  border-radius: 10px;
+  margin-top: 0.875rem;
+  padding: 0.5625rem 1.125rem;
+  border-radius: 0.625rem;
   border: 0;
   background: var(--panel-2);
   color: var(--text);
-  font: 600 15px/1 var(--ui-font);
+  font: 600 0.9375rem/1 var(--ui-font);
   cursor: pointer;
 }
 
@@ -1640,45 +1708,45 @@ body {
 }
 
 .newach {
-  margin: 14px 0 0;
-  font-size: 14px;
+  margin: 0.875rem 0 0;
+  font-size: 0.875rem;
   color: var(--coin);
 }
 
 /* 结算页武器伤害排行：紧凑单行条形 */
 .dmglist {
-  margin: 12px 0 0;
+  margin: 0.75rem 0 0;
   text-align: left;
 }
 
 .dmg-title {
-  margin-bottom: 4px;
-  font-size: 13px;
+  margin-bottom: 0.25rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
 .dmgrow {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 14px;
+  gap: 0.375rem;
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 
 .dmgrow .ic {
-  width: 18px;
-  height: 18px;
+  width: 1.125rem;
+  height: 1.125rem;
   display: grid;
   place-items: center;
-  border-radius: 5px;
+  border-radius: 0.3125rem;
   background: var(--chip-bg);
   color: var(--accent);
-  font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
 }
 
 .dmgrow .nm {
-  width: 72px;
+  width: 4.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1686,9 +1754,9 @@ body {
 
 .dmgrow .dbar {
   flex: 1;
-  height: 6px;
+  height: 0.375rem;
   background: var(--bar-bg);
-  border-radius: 3px;
+  border-radius: 0.1875rem;
   overflow: hidden;
 }
 
@@ -1700,13 +1768,13 @@ body {
 }
 
 .dmgrow b {
-  min-width: 60px;
+  min-width: 3.75rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
 .dmgrow .dps {
-  min-width: 58px;
+  min-width: 3.625rem;
   text-align: right;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
@@ -1714,38 +1782,38 @@ body {
 
 .dmgrow .dps i {
   font-style: normal;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
 .dmgrow .score {
-  min-width: 42px;
+  min-width: 2.625rem;
   text-align: right;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: #ffd166;
   font-variant-numeric: tabular-nums;
 }
 
 .dmgrow .uptime {
-  width: 38px;
+  width: 2.375rem;
   text-align: right;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
 /* 结算页清怪速率：每分钟一根柱，柱高按本局峰值归一 */
 .killrate {
-  margin: 12px 0 0;
+  margin: 0.75rem 0 0;
   text-align: left;
 }
 
 .kchart {
   display: flex;
   align-items: flex-end;
-  gap: 3px;
-  height: 56px;
-  padding-top: 2px;
+  gap: 0.1875rem;
+  height: 3.5rem;
+  padding-top: 0.125rem;
 }
 
 .kcol {
@@ -1755,47 +1823,47 @@ body {
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  gap: 2px;
+  gap: 0.125rem;
   min-width: 0;
 }
 
 .kcol i {
   display: block;
   width: 100%;
-  min-height: 2px;
+  min-height: 0.125rem;
   background: var(--accent);
-  border-radius: 3px 3px 0 0;
+  border-radius: 0.1875rem 0.1875rem 0 0;
 }
 
 .kcol span {
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 1;
   color: var(--muted);
 }
 
 /* 结算页平衡性建议：左侧色条区分削弱 / 加强 / 节奏 / 提示 */
 .advice {
-  margin: 12px 0 0;
+  margin: 0.75rem 0 0;
   text-align: left;
 }
 
 .advice ul {
-  margin: 4px 0 0;
+  margin: 0.25rem 0 0;
   padding: 0;
   list-style: none;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 0.25rem;
 }
 
 /* 无边界：不留左侧描边，用色条渐变染色区分建议类型 */
 .advice li {
   --li-accent: var(--muted);
-  padding: 6px 10px;
-  font-size: 14px;
+  padding: 0.375rem 0.625rem;
+  font-size: 0.875rem;
   line-height: 1.55;
   border: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   background: var(--panel-2);
   background: linear-gradient(
     90deg,
@@ -1827,9 +1895,26 @@ body {
 }
 
 @media (max-width: 680px) {
+  /* 窄屏也保持一排两个：单卡改成「图标占左侧两行 + 说明/标记在右」的紧凑排布 */
   .chars {
-    grid-template-columns: 1fr;
+    gap: 0.375rem;
   }
+
+  .char {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem 0.5625rem;
+  }
+
+  .char .cicon {
+    grid-row: 1 / span 2;
+  }
+
+  .char .ctag {
+    grid-column: 2;
+    justify-self: start;
+  }
+
   .panel .stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1838,7 +1923,7 @@ body {
 /* ---------- 皮肤切换 ---------- */
 
 .pause-btn {
-  top: 130px;
+  top: 8.125rem;
 }
 
 /* ---------- 设置面板 ---------- */
@@ -1847,17 +1932,18 @@ body {
 .start-settings {
   pointer-events: auto;
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: max(0.625rem, env(safe-area-inset-top));
+  right: max(0.625rem, env(safe-area-inset-right));
   z-index: 2;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 2.375rem;
+  height: 2.375rem;
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--border);
-  background: var(--hud-panel);
+  /* 主界面按钮一律实色，不跟着演示底色透光 */
+  background: var(--panel);
   color: var(--text);
   cursor: pointer;
 }
@@ -1868,8 +1954,8 @@ body {
 }
 
 body.touch .start-settings {
-  width: 46px;
-  height: 46px;
+  width: 2.875rem;
+  height: 2.875rem;
 }
 
 .settings {
@@ -1878,7 +1964,7 @@ body.touch .start-settings {
   z-index: 30;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: 1.5rem;
   background: rgba(4, 10, 14, 0.62);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -1889,11 +1975,12 @@ body.touch .start-settings {
 }
 
 .settings-panel {
-  width: min(520px, 92vw);
+  width: min(32.5rem, 92vw);
   max-height: 86vh;
+  max-height: 86dvh;
   overflow: auto;
-  padding: 18px 20px 20px;
-  border-radius: 18px;
+  padding: 1.125rem 1.25rem 1.25rem;
+  border-radius: 1.125rem;
   border: 2px solid var(--border);
   background: var(--panel);
   color: var(--text);
@@ -1904,21 +1991,21 @@ body.touch .start-settings {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 0.75rem;
 }
 
 .settings-head h2 {
   margin: 0;
-  font-size: 22px;
-  letter-spacing: 2px;
+  font-size: 1.375rem;
+  letter-spacing: 0.125rem;
 }
 
 /* 关闭按钮：圆形纯图标 */
 .set-close {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 2.125rem;
+  height: 2.125rem;
   padding: 0;
   border-radius: 50%;
   border: 2px solid var(--border);
@@ -1935,37 +2022,37 @@ body.touch .start-settings {
 .settings-body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin-top: 16px;
+  gap: 1rem;
+  margin-top: 1rem;
 }
 
 .set-row {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .set-label {
-  font: 700 13px/1 var(--ui-font);
+  font: 700 0.8125rem/1 var(--ui-font);
   color: var(--muted);
-  letter-spacing: 1px;
+  letter-spacing: 0.0625rem;
 }
 
 .set-themes {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
 .set-theme,
 .set-btn {
   pointer-events: auto;
-  padding: 8px 14px;
+  padding: 0.5rem 0.875rem;
   border-radius: 999px;
   border: 2px solid var(--border);
   background: var(--panel-2);
   color: var(--text);
-  font: 600 14px/1 var(--ui-font);
+  font: 600 0.875rem/1 var(--ui-font);
   cursor: pointer;
 }
 
@@ -1988,20 +2075,20 @@ body.touch .start-settings {
 .set-btn {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 0.4375rem;
 }
 
 /* 纯图标小按钮：静音开关 */
 .set-btn.set-icon {
-  width: 36px;
-  height: 36px;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
   justify-content: center;
 }
 
 .set-btn.set-icon .icon {
-  width: 16px;
-  height: 16px;
+  width: 1rem;
+  height: 1rem;
 }
 
 #set-mute .i-mute {
@@ -2020,24 +2107,24 @@ body.touch .start-settings {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .set-hint {
-  font: 500 12px/1.4 var(--ui-font);
+  font: 500 0.75rem/1.4 var(--ui-font);
   color: var(--muted);
 }
 
 .set-range {
-  flex: 1 1 160px;
-  min-width: 120px;
+  flex: 1 1 10rem;
+  min-width: 7.5rem;
   accent-color: var(--accent);
 }
 
 .set-val {
-  min-width: 48px;
+  min-width: 3rem;
   text-align: right;
-  font: 700 14px/1 var(--ui-font);
+  font: 700 0.875rem/1 var(--ui-font);
   color: var(--accent);
 }
 
@@ -2081,6 +2168,11 @@ body.theme-pixel {
   letter-spacing: 0.02em;
 }
 
+/* 像素主题的贴图本身就是低分辨率点阵，主界面按最近邻放大才保持锐利 */
+body.theme-pixel .gspr {
+  image-rendering: pixelated;
+}
+
 /* CRT 扫描线 + 暗角：只做视觉叠加，不拦截点击 */
 body.theme-pixel #app::after {
   content: "";
@@ -2094,27 +2186,57 @@ body.theme-pixel #app::after {
 
 /* ---------- 大招 ---------- */
 
-/* HUD 释放按钮：位于冲刺条上方，就绪时描边呼吸 */
+/* HUD 释放按钮：圆形图标键，就绪时描边呼吸 */
 .ult-btn {
   position: absolute;
   left: 50%;
-  bottom: 54px;
+  bottom: 3.375rem;
   transform: translateX(-50%);
   pointer-events: auto;
-  padding: 7px 18px;
-  font: 700 14px/1 var(--ui-font);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.0625rem;
+  width: 4.25rem;
+  height: 4.25rem;
+  padding: 0;
   color: var(--muted);
   background: var(--hud-panel);
   border: 0;
-  border-radius: 999px;
+  border-radius: 50%;
   cursor: pointer;
-  white-space: nowrap;
 }
 
 .ult-btn.ready {
   color: var(--accent);
   background: rgba(79, 209, 197, 0.18);
   animation: ult-pulse 1.4s ease-in-out infinite;
+}
+
+/* 图标键内容：图标在上、读秒小字在下，没字时不留空位 */
+.bico {
+  width: 1.625rem;
+  height: 1.625rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bico-char {
+  display: block;
+  font: 700 1.375rem/1.35rem var(--ui-font);
+  text-align: center;
+}
+
+.bcd {
+  font: 700 0.6875rem/0.75rem var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.bcd:empty {
+  display: none;
 }
 
 .ult-btn:active {
@@ -2134,20 +2256,20 @@ body.theme-pixel #app::after {
 /* 开始页大招选择：与局外强化格同一套卡片语言 */
 .ult-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fit, minmax(9.375rem, 1fr));
+  gap: 0.375rem;
   margin-bottom: 0;
 }
 
 .ult {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  padding: 7px;
+  gap: 0.1875rem;
+  padding: 0.4375rem;
   background:
     var(--panel);
   border: 0;
-  border-radius: 10px;
+  border-radius: 0.625rem;
 }
 
 .ult.sel {
@@ -2179,42 +2301,42 @@ body.theme-pixel #app::after {
 .ult .uicon {
   display: grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  margin-bottom: 2px;
-  font-size: 16px;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-bottom: 0.125rem;
+  font-size: 1rem;
   font-weight: 800;
   color: #b9f6ef;
   background: radial-gradient(circle at 32% 26%, rgba(79, 209, 197, 0.34), rgba(79, 209, 197, 0.06) 72%);
-  border-radius: 8px;
+  border-radius: 0.5rem;
 }
 
 .ult .uname {
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 700;
-  margin-bottom: 1px;
+  margin-bottom: 0.0625rem;
 }
 
 .ult .udesc {
-  font-size: 14px;
+  font-size: 0.875rem;
   line-height: 1.35;
   color: var(--muted);
 }
 
 .ult .ucd {
-  margin-top: 2px;
-  font-size: 13px;
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
   color: var(--coin);
   white-space: nowrap;
 }
 
 .ult-cost {
-  padding: 4px 7px;
-  font: 700 15px/1.3 var(--ui-font);
+  padding: 0.25rem 0.4375rem;
+  font: 700 0.9375rem/1.3 var(--ui-font);
   color: var(--coin);
   background: var(--panel);
   border: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   cursor: pointer;
 }
 
@@ -2229,33 +2351,37 @@ body.theme-pixel #app::after {
  * 避免大招与局外强化变多后按钮被挤到滚动区外看不见。
  */
 .panel.start-panel {
-  /* 字号整体放大后加宽面板，让角色 / 大招卡少换行，维持单屏完整显示 */
+  /* 整屏界面：铺满视口，头部固定、内容区独立滚动 */
   position: relative;
   isolation: isolate;
-  /* 面板略收一圈，让四周露出正在跑的游戏演示，前景才像「浮在战场上」 */
-  width: min(1240px, 90vw);
-  max-height: 92vh;
+  width: 100%;
+  height: 100%;
+  max-height: none;
   display: flex;
   flex-direction: column;
-  /* 无边界：面板本身没有描边、圆角、投影，也不裁切；底衬交给渐隐的光晕伪元素 */
+  /* 无边界：面板本身没有描边、圆角、投影，也不裁切 */
   overflow: visible;
-  padding: 0 22px 12px;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(1.375rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(1.375rem, env(safe-area-inset-left));
   text-align: left;
-  /* 只压 30% 后文字直接压在演示上，用阴影兜住对比度 */
+  /* 画布已经是暗底，这里只补一层很薄的冷色，怪与弹幕照样透出来 */
+  background:
+    radial-gradient(70% 34% at 50% 0%, rgba(255, 210, 63, 0.1), rgba(8, 7, 14, 0) 70%),
+    linear-gradient(180deg, rgba(10, 9, 18, 0.1), rgba(6, 6, 12, 0.22));
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
-  /* 舞台底色固定为深色，字色也在本地锁死，与全局统一表面色保持一致 */
-  --text: #e8f2f8;
-  --muted: #93a9b8;
-  --panel: #121f2a;
-  --panel-2: #0d1822;
+  /* 街机撞色：暗紫黑底 + 金黄主色，数据各自一个色相 */
+  --text: #fff8ee;
+  --muted: #9a94b8;
+  --panel: #1c1a2b;
+  --panel-2: #15131f;
   /* 悬浮态只抬一级亮度，选中态才用强调色 */
-  --panel-hi: #1a2b3a;
-  --border: #1c2d3b;
-  --chip-bg: #0a1218;
-  --hud-panel: rgba(18, 31, 42, 0.86);
-  --hud-panel-soft: rgba(18, 31, 42, 0.8);
-  --btn-ink: #06212a;
-  background: none;
+  --panel-hi: #26223a;
+  --border: #2e2a44;
+  --chip-bg: #121019;
+  --hud-panel: rgba(28, 26, 43, 0.86);
+  --hud-panel-soft: rgba(28, 26, 43, 0.8);
+  --btn-ink: #241800;
+  --accent: #ffd23f;
+  --coin: #ffd23f;
   box-shadow: none;
   border-radius: 0;
 }
@@ -2271,34 +2397,38 @@ body.theme-pixel #app::after {
 }
 
 #overlay.start-dense .start-head h1 {
-  font-size: 30px;
-  letter-spacing: 5px;
-  text-indent: 5px;
+  font-size: 1.875rem;
+  letter-spacing: 0.3125rem;
+  text-indent: 0.3125rem;
 }
 
 .start-head {
   flex: 0 0 auto;
-  /* 负上边距把英雄展示与标题整体上抬，标题更贴近面板顶部 */
-  margin-top: -16px;
-  padding: 8px 6px 0;
+  /* 整屏界面下标题直接落在顶部安全区内，不再用负边距上抬 */
+  margin-top: 0;
+  padding: 0.5rem 0.375rem 0;
   text-align: center;
 }
 
 /* 标题走渐变字 + 外发光，末字多余字距用 text-indent 抵掉保持居中 */
 .start-head h1 {
   margin: 0;
-  font-size: 40px;
+  font-size: 2.5rem;
+  line-height: 1.28;
+  /* 渐变裁字 + drop-shadow 会按边框盒栅格化，留一点内边距免得字顶被切 */
+  padding: 0.12em 0 0.04em;
   font-weight: 800;
-  letter-spacing: 7px;
-  text-indent: 7px;
-  color: #bdf5ee;
-  filter: drop-shadow(0 4px 18px rgba(79, 209, 197, 0.35));
+  letter-spacing: 0.4375rem;
+  text-indent: 0.4375rem;
+  color: #ffe9a8;
+  /* 用 text-shadow 做外发光：drop-shadow 会按边框盒栅格化把字顶切掉 */
+  text-shadow: 0 2px 14px rgba(255, 210, 63, 0.45), 0 1px 0 rgba(90, 55, 0, 0.65);
 }
 
-/* 支持渐变裁字的浏览器切成从白到青的渐变标题，不支持的保留上面纯色兜底 */
+/* 支持渐变裁字的浏览器切成从白到金的渐变标题，不支持的保留上面纯色兜底 */
 @supports (-webkit-background-clip: text) {
   .start-head h1 {
-    background: linear-gradient(180deg, #ffffff 6%, #b6f6ef 52%, #4fd1c5 100%);
+    background: linear-gradient(180deg, #ffffff 6%, #ffe9a8 52%, #ffd23f 100%);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -2316,13 +2446,9 @@ body.theme-pixel #app::after {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
 }
 
-/* 背景漂浮怪：低透明度、慢速漂移，撑起「弹幕海」的氛围 */
+/* 背景漂浮怪：主界面已改成不透明整屏，这些装饰只会变成脏点，直接不画 */
 .stage-art {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
+  display: none;
 }
 
 .stage-foe {
@@ -2360,65 +2486,65 @@ body.theme-pixel #app::after {
 .start-body {
   position: relative;
   z-index: 1;
+  /* 全屏界面下内容仍按阅读宽度居中，超宽屏不会被拉成一条长走廊 */
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
 }
 
-/* 标题上方的英雄展示：玩家居中带光环，两侧小怪陪衬 */
+/* 标题上方的英雄展示：整屏界面下这排小贴图只会分散注意力，统一不显示 */
 .hero-strip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  margin-bottom: 2px;
+  display: none;
 }
 
 .hero-core {
   position: relative;
   display: grid;
   place-items: center;
-  width: 84px;
-  height: 84px;
+  width: 5.25rem;
+  height: 5.25rem;
 }
 
 .hero-core .hero-ring {
   position: absolute;
   inset: 0;
-  width: 84px;
-  height: 84px;
+  width: 5.25rem;
+  height: 5.25rem;
   opacity: 0.45;
   animation: ring-spin 12s linear infinite;
 }
 
 .hero-core .hero-player {
-  width: 60px;
-  height: 60px;
+  width: 3.75rem;
+  height: 3.75rem;
   filter: drop-shadow(0 6px 16px rgba(79, 209, 197, 0.55));
   animation: hero-bob 3s ease-in-out infinite;
 }
 
 .hero-foe {
-  width: 40px;
-  height: 40px;
+  width: 2.5rem;
+  height: 2.5rem;
   opacity: 0.9;
   animation: foe-bob 3.4s ease-in-out infinite;
 }
 
 .hero-foe.f1 {
-  margin-top: -14px;
+  margin-top: -0.875rem;
   animation-delay: -0.6s;
 }
 
 .hero-foe.f2 {
-  margin-top: 10px;
+  margin-top: 0.625rem;
   animation-delay: -1.4s;
 }
 
 .hero-foe.f3 {
-  margin-top: 8px;
+  margin-top: 0.5rem;
   animation-delay: -2.1s;
 }
 
 .hero-foe.f4 {
-  margin-top: -12px;
+  margin-top: -0.75rem;
   animation-delay: -0.2s;
 }
 
@@ -2453,38 +2579,38 @@ body.theme-pixel #app::after {
 
 /* 各类图标位里的贴图尺寸：贴着原有图标盒，不回退成字符时也不会错位 */
 .char .cicon .gspr {
-  width: 38px;
-  height: 38px;
+  width: 2.5rem;
+  height: 2.5rem;
   filter: hue-rotate(var(--h, 0deg)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
 }
 
 .uchip .ui .gspr {
-  width: 22px;
-  height: 22px;
+  width: 1.6875rem;
+  height: 1.6875rem;
   filter: none;
 }
 
 .ult .uicon .gspr {
-  width: 26px;
-  height: 26px;
+  width: 1.625rem;
+  height: 1.625rem;
   filter: none;
 }
 
 .mup .mi .gspr {
-  width: 30px;
-  height: 30px;
+  width: 1.875rem;
+  height: 1.875rem;
   filter: none;
 }
 
 .ach .aicon .gspr {
-  width: 42px;
-  height: 42px;
+  width: 2.625rem;
+  height: 2.625rem;
   filter: none;
 }
 
 details.fold .fi .gspr {
-  width: 20px;
-  height: 20px;
+  width: 1.25rem;
+  height: 1.25rem;
   filter: none;
 }
 
@@ -2494,9 +2620,9 @@ details.fold .fi .gspr {
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 8px;
-  margin-top: 6px;
-  font-size: 18.5px;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.375rem;
+  font-size: 1.15625rem;
   color: var(--muted);
 }
 
@@ -2508,7 +2634,7 @@ details.fold .fi .gspr {
 /* 分隔点跟随右侧条目，换行时不会在行尾留下孤零零的「·」 */
 .start-stats > * + *::before {
   content: "·";
-  margin-right: 8px;
+  margin-right: 0.5rem;
   color: #3c5568;
   font-weight: 400;
 }
@@ -2518,31 +2644,41 @@ details.fold .fi .gspr {
   font-variant-numeric: tabular-nums;
 }
 
-/* 顶栏成就入口：按钮形态但保持文字观感 */
+/* 顶栏成就入口：按钮形态但保持文字观感；下划线只画在数值上，避免和分隔点糊成一串 */
 .start-stats .stat-link {
   padding: 0;
   font: inherit;
   color: var(--accent);
   background: none;
   border: 0;
+  text-decoration: none;
   cursor: pointer;
 }
 
 .start-stats .stat-link b {
   color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.1875rem;
 }
 
 /* 三分栏：漂浮胶囊标签，去掉横贯全宽的底部分割线 */
 .start-tabs {
+  /* iOS 分段控件：一条深色底槽 + 三个等宽按钮，选中项实色填充 */
   display: flex;
   justify-content: center;
-  gap: 6px;
-  margin: 10px 0 0;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.25rem;
+  margin: 0.75rem auto 0;
+  padding: 0.25rem;
+  background: var(--panel-2);
+  border-radius: 999px;
 }
 
 .start-tab {
-  padding: 9px 26px;
-  font: 700 20.5px/1 var(--ui-font);
+  min-width: 7rem;
+  padding: 0.5rem 1.5rem;
+  font: 700 1.1875rem/1 var(--ui-font);
   color: var(--muted);
   background: transparent;
   border: none;
@@ -2553,25 +2689,25 @@ details.fold .fi .gspr {
 
 .start-tab:hover:not(.sel) {
   color: var(--text);
-  background: var(--panel);
 }
 
 .start-tab.sel {
-  color: var(--accent);
-  background: rgba(79, 209, 197, 0.16);
-  box-shadow: 0 10px 24px -18px rgba(79, 209, 197, 0.9);
+  color: var(--btn-ink);
+  /* 实色渐变胶囊：不做半透明强调底 */
+  background: linear-gradient(180deg, #ffd23f, #ff9f1c);
+  box-shadow: 0 10px 24px -16px rgba(255, 210, 63, 0.9);
 }
 
 .start-body {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 6px 2px;
+  padding: 0.5rem 0.375rem 0.125rem;
 }
 
 /* 内容区滚动条收窄成一条淡光，避免粗灰条割裂舞台 */
 .start-body::-webkit-scrollbar {
-  width: 8px;
+  width: 0.5rem;
 }
 
 .start-body::-webkit-scrollbar-thumb {
@@ -2588,8 +2724,11 @@ details.fold .fi .gspr {
   text-align: left;
 }
 
+/* 整屏界面：每个分栏至少撑满内容区，配置条自动落在屏幕最底部 */
 .start-pane.active {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
 }
 
 /* ---------- 开始页成就图鉴 ---------- */
@@ -2597,9 +2736,9 @@ details.fold .fi .gspr {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  font-size: 18.5px;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.15625rem;
   color: var(--muted);
 }
 
@@ -2610,16 +2749,16 @@ details.fold .fi .gspr {
 .ach-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 8px;
+  gap: 0.3125rem;
+  margin-bottom: 0.5rem;
 }
 
 .ach-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 5px 12px;
-  font: 600 17.5px/1 var(--ui-font);
+  gap: 0.3125rem;
+  padding: 0.3125rem 0.75rem;
+  font: 600 1.09375rem/1 var(--ui-font);
   color: var(--muted);
   background:
     var(--panel);
@@ -2629,7 +2768,7 @@ details.fold .fi .gspr {
 }
 
 .ach-chip b {
-  font-size: 15.5px;
+  font-size: 0.96875rem;
   color: var(--text);
   opacity: 0.7;
 }
@@ -2646,23 +2785,24 @@ details.fold .fi .gspr {
 .ach-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .ach {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
   background:
     var(--panel);
   border: 0;
-  border-radius: 12px;
+  border-radius: 0.75rem;
 }
 
 .ach.off {
-  opacity: 0.66;
+  /* 未完成的成就同样不做整体半透明，压暗底色即可 */
+  background: var(--panel-2);
 }
 
 .ach.on {
@@ -2674,10 +2814,10 @@ details.fold .fi .gspr {
 .ach .aicon {
   display: grid;
   place-items: center;
-  width: 50px;
-  height: 50px;
-  font-size: 25px;
-  border-radius: 12px;
+  width: 3.125rem;
+  height: 3.125rem;
+  font-size: 1.5625rem;
+  border-radius: 0.75rem;
   background: var(--panel);
 }
 
@@ -2700,14 +2840,14 @@ details.fold .fi .gspr {
 .ach .aname {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font: 700 20.5px/1.2 var(--ui-font);
+  gap: 0.375rem;
+  font: 700 1.28125rem/1.2 var(--ui-font);
   color: var(--text);
 }
 
 .ach .aok {
-  padding: 3px 6px;
-  font: 700 14.5px/1 var(--ui-font);
+  padding: 0.1875rem 0.375rem;
+  font: 700 0.90625rem/1 var(--ui-font);
   font-style: normal;
   color: var(--btn-ink);
   background: var(--accent);
@@ -2715,14 +2855,14 @@ details.fold .fi .gspr {
 }
 
 .ach .adesc {
-  margin-top: 3px;
-  font-size: 17.5px;
+  margin-top: 0.1875rem;
+  font-size: 1.09375rem;
   color: var(--muted);
 }
 
 .abar {
-  height: 4px;
-  margin-top: 6px;
+  height: 0.25rem;
+  margin-top: 0.375rem;
   overflow: hidden;
   background: var(--hud-panel-soft);
   border-radius: 999px;
@@ -2736,13 +2876,13 @@ details.fold .fi .gspr {
 }
 
 .anum {
-  margin-top: 3px;
-  font-size: 15.5px;
+  margin-top: 0.1875rem;
+  font-size: 0.96875rem;
   color: var(--muted);
 }
 
 .areward {
-  font: 700 17.5px/1.3 var(--ui-font);
+  font: 700 1.09375rem/1.3 var(--ui-font);
   color: #ffd166;
   text-align: right;
   white-space: nowrap;
@@ -2750,7 +2890,7 @@ details.fold .fi .gspr {
 
 .areward span {
   display: block;
-  font-size: 14.5px;
+  font-size: 0.90625rem;
   font-weight: 500;
   color: var(--muted);
 }
@@ -2762,7 +2902,7 @@ details.fold .fi .gspr {
 .stat-link {
   color: var(--accent);
   text-decoration: underline dotted;
-  text-underline-offset: 3px;
+  text-underline-offset: 0.1875rem;
   cursor: pointer;
 }
 
@@ -2772,18 +2912,25 @@ details.fold .fi .gspr {
 
 /* 出战页：角色与大招整行铺开，本局配置改为下方横排 */
 .play-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 14px;
-  align-items: start;
+  /* 单列纵向流：列表在上，配置条靠 margin-top: auto 落在屏幕底部 */
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  align-items: stretch;
+  flex: 1 1 auto;
+}
+
+/* 配置条贴住整屏界面的底边 */
+.play-grid .run-summary {
+  margin-top: auto;
 }
 
 .sec-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 8px;
-  font-size: 20.5px;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.28125rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -2793,53 +2940,60 @@ details.fold .fi .gspr {
 .mup-title::before {
   content: "";
   flex: 0 0 auto;
-  width: 4px;
-  height: 17px;
-  border-radius: 2px;
+  width: 0.25rem;
+  height: 1.0625rem;
+  border-radius: 0.125rem;
   background: var(--accent);
-  box-shadow: 0 0 10px rgba(79, 209, 197, 0.85);
+  box-shadow: 0 0 10px rgba(255, 210, 63, 0.85);
 }
 
 .sec-title .cnt {
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 500;
-  color: #6f8798;
+  color: var(--muted);
 }
 
 .sec-title .spacer {
   flex: 1;
 }
 
+/* 折叠与跳转入口做成小按钮，不再是一行文字链接 */
+.chars-more,
 .sec-title .go {
-  padding: 2px 0;
-  font: 600 16px/1 var(--ui-font);
+  padding: 0.375rem 0.75rem;
+  font: 600 1rem/1 var(--ui-font);
   color: var(--accent);
-  background: none;
-  border: 0;
+  background: #1f1b2e;
+  border: 1px solid #3a3350;
+  border-radius: 999px;
   cursor: pointer;
+  transition: background 0.12s, color 0.12s, border-color 0.12s;
 }
 
+.chars-more:hover,
 .sec-title .go:hover {
-  color: var(--text);
+  color: var(--btn-ink);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 /* 已解锁大招：一行胶囊，点选即换装 */
 .ult-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: 0.4375rem;
 }
 
 .uchip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 7px 14px 7px 7px;
-  font: 600 19px/1 var(--ui-font);
+  gap: 0.4375rem;
+  padding: 0.4375rem 0.875rem 0.4375rem 0.4375rem;
+  font: 600 1.1875rem/1 var(--ui-font);
   color: var(--text);
-  background:
-    var(--panel);
-  border: 0;
+  /* 大招固定走青绿一档，与金黄主色形成第二色相 */
+  background: #10302e;
+  border: 1px solid #1e4a46;
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.12s, box-shadow 0.12s;
@@ -2848,34 +3002,67 @@ details.fold .fi .gspr {
 .uchip .ui {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.5625rem;
   background: radial-gradient(circle at 32% 26%, rgba(79, 209, 197, 0.34), rgba(79, 209, 197, 0.06) 72%);
   color: #b9f6ef;
-  font-size: 17px;
+  font-size: 1.0625rem;
   font-weight: 800;
 }
 
 .uchip i {
   font-style: normal;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 500;
   color: var(--muted);
 }
 
 .uchip:hover:not(.sel) {
-  background:
-    var(--panel-hi);
+  background: #16403d;
 }
 
 .uchip.sel {
-  background: rgba(79, 209, 197, 0.16);
+  /* 选中满色块 + 深色字，不叠半透明 */
+  background: #4fd1c5;
+  border-color: #4fd1c5;
+  color: #062522;
+}
+
+.uchip.sel i {
+  color: rgba(6, 37, 34, 0.7);
 }
 
 .uchip.empty {
   cursor: default;
   color: var(--muted);
+  /* 未解锁的大招同样给出图像，只是压成灰阶 */
+  background: #15131f;
+  border-color: #2e2a44;
+  padding: 0.4375rem;
+}
+
+.uchip.empty .gspr {
+  width: 2.25rem;
+  height: 2.25rem;
+  filter: grayscale(1) brightness(0.75);
+  opacity: 0.85;
+}
+
+/* 顶栏的三个数字各带色相：钱包金、威胁红、成就金 */
+.start-stats .st-wallet b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.start-stats .st-wallet .gspr {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.start-stats .st-threat b {
+  color: #ff5a5f;
 }
 
 /* 本局配置摘要：横排一行跟在角色 / 大招下方，开始按钮排在行尾；
@@ -2887,20 +3074,19 @@ details.fold .fi .gspr {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 20px;
-  padding: 14px 4px 10px;
-  background: linear-gradient(180deg, rgba(11, 20, 28, 0) 0%, rgba(9, 16, 23, 0.94) 42%);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  gap: 0.5rem 1.25rem;
+  padding: 0.875rem 0.25rem 0.625rem;
+  /* 实色底条：不做半透明磨砂，滚动时下面的卡片不会透上来 */
+  background: #121019;
   border: 0;
   border-radius: 0;
 }
 
 .run-summary h4 {
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
-  letter-spacing: 1px;
+  letter-spacing: 0.0625rem;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -2909,13 +3095,13 @@ details.fold .fi .gspr {
   display: flex;
   flex: 0 0 auto;
   align-items: baseline;
-  gap: 8px;
-  font-size: 19px;
+  gap: 0.5rem;
+  font-size: 1.1875rem;
   white-space: nowrap;
 }
 
 .sum-row span {
-  font-size: 17px;
+  font-size: 1.0625rem;
   color: var(--muted);
 }
 
@@ -2936,19 +3122,19 @@ details.fold .fi .gspr {
   position: relative;
   overflow: hidden;
   order: 0;
-  min-width: 190px;
+  min-width: 11.875rem;
   margin-left: auto;
-  padding: 13px 26px;
-  font: 800 23px/1 var(--ui-font);
+  padding: 0.8125rem 1.625rem;
+  font: 800 1.4375rem/1 var(--ui-font);
   color: var(--btn-ink);
-  background: linear-gradient(135deg, #7df0e3 0%, #4fd1c5 46%, #33b3aa 100%);
+  background: linear-gradient(135deg, #ff8a3d 0%, #ff5f1f 46%, #ff3d5e 100%);
   border: 0;
-  border-radius: 12px;
+  border-radius: 0.75rem;
   cursor: pointer;
   box-shadow:
-    0 16px 32px -16px rgba(79, 209, 197, 0.95),
+    0 16px 32px -16px rgba(255, 95, 31, 0.95),
     inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    inset 0 -2px 0 rgba(6, 33, 42, 0.22);
+    inset 0 -2px 0 rgba(43, 16, 0, 0.22);
   transition: transform 0.12s, filter 0.12s, box-shadow 0.12s;
 }
 
@@ -2980,9 +3166,9 @@ details.fold .fi .gspr {
   filter: brightness(1.07);
   transform: translateY(-1px);
   box-shadow:
-    0 22px 40px -18px rgba(79, 209, 197, 1),
+    0 22px 40px -18px rgba(255, 95, 31, 1),
     inset 0 1px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -2px 0 rgba(6, 33, 42, 0.22);
+    inset 0 -2px 0 rgba(43, 16, 0, 0.22);
 }
 
 .btn-start:active {
@@ -2994,20 +3180,20 @@ details.fold .fi .gspr {
   order: 2;
   flex: 1 1 100%;
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   color: #6f8798;
 }
 
 .sum-hint kbd {
   display: inline-block;
-  min-width: 20px;
-  margin: 0 3px;
-  padding: 2px 7px;
-  font: 700 15px/1.4 var(--ui-font);
+  min-width: 1.25rem;
+  margin: 0 0.1875rem;
+  padding: 0.125rem 0.4375rem;
+  font: 700 0.9375rem/1.4 var(--ui-font);
   color: var(--text);
   text-align: center;
   background: var(--panel-2);
-  border-radius: 6px;
+  border-radius: 0.375rem;
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
 }
 
@@ -3027,8 +3213,8 @@ body.touch .sum-hint .hint-touch {
 /* 资料页：左锚点导航 + 右侧分节内容 */
 .codex-layout {
   display: grid;
-  grid-template-columns: 148px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 9.25rem minmax(0, 1fr);
+  gap: 1rem;
   align-items: start;
 }
 
@@ -3037,18 +3223,18 @@ body.touch .sum-hint .hint-touch {
   top: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0.125rem;
 }
 
 .codex-nav button {
-  padding: 7px 10px;
+  padding: 0.4375rem 0.625rem;
   text-align: left;
-  font: 600 15px/1.35 var(--ui-font);
+  font: 600 0.9375rem/1.35 var(--ui-font);
   color: var(--muted);
   background: none;
   /* 无边界：去掉左侧竖线，靠填色区分选中项 */
   border: 0;
-  border-radius: 8px;
+  border-radius: 0.5rem;
   cursor: pointer;
 }
 
@@ -3067,53 +3253,53 @@ body.touch .sum-hint .hint-touch {
 }
 
 .cdx-sec {
-  padding-bottom: 18px;
+  padding-bottom: 1.125rem;
 }
 
 .cdx-sec > h3 {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 4px;
-  font-size: 20.5px;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+  font-size: 1.28125rem;
   color: var(--text);
 }
 
 .cdx-sec > h3 .cnt {
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 500;
   color: #6f8798;
 }
 
 .cdx-h4 {
-  margin: 10px 0 6px;
-  font-size: 15.5px;
+  margin: 0.625rem 0 0.375rem;
+  font-size: 0.96875rem;
   font-weight: 600;
-  letter-spacing: 1px;
+  letter-spacing: 0.0625rem;
   color: #7f97a7;
 }
 
 .cdx-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
 }
 
 /* 折叠卡：资料页所有条目的统一形态 */
 details.fold {
-  padding: 8px 11px;
+  padding: 0.5rem 0.6875rem;
   background:
     var(--panel);
   border: 0;
-  border-radius: 10px;
+  border-radius: 0.625rem;
 }
 
 details.fold > summary {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 17.5px;
+  gap: 0.5rem;
+  font-size: 1.09375rem;
   font-weight: 700;
   cursor: pointer;
   list-style: none;
@@ -3126,7 +3312,7 @@ details.fold > summary::-webkit-details-marker {
 details.fold > summary::after {
   content: "▾";
   margin-left: auto;
-  font-size: 13px;
+  font-size: 0.8125rem;
   color: var(--muted);
   transition: transform 0.12s;
 }
@@ -3139,29 +3325,29 @@ details.fold .fi {
   display: grid;
   flex: 0 0 auto;
   place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 0.375rem;
   background: var(--chip-bg);
   color: var(--accent);
-  font-size: 14.5px;
+  font-size: 0.90625rem;
 }
 
 details.fold .ftag {
-  margin-left: 2px;
-  font-size: 13px;
+  margin-left: 0.125rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   color: var(--muted);
 }
 
 details.fold .fbody {
-  margin-top: 7px;
-  padding-top: 9px;
+  margin-top: 0.4375rem;
+  padding-top: 0.5625rem;
   /* 无边界：分隔线改成向右淡出的柔光，不再是一条通栏虚线 */
   border-top: 0;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0)) no-repeat
     top / 100% 1px;
-  font-size: 15px;
+  font-size: 0.9375rem;
   line-height: 1.65;
   color: var(--muted);
 }
@@ -3169,8 +3355,8 @@ details.fold .fbody {
 details.fold .fstats {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px 12px;
-  margin-top: 5px;
+  gap: 0.3125rem 0.75rem;
+  margin-top: 0.3125rem;
 }
 
 details.fold .fstats b {
@@ -3180,8 +3366,8 @@ details.fold .fstats b {
 
 /* 武器折叠卡内的升级轨 */
 .wtrack {
-  margin-top: 6px;
-  padding-top: 7px;
+  margin-top: 0.375rem;
+  padding-top: 0.4375rem;
   /* 同 .fbody：用淡出柔光分隔，避免出现横贯的虚线边界 */
   border-top: 0;
   background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0)) no-repeat
@@ -3190,16 +3376,16 @@ details.fold .fstats b {
 
 .wtname {
   display: block;
-  margin-bottom: 2px;
-  font-size: 15px;
+  margin-bottom: 0.125rem;
+  font-size: 0.9375rem;
   color: var(--text);
 }
 
 .wlv {
   display: flex;
-  gap: 8px;
-  padding: 2px 0 0 10px;
-  font-size: 15px;
+  gap: 0.5rem;
+  padding: 0.125rem 0 0 0.625rem;
+  font-size: 0.9375rem;
   line-height: 1.55;
   color: var(--muted);
 }
@@ -3226,13 +3412,13 @@ details.fold .fstats b {
     position: static;
     flex-direction: row;
     overflow-x: auto;
-    gap: 6px;
-    padding-bottom: 8px;
+    gap: 0.375rem;
+    padding-bottom: 0.5rem;
   }
 
   .codex-nav button {
     flex: 0 0 auto;
-    padding: 6px 11px;
+    padding: 0.375rem 0.6875rem;
     border: 0;
     background: var(--panel);
     border-radius: 999px;
@@ -3243,8 +3429,8 @@ details.fold .fstats b {
   }
 
   .start-tab {
-    padding: 8px 16px 9px;
-    font-size: 18px;
+    padding: 0.5rem 1rem;
+    font-size: 1.125rem;
   }
 }
 
@@ -3254,53 +3440,54 @@ details.fold .fstats b {
   }
 
   .ult-btn {
-    bottom: 50px;
+    bottom: 3.125rem;
   }
 
   .panel h1 {
-    font-size: 26px;
+    font-size: 1.625rem;
   }
 
   /* 窄屏主界面标题跟随移动端字号，避免大字号撑破一行 */
   .start-head h1 {
-    font-size: 29px;
-    letter-spacing: 4px;
-    text-indent: 4px;
+    font-size: 1.8125rem;
+    letter-spacing: 0.25rem;
+    text-indent: 0.25rem;
   }
 
   /* 窄屏收紧舞台内边距，给内容留出更多横向空间 */
   .panel.start-panel {
-    padding: 0 14px 10px;
-    border-radius: 18px;
+    padding: max(0.5rem, env(safe-area-inset-top)) max(0.875rem, env(safe-area-inset-right))
+      max(0.625rem, env(safe-area-inset-bottom)) max(0.875rem, env(safe-area-inset-left));
+    border-radius: 0;
   }
 
   .start-head {
-    padding-top: 8px;
+    padding-top: 0.5rem;
   }
 
   /* 窄屏缩小英雄展示，把高度让给内容 */
   .hero-core {
-    width: 72px;
-    height: 72px;
+    width: 4.5rem;
+    height: 4.5rem;
   }
 
   .hero-core .hero-ring {
-    width: 72px;
-    height: 72px;
+    width: 4.5rem;
+    height: 4.5rem;
   }
 
   .hero-core .hero-player {
-    width: 52px;
-    height: 52px;
+    width: 3.25rem;
+    height: 3.25rem;
   }
 
   .hero-foe {
-    width: 32px;
-    height: 32px;
+    width: 2rem;
+    height: 2rem;
   }
 
   .hero-strip {
-    gap: 12px;
+    gap: 0.75rem;
   }
 }
 
@@ -3324,14 +3511,14 @@ body.touch button {
 /* 冲刺：右下角常驻圆钮，冷却读秒，就绪高亮 */
 body.touch .dash-btn {
   position: absolute;
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(18px + env(safe-area-inset-bottom));
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1.125rem + env(safe-area-inset-bottom));
   display: grid;
   place-items: center;
-  width: 74px;
-  height: 74px;
+  width: 4.625rem;
+  height: 4.625rem;
   padding: 0;
-  font: 700 15px/1.25 var(--ui-font);
+  font: 700 0.9375rem/1.25 var(--ui-font);
   color: var(--muted);
   background: var(--hud-panel-strong);
   border: 0;
@@ -3350,17 +3537,15 @@ body.touch .dash-btn:active {
   transform: scale(0.94);
 }
 
-/* 大招挪到右手拇指区，排在冲刺键上方 */
+/* 大招挪到右手拇指区，排在冲刺键上方，尺寸与冲刺键一致 */
 body.touch .ult-btn {
   left: auto;
-  right: calc(16px + env(safe-area-inset-right));
-  bottom: calc(104px + env(safe-area-inset-bottom));
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(6.5rem + env(safe-area-inset-bottom));
   transform: none;
-  max-width: 150px;
-  padding: 9px 14px;
-  font-size: 15px;
-  line-height: 1.3;
-  white-space: normal;
+  width: 4.625rem;
+  height: 4.625rem;
+  padding: 0;
 }
 
 body.touch .ult-btn:active {
@@ -3373,30 +3558,29 @@ body.touch .hud-bc {
 }
 
 body.touch .hud-tl {
-  left: calc(14px + env(safe-area-inset-left));
-  top: calc(14px + env(safe-area-inset-top));
+  left: calc(0.875rem + env(safe-area-inset-left));
+  top: calc(0.875rem + env(safe-area-inset-top));
 }
 
 body.touch .hud-tr {
-  right: calc(14px + env(safe-area-inset-right));
-  top: calc(14px + env(safe-area-inset-top));
+  right: calc(0.875rem + env(safe-area-inset-right));
+  top: calc(0.875rem + env(safe-area-inset-top));
 }
 
 body.touch .sfx-btn {
-  right: calc(14px + env(safe-area-inset-right));
-  width: 46px;
-  height: 46px;
+  right: calc(0.875rem + env(safe-area-inset-right));
+  width: 2.875rem;
+  height: 2.875rem;
 }
 
 /* 触屏下按钮变大，暂停按钮跟着下移避免与设置按钮挤在一起 */
 body.touch .pause-btn {
-  top: 140px;
+  top: 8.75rem;
 }
 
-/* 触屏上的可点目标统一抬高到手指友好尺寸 */
+/* 触屏上的可点目标统一抬高到手指友好尺寸；用物理像素，不跟随 rem 缩放 */
 body.touch .btn,
-body.touch .start-tab,
-body.touch .stat-link {
+body.touch .start-tab {
   min-height: 44px;
 }
 
@@ -3404,23 +3588,69 @@ body.touch .panel {
   max-height: 88dvh;
 }
 
+/* 开始页是整屏界面，不吃触屏面板的高度上限 */
+body.touch .panel.start-panel {
+  max-height: none;
+  height: 100%;
+}
+
+/* ---------- 左下角虚拟摇杆 ---------- */
+
+/* 桌面端不出现，只有触屏设备显示 */
+.joystick {
+  display: none;
+}
+
+body.touch .joystick {
+  position: absolute;
+  left: calc(0.875rem + env(safe-area-inset-left));
+  bottom: calc(0.875rem + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 44%, rgba(10, 19, 26, 0.46), rgba(10, 19, 26, 0.26) 72%);
+  box-shadow:
+    inset 0 0 0 1px rgba(147, 169, 184, 0.3),
+    0 0 16px -8px rgba(0, 0, 0, 0.85);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+/* 摇杆头：偏移由 JS 写 transform，松手回中 */
+body.touch .js-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, rgba(150, 245, 236, 0.82), rgba(79, 209, 197, 0.34) 74%);
+  box-shadow:
+    0 0 14px -3px rgba(79, 209, 197, 0.7),
+    inset 0 0 0 1px rgba(185, 246, 239, 0.45);
+}
+
+/* 摇杆占了左下角，武器芯片整体上移让位 */
+body.touch .hud-bl {
+  bottom: calc(8.75rem + env(safe-area-inset-bottom));
+}
+
 /* 横屏手机高度紧张：冲刺与大招整体缩小，避免挤占视野 */
 @media (max-height: 520px) {
   body.touch .dash-btn {
-    width: 62px;
-    height: 62px;
-    font-size: 14px;
+    width: 3.875rem;
+    height: 3.875rem;
+    font-size: 0.875rem;
   }
 
   body.touch .ult-btn {
-    bottom: calc(88px + env(safe-area-inset-bottom));
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
 }
 
 /* ---------- 资料页机制行 ---------- */
 .mech-p {
-  margin: 0 0 8px;
-  font-size: 15px;
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
   line-height: 1.7;
   color: var(--muted);
 }
@@ -3428,19 +3658,19 @@ body.touch .panel {
 .mech-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0.375rem;
 }
 
 .mech-row {
   display: grid;
-  grid-template-columns: 204px minmax(0, 1fr);
-  gap: 10px;
-  padding: 7px 10px;
-  font-size: 17px;
+  grid-template-columns: 12.75rem minmax(0, 1fr);
+  gap: 0.625rem;
+  padding: 0.4375rem 0.625rem;
+  font-size: 1.0625rem;
   line-height: 1.6;
   background: var(--hud-panel-soft);
   border: 0;
-  border-radius: 9px;
+  border-radius: 0.5625rem;
 }
 
 .mech-row b {
@@ -3455,43 +3685,423 @@ body.touch .panel {
 @media (max-width: 640px) {
   .mech-row {
     grid-template-columns: 1fr;
-    gap: 2px;
+    gap: 0.125rem;
   }
 
   .start-tab {
-    padding: 7px 14px;
-    font-size: 18px;
+    padding: 0.4375rem 0.875rem;
+    font-size: 1.125rem;
   }
 }
 
 /* 矮屏（笔记本小窗 / 横屏手机）压缩头部美术，把高度让给角色与大招列表 */
 @media (max-height: 820px) {
   .hero-core {
-    width: 64px;
-    height: 64px;
+    width: 4rem;
+    height: 4rem;
   }
 
   .hero-core .hero-ring {
-    width: 64px;
-    height: 64px;
+    width: 4rem;
+    height: 4rem;
   }
 
   .hero-core .hero-player {
-    width: 46px;
-    height: 46px;
+    width: 2.875rem;
+    height: 2.875rem;
   }
 
   .hero-foe {
-    width: 32px;
-    height: 32px;
+    width: 2rem;
+    height: 2rem;
   }
 
   .hero-strip {
-    gap: 12px;
+    gap: 0.75rem;
   }
 
   .start-head h1 {
-    font-size: 32px;
+    font-size: 2rem;
+  }
+}
+
+/* ---------- 手机竖屏：HUD 与开始页的紧凑排布 ---------- */
+
+/*
+ * rem 缩放解决「整体偏大」，但顶部五块统计并排会挤满整行、
+ * 和设置 / 暂停按钮叠在一起，这里重新排一次位置与尺寸。
+ * 触控控件（设置、暂停、冲刺、大招）保留物理像素，不跟着 rem 一起缩。
+ * 字号一律取 12 / 16 / 20 / 24px：像素字体设计尺寸是 12px，
+ * 3 倍屏下只有 4 的整数倍才落在物理像素网格上，否则笔画会被抗锯齿糊掉。
+ */
+@media (max-width: 560px) {
+  /*
+   * 局内信息整体压到 80%：四角信息块与连杀用 zoom 缩小，
+   * 贴角定位保持不变，缩完仍然贴着屏幕边缘。
+   * 这里不用 transform：zoom 会按最终字号重新排版光栅化，像素字体比等比缩放更清楚。
+   * 触控按钮不参与缩放，物理尺寸单独收一档，保证依然点得准。
+   */
+  .hud-tl,
+  .hud-tr,
+  .hud-bl {
+    zoom: 0.8;
+  }
+
+  /* zoom 连 left / top / bottom 偏移一起缩掉，四角位置乘回 1/0.8 才和缩放前贴在同一处 */
+  body.touch .hud-tl {
+    left: calc((0.875rem + env(safe-area-inset-left)) * 1.25);
+    top: calc((0.875rem + env(safe-area-inset-top)) * 1.25);
+  }
+
+  body.touch .hud-tr {
+    right: calc((0.875rem + env(safe-area-inset-right)) * 1.25);
+    top: calc((60px + env(safe-area-inset-top)) * 1.25);
+  }
+
+  body.touch .hud-bl {
+    left: calc((0.625rem + env(safe-area-inset-left)) * 1.25);
+    /* 缩放后要停在摇杆上方，别压到圆盘 */
+    bottom: calc((9.6rem + env(safe-area-inset-bottom)) * 1.25);
+  }
+
+  body.touch .hud-tl {
+    width: 44vw;
+    gap: 0.375rem;
+  }
+
+  .lvl {
+    font-size: 12px;
+  }
+
+  .bar {
+    height: 0.75rem;
+  }
+
+  /* 血条数字贴边显示，12px 既够小又落在像素字体网格上 */
+  .hp span {
+    font-size: 12px;
+  }
+
+  .hud-buffs {
+    font-size: 12px;
+    gap: 0 0.375rem;
+    padding: 0.125rem 0.375rem;
+  }
+
+  /* 统计改成右上角一列窄条，给设置 / 暂停和中间连杀区腾出位置 */
+  body.touch .hud-tr {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 0.125rem;
+    max-width: none;
+  }
+
+  .stat {
+    min-width: 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.375rem;
+    padding: 0.0625rem 0.375rem;
+    border-radius: 0.5rem;
+    /* 手机上同样不画底板 */
+    background: none;
+    box-shadow: none;
+  }
+
+  .stat .k {
+    font-size: 12px;
+  }
+
+  .stat b {
+    font-size: 12px;
+  }
+
+  /* 设置与暂停并排贴右上角，尺寸固定，避免触摸目标被 rem 缩小 */
+  body.touch .sfx-btn {
+    top: calc(0.875rem + env(safe-area-inset-top));
+    width: 36px;
+    height: 36px;
+  }
+
+  body.touch .pause-btn {
+    top: calc(0.875rem + env(safe-area-inset-top));
+    right: calc(0.875rem + 44px + env(safe-area-inset-right));
+  }
+
+  body.touch .start-settings {
+    width: 36px;
+    height: 36px;
+  }
+
+  body.touch .dash-btn {
+    right: calc(0.75rem + env(safe-area-inset-right));
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    font-size: 12px;
+  }
+
+  body.touch .ult-btn {
+    right: calc(0.75rem + env(safe-area-inset-right));
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    padding: 0;
+  }
+
+  /* 摇杆在竖屏手机上再收一档，少挡一点画面 */
+  body.touch .joystick {
+    width: 104px;
+    height: 104px;
+  }
+
+  .hud-bl {
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    gap: 0.25rem;
+  }
+
+  .wchip {
+    gap: 0.25rem;
+    padding: 0.1875rem 0.375rem 0.1875rem 0.1875rem;
+  }
+
+  .wchip .ic {
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+  }
+
+  .pips i {
+    width: 4px;
+    height: 4px;
+  }
+
+  .combo {
+    font-size: 20px;
+  }
+
+  /* 开始页：标题、页签、卡片全部收一档，一屏能看到更多内容 */
+  .start-head h1 {
+    font-size: 24px;
+    letter-spacing: 3px;
+    text-indent: 3px;
+  }
+
+  /* 分段控件在手机上铺满一整行，三个按钮等宽 */
+  .start-tabs {
+    width: 100%;
+    gap: 3px;
+    margin-top: 8px;
+    padding: 3px;
+  }
+
+  .start-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 0;
+    font-size: 15px;
+  }
+
+  /* 顶栏钱包 / 累计 / 最佳 / 成就：收一档字号，保证四项挤在一行不换行 */
+  .start-stats {
+    gap: 4px 6px;
+    font-size: 12px;
+  }
+
+  .btn-start {
+    min-width: 8rem;
+    padding: 10px 20px;
+    font-size: 16px;
+  }
+
+  .start-body {
+    padding: 4px 2px 0;
+  }
+
+  /* 强化分栏的卡片同样落到 12 / 16px 档，右上角价格与累计加成保持一行 */
+  .mup .mn {
+    font-size: 16px;
+  }
+
+  .mup .mn i,
+  .mup .md,
+  .mup .mt,
+  .mup .mc {
+    font-size: 12px;
+  }
+
+  .mup .mi {
+    font-size: 12px;
+  }
+
+  .panel.start-panel {
+    padding: max(0.5rem, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .chars {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .char {
+    gap: 8px;
+    padding: 8px 9px;
+    border-radius: 10px;
+  }
+
+  .char .cicon {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+
+  .char .cmain b {
+    font-size: 16px;
+  }
+
+  .char .cmain i {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .char .ctag {
+    font-size: 12px;
+  }
+
+  .ult-grid {
+    gap: 4px;
+  }
+
+  .ult {
+    gap: 2px;
+    padding: 6px;
+    border-radius: 8px;
+  }
+
+  .ult .uname {
+    font-size: 16px;
+  }
+
+  .ult .udesc {
+    font-size: 12px;
+  }
+
+  .ult .ucd {
+    font-size: 12px;
+  }
+
+  /* 升级四选一：单列 + 收紧卡片，四张卡一屏放得下 */
+  .cards {
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .card {
+    padding: 10px;
+    border-radius: 10px;
+  }
+
+  .card .icon {
+    width: 30px;
+    height: 30px;
+    margin: 6px 0 5px;
+    font-size: 16px;
+  }
+
+  .card .name {
+    margin-bottom: 3px;
+    font-size: 16px;
+  }
+
+  .card .desc {
+    font-size: 12px;
+    min-height: 0;
+  }
+
+  .card .meta,
+  .card .tag,
+  .card .key {
+    font-size: 12px;
+  }
+
+  .panel h1 {
+    font-size: 20px;
+  }
+
+  /* 选择器要比上面的 .panel h1 更具体，标题才能留在 24px 档 */
+  .panel .start-head h1 {
+    font-size: 24px;
+  }
+
+  .panel .sub {
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+
+  .btn {
+    padding: 9px 22px;
+    font-size: 16px;
+  }
+
+  /* ---------- 移动端主界面瘦身：去掉抢注意力的装饰与重复信息 ---------- */
+
+  /* 未解锁角色卡不再重复写「未解锁」，解锁条件那行已经说明 */
+  .char.locked .ctag {
+    display: none;
+  }
+
+  /* 角色列表折叠：只显示已解锁 + 前两个未解锁，其余点按钮展开 */
+  .chars.folded .char[data-fold="1"] {
+    display: none;
+  }
+
+  .chars-more {
+    display: block;
+    width: 100%;
+    margin: -4px 0 10px;
+    padding: 0.5rem 0.75rem;
+    font: 600 12px/1.4 var(--ui-font);
+    color: var(--accent);
+    background: #1f1b2e;
+    border: 1px solid #3a3350;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  /* 顶栏只留钱包与成就，「累计」在手机上收起来 */
+  .start-stats .st-lifetime {
+    display: none;
+  }
+
+  /* 底条只剩开始按钮与操作提示，不再列本局配置 */
+  .run-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+    padding: 8px 4px 6px;
+    /* 手机上是贴底的固定条，底色做实，避免下面滚动的卡片透上来 */
+    background: #121019;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  /* 起手武器占满一行 */
+  .run-summary .btn-start,
+  .run-summary .sum-hint {
+    grid-column: 1 / -1;
+  }
+
+  .btn-start {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .sum-hint {
+    margin-top: 2px;
+    text-align: center;
   }
 }
 
@@ -3534,10 +4144,10 @@ body.touch .panel {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding: 14px 22px 15px;
+  gap: 0.625rem;
+  padding: 0.875rem 1.375rem 0.9375rem;
   border: 3px solid var(--line);
-  border-radius: 18px;
+  border-radius: 1.125rem;
   background: rgba(8, 12, 18, 0.84);
   box-shadow:
     0 10px 0 rgba(0, 0, 0, 0.42),
@@ -3557,20 +4167,20 @@ body.touch .panel {
 }
 
 .chest-kicker {
-  font-size: 13px;
-  letter-spacing: 7px;
+  font-size: 0.8125rem;
+  letter-spacing: 0.4375rem;
   color: #ffd166;
-  text-indent: 7px;
+  text-indent: 0.4375rem;
 }
 
 .chest-reel {
   display: flex;
-  gap: 10px;
+  gap: 0.625rem;
 }
 
 .reel-card {
-  width: 66px;
-  height: 88px;
+  width: 4.125rem;
+  height: 5.5rem;
   perspective: 340px;
 }
 
@@ -3596,8 +4206,8 @@ body.touch .panel {
   align-items: center;
   justify-content: center;
   border: 3px solid var(--line);
-  border-radius: 12px;
-  font-size: 26px;
+  border-radius: 0.75rem;
+  font-size: 1.625rem;
   backface-visibility: hidden;
 }
 
@@ -3635,14 +4245,14 @@ body.touch .panel {
 }
 
 .chest-result {
-  padding: 4px 13px;
+  padding: 0.25rem 0.8125rem;
   border: 2px solid currentColor;
   border-radius: 999px;
   background: rgba(8, 12, 18, 0.9);
   color: var(--text);
-  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 600;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.03125rem;
   white-space: nowrap;
   opacity: 0;
   transform: translateY(4px);

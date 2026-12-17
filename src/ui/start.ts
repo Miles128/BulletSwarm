@@ -1,9 +1,9 @@
-import { ACHIEVEMENTS, WEAPONS } from '../game/config';
+import { ACHIEVEMENTS } from '../game/config';
 import { achievementMaxedCount } from '../game/meta';
 import type { MetaProgress } from '../game/meta';
 import type { AchievementCategory, CharacterDef, UltimateDef } from '../game/types';
 import { ULTIMATE_MAX_CD_LEVEL, ultimateCdCost } from '../game/ultimates';
-import { characterUnlocked, threatProgress, threatScaling, ultimateCooldown } from '../game/rules';
+import { characterUnlocked, threatProgress, ultimateCooldown } from '../game/rules';
 import { ULT_UNLOCK_COST } from '../game/constants';
 import { sfx } from '../audio/sfx';
 import { fmtNum, fmtTime } from './dom';
@@ -32,9 +32,6 @@ export interface StartPanelHandlers {
 
 /** 开始页分栏：出战 / 强化 / 资料，成就从顶栏入口进入 */
 type StartTab = 'play' | 'upgrade' | 'docs' | 'achievements';
-
-/** 起手武器名：角色表里存的是武器 id，展示时换成中文名 */
-const weaponName = (id: string): string => WEAPONS.find((w) => w.id === id)?.name ?? id;
 
 /** 开始页：出战、强化、资料三分栏，成就与图鉴文案在各自模块里 */
 export class StartPanel {
@@ -66,19 +63,29 @@ export class StartPanel {
     // 每次回到开始页都从出战页出发，顺带清掉上次留下的高不透明度状态
     this.overlay.element.classList.remove('start-dense');
 
-    /** 角色横卡：图标 + 名称 / 说明 + 选中标记，未解锁置灰并提示解锁条件 */
-    const charCard = (def: CharacterDef, m: MetaProgress, threat: number): string => {
-      // 解锁同时要求累计金币与跨局威胁等级
+    /** 角色解锁条件：累计金币与跨局威胁等级同时满足才算解锁 */
+    const unlockNeeds = (def: CharacterDef, m: MetaProgress, threat: number): string[] => {
       const need: string[] = [];
       if (m.lifetimeCoins < def.unlock) need.push(`累计 ${fmtNum(def.unlock)} 金币`);
       if (threat < def.unlockThreat) need.push(`威胁 ${def.unlockThreat} 级`);
+      return need;
+    };
+
+    /** 角色横卡：图标 + 名称 / 说明 + 选中标记，未解锁置灰并提示解锁条件；folded 卡在手机上折叠 */
+    const charCard = (
+      def: CharacterDef,
+      m: MetaProgress,
+      threat: number,
+      folded: boolean
+    ): string => {
+      const need = unlockNeeds(def, m, threat);
       const locked = need.length > 0;
       const on = def.id === sel;
       // 角色图标直接用局内的玩家贴图，靠色相区分各角色
       const art = spriteSpan('player') || def.icon;
       return `<button class="char ${on ? 'sel' : ''}${locked ? ' locked' : ''}" data-id="${def.id}" ${
         locked ? 'disabled' : ''
-      }>
+      }${folded ? ' data-fold="1"' : ''}>
         <span class="cicon" style="--h:${CHARACTER_HUE[def.id] ?? 0}deg">${art}</span>
         <span class="cmain">
           <b>${def.name}</b>
@@ -86,6 +93,18 @@ export class StartPanel {
         </span>
         <span class="ctag">${locked ? '未解锁' : on ? '已选' : ''}</span>
       </button>`;
+    };
+
+    /** 角色列表：已解锁全显示，未解锁显示前四个，其余折叠（手机端可展开） */
+    const charCards = (m: MetaProgress, threat: number): string => {
+      let lockedSeen = 0;
+      return characters
+        .map((c) => {
+          const locked = unlockNeeds(c, m, threat).length > 0;
+          const folded = locked && lockedSeen++ >= 4;
+          return charCard(c, m, threat, folded);
+        })
+        .join('');
     };
 
     /** 已解锁大招的胶囊：图标 + 名称 + 当前冷却 */
@@ -127,15 +146,10 @@ export class StartPanel {
 
     const render = (m: MetaProgress): void => {
       const { level: threat } = threatProgress(m.threatPoints);
-      const ts = threatScaling(threat);
-      const pct = (mul: number): number => Math.round((mul - 1) * 100);
       const unlockedChars = characters.filter((c) =>
         characterUnlocked(c, m.lifetimeCoins, threat)
       ).length;
       const unlockedUlts = ultimates.filter((u) => m.ultimateUnlocks.includes(u.id));
-      const curChar = characters.find((c) => c.id === sel) ?? characters[0];
-      const curUlt = ultimates.find((u) => u.id === selUlt) ?? null;
-      const cdLevel = curUlt ? (m.ultimateCdLevels[curUlt.id] ?? 0) : 0;
       // 舞台漂浮怪：直接用局内贴图铺一层低透明度背景，营造弹幕海
       const stageFoes = STAGE_FOES.map((f) => {
         const art = spriteSpan(f.base);
@@ -171,9 +185,9 @@ export class StartPanel {
             ${heroStrip}
             <h1>弹幕幸存者</h1>
             <div class="start-stats">
-              <span>钱包 <b>${fmtNum(m.wallet)}</b></span>
-              <span>累计 <b>${fmtNum(m.lifetimeCoins)}</b></span>
-              <span>最佳 <b>${fmtTime(m.bestTime)}</b></span>
+              <span class="st-wallet">钱包 <b>${spriteSpan('coin')}${fmtNum(m.wallet)}</b></span>
+              <span class="st-threat">威胁 <b>Lv.${threat}</b></span>
+              <span class="st-lifetime">累计 <b>${fmtNum(m.lifetimeCoins)}</b></span>
               <button class="stat-link" data-goto="achievements">成就 <b>${achievementMaxedCount(m)}/${ACHIEVEMENTS.length}</b></button>
             </div>
             <div class="start-tabs">
@@ -187,7 +201,8 @@ export class StartPanel {
               <div class="play-grid">
                 <div>
                   <h3 class="sec-title">角色 <span class="cnt">${unlockedChars} / ${characters.length}</span></h3>
-                  <div class="chars">${characters.map((c) => charCard(c, m, threat)).join('')}</div>
+                  <div class="chars folded">${charCards(m, threat)}</div>
+                  <button class="go chars-more" data-more-chars>查看全部 ${characters.length} 个 →</button>
                   <h3 class="sec-title">
                     大招 <span class="cnt">${unlockedUlts.length} / ${ultimates.length}</span>
                     <span class="spacer"></span>
@@ -196,22 +211,22 @@ export class StartPanel {
                   <div class="ult-chips">${
                     unlockedUlts.length
                       ? unlockedUlts.map((def) => ultChip(def, m)).join('')
-                      : '<span class="uchip empty">尚未解锁</span>'
+                      : /* 未解锁也把七个大招的图像铺出来，灰阶表示还没拿到 */
+                        ultimates
+                          .map(
+                            (def) =>
+                              `<span class="uchip empty">${
+                                spriteSpan(ULT_ART[def.id]) || def.icon
+                              }</span>`
+                          )
+                          .join('')
                   }</div>
                 </div>
                 <aside class="run-summary">
-                  <h4>本局配置</h4>
-                  <div class="sum-row"><span>角色</span><b class="cy" id="sum-char">${curChar.name}</b></div>
-                  <div class="sum-row"><span>起手武器</span><b id="sum-weapon">${weaponName(curChar.weapon)}</b></div>
-                  <div class="sum-row"><span>大招</span><b class="cy" id="sum-ult">${curUlt ? curUlt.name : '未解锁'}</b></div>
-                  <div class="sum-row"><span>冷却</span><b id="sum-cd">${curUlt ? fmtTime(ultimateCooldown(cdLevel)) : '—'}</b></div>
-                  <div class="sum-row"><span>威胁</span><b class="orange">Lv.${threat} · 生命/伤害 +${pct(
-                    ts.hp
-                  )}% · 刷怪 +${pct(ts.spawn)}%</b></div>
                   <button class="btn-start" id="btn-start">开始游戏</button>
                   <div class="sum-hint">
                     <span class="hint-kb"><kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 冲刺 · <kbd>R</kbd> 大招</span>
-                    <span class="hint-touch">点屏移动 · 右下冲刺 · 右上大招</span>
+                    <span class="hint-touch">左下摇杆移动 · 右下冲刺与大招</span>
                   </div>
                 </aside>
               </div>
@@ -317,16 +332,19 @@ export class StartPanel {
               const tag = b.querySelector<HTMLElement>('.ctag');
               if (tag) tag.textContent = b === btn ? '已选' : '';
             });
-          const picked = characters.find((c) => c.id === sel);
-          const sumChar = document.getElementById('sum-char');
-          const sumWeapon = document.getElementById('sum-weapon');
-          if (picked && sumChar && sumWeapon) {
-            sumChar.textContent = picked.name;
-            sumWeapon.textContent = weaponName(picked.weapon);
-          }
           sfx.play('click');
         };
       });
+      // 手机端角色列表折叠：只切换容器类名，不重绘面板
+      const moreBtn = this.overlay.element.querySelector<HTMLButtonElement>('[data-more-chars]');
+      const charList = this.overlay.element.querySelector<HTMLElement>('.chars');
+      if (moreBtn && charList) {
+        moreBtn.onclick = () => {
+          const folded = charList.classList.toggle('folded');
+          moreBtn.textContent = folded ? `查看全部 ${characters.length} 个 →` : '收起未解锁 →';
+          sfx.play('click');
+        };
+      }
       this.overlay.element.querySelectorAll<HTMLButtonElement>('.uchip[data-chip]').forEach((btn) => {
         btn.onclick = () => {
           const id = btn.dataset.chip;
@@ -336,13 +354,6 @@ export class StartPanel {
           this.overlay.element
             .querySelectorAll<HTMLButtonElement>('.uchip[data-chip]')
             .forEach((b) => b.classList.toggle('sel', b === btn));
-          const def = ultimates.find((u) => u.id === id);
-          const sumUlt = document.getElementById('sum-ult');
-          const sumCd = document.getElementById('sum-cd');
-          if (def && sumUlt && sumCd) {
-            sumUlt.textContent = def.name;
-            sumCd.textContent = fmtTime(ultimateCooldown(m.ultimateCdLevels[id] ?? 0));
-          }
           sfx.play('click');
         };
       });

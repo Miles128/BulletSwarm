@@ -217,6 +217,15 @@ export class FxSystem {
     for (const t of this.textPool) t.setFontFamily(font ?? TEXT_FONT);
   }
 
+  /**
+   * 飘字纹理分辨率：世界坐标里的字号会被相机缩放与设备像素比一起放大，
+   * 纹理按「缩放 × 像素比」生成，高 DPR 屏上数字才不会发虚。
+   */
+  setTextResolution(ratio: number): void {
+    const next = Math.max(1, Math.min(3, ratio));
+    for (const t of this.textPool) t.setResolution(next);
+  }
+
   /** 重开 / 重置：火花回池、飘字隐藏、环形 tween 由 Phaser 自行清理 */
   clear(): void {
     this.clearSparks();

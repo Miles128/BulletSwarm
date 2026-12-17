@@ -126,14 +126,26 @@
         <div class="hud-tr">
           <div class="stat"><span class="k">时间</span><b id="timer">00:00</b></div>
           <div class="stat"><span class="k">DPS</span><b id="dps">0</b></div>
-          <div class="stat"><span class="k">HPS</span><b id="hps">0</b></div>
           <div class="stat"><span class="k">击杀</span><b id="kills">0</b></div>
           <div class="stat"><span class="k">金币</span><b id="coins">0</b></div>
         </div>
         <div class="hud-bl" id="weapons"></div>
+        <!-- 左下角虚拟摇杆：仅触屏设备显示，摇杆头跟随手指偏移 -->
+        <div id="joystick" class="joystick" aria-hidden="true">
+          <div class="js-knob" id="js-knob"></div>
+        </div>
         <div class="hud-bc"><span id="dash">冲刺 就绪</span></div>
-        <button id="ult-btn" class="ult-btn hidden">大招</button>
-        <button id="dash-btn" class="dash-btn">冲刺</button>
+        <!-- 大招与冲刺都只画图标：冷却读秒放在图标下方的小字里 -->
+        <button id="ult-btn" class="ult-btn hidden" aria-label="大招">
+          <span class="bico bico-char" id="ult-ico"></span>
+          <span class="bcd" id="ult-cd"></span>
+        </button>
+        <button id="dash-btn" class="dash-btn" aria-label="冲刺">
+          <svg class="bico" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 6l5.5 6L5 18M13 6l5.5 6L13 18" />
+          </svg>
+          <span class="bcd" id="dash-cd"></span>
+        </button>
       </div>
 
       <div id="overlay"></div>
@@ -176,7 +188,7 @@
               <span class="set-label">画面缩放</span>
               <div class="set-line">
                 <input class="set-range" id="set-zoom" type="range" min="60" max="120" step="5" />
-                <b class="set-val" id="set-zoom-val">80%</b>
+                <b class="set-val" id="set-zoom-val">64%</b>
               </div>
             </div>
           </div>

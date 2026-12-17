@@ -51,6 +51,7 @@ import {
 } from '../game/theme';
 import type { ThemeId } from '../game/theme';
 import { clampViewZoom, loadViewZoom, saveViewZoom } from '../game/prefs';
+import { renderPixelRatio } from '../game/hiDpi';
 import { clearSpriteCache } from '../ui/sprites';
 import type { Ui } from '../ui/ui';
 import { clearTouch, playerInput, setupInput } from './sceneInput';
@@ -229,6 +230,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.viewZoom = clampViewZoom(z);
     saveViewZoom(this.viewZoom);
     this.cameras.main.setZoom(this.viewZoom);
+    // 相机缩放变化后，飘字纹理的分辨率要跟着重算
+    this.fx.setTextResolution(this.viewZoom * renderPixelRatio());
     this.layoutBackdrop(this.scale.width, this.scale.height);
     this.ui.setViewZoom(this.viewZoom);
   }
@@ -246,6 +249,10 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   /** 展示开始页并等待玩家选角开局 */
   private showStart(): void {
     this.resetRun();
+    // 开始页要压成暗底：把主题背景两层染暗，怪与弹幕才是亮的，避免整屏发灰
+    this.bg.setTint(0x242032);
+    this.bgFar.setTint(0x1a1626);
+    this.cameras.main.setBackgroundColor(0x07060e);
     // 画布交给演示层：正式对局的玩家先收起来，避免和演示的玩家重影
     this.player.setVisible(false);
     this.aura.setVisible(false);
@@ -258,8 +265,11 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.showStart(this.meta, CHARACTERS, this.characterId, ULTIMATES, this.ultimateId, {
       onStart: (charId) => {
         this.characterId = charId;
-        // 正式对局接管画布，演示层连同补间一起清掉
+        // 正式对局接管画布，演示层连同补间一起清掉，背景恢复主题原色
         this.demo.stop();
+        this.bg.clearTint();
+        this.bgFar.clearTint();
+        this.cameras.main.setBackgroundColor(THEME_BY_ID[this.theme].bg);
         this.resetRun();
         this.running = true;
         this.updateHud();
@@ -312,6 +322,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       textColor: (color) => this.textColor(color),
       sparkColors: () => THEME_BY_ID[this.theme].sparks,
     });
+    // 飘字纹理按相机缩放 × 设备像素比生成，避免高 DPR 屏上数字被放大发虚
+    this.fx.setTextResolution(this.viewZoom * renderPixelRatio());
     // 光环只读玩家坐标与等级，主题切换时按需换贴图
     this.aura = new PlayerAura(this, {
       tex: (key) => this.tex(key),
@@ -948,7 +960,6 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
         : null,
       stats: cardsStatRows(this),
       dps: this.run.meters.dpsValue,
-      hps: this.run.meters.hpsValue,
       boss:
         this.enemySystem.boss && this.enemySystem.boss.hp > 0
           ? {
