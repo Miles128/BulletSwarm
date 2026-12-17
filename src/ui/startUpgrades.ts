@@ -53,7 +53,7 @@ export function upgradePane(m: MetaProgress): string {
       <div class="tbadges">
         <span class="tbadge">敌人生命 +${pct(ts.hp)}%</span>
         <span class="tbadge">敌人伤害 +${pct(ts.dmg)}%</span>
-        <span class="tbadge">刷怪速度 +${pct(ts.spawn)}%</span>
+        <span class="tbadge">刷怪速率 +${pct(ts.spawn)}%</span>
       </div>
     </div>
     <div class="mup-groups">${MUP_GROUPS.map((group) => {

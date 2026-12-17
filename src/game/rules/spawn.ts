@@ -1,8 +1,8 @@
 import { ENEMIES } from '../config';
 import { EVENT_TUNING } from '../eventTuning';
 import type { EnemyDef, EnemyKindId, EventKindId } from '../types';
-import { bossHp } from './boss';
-import { BOSS_CONTACT_DMG, BOSS_HP_PER_MIN, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, SPAWN_EARLY_BASE, SPAWN_EARLY_HALF_LIFE, SPAWN_EARLY_THREAT_ADD, SPAWN_QUAD_DIVISOR, SPAWN_QUAD_SOFT_CAP, THREAT_SPAWN_CAP, THREAT_SPAWN_RATE } from '../constants';
+import { bossThreatEase, bossHp } from './boss';
+import { BOSS_CONTACT_DMG, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, FIRST_EVENT_AT_BASE, FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_STEP, SPAWN_EARLY_BASE, SPAWN_LINEAR_PER_MIN, THREAT_HP, THREAT_SPAWN_CAP, ENEMY_HP_PER_MIN } from '../constants';
 
 
 /**
@@ -126,24 +126,27 @@ export interface SpawnTuning {
 }
 
 /**
- * 每秒刷怪数量：前段接近线性、后段缓慢饱和。
- * 基准项 SPAWN_EARLY_BASE 为 0.5 只/秒；二次项按 1-e^(-x/软上限) 收敛，
- * 10 分钟约 19.5 只/秒（更早 20、10、原始二次曲线 19）。
- * 威胁等级叠加一个全局乘区，同时放大开局与后期速率。
- * 开局速率单独按「0.5 + 0.25×等级」线性计算：全局乘区已贡献一部分，剩余部分作为开局补足项，
- * 按 60 秒半衰期衰减，10 分钟速率仍回到原曲线的 ×(1+0.05×等级)。
+ * 每秒刷怪数量：按分钟线性增长。
+ * 开局 SPAWN_EARLY_BASE 为 0.5 只/秒，每分钟 +SPAWN_LINEAR_PER_MIN（0.2），
+ * 10 分钟约 2.5 只/秒。
+ * 威胁等级乘数与敌人血量相同（1 + 10%×等级）。
  */
 export function spawnRate(elapsed: number, threat = 0): number {
   const t = Math.max(0, elapsed);
   const lv = Math.max(0, threat);
-  const quad = (t * t) / SPAWN_QUAD_DIVISOR;
-  const softQuad = SPAWN_QUAD_SOFT_CAP * (1 - Math.exp(-quad / SPAWN_QUAD_SOFT_CAP));
-  const base = SPAWN_EARLY_BASE + t / 200 + softQuad;
-  const mul = 1 + lv * THREAT_SPAWN_RATE;
-  const decay = Math.pow(0.5, t / SPAWN_EARLY_HALF_LIFE);
-  // 开局目标 = 基准项 + 0.25×等级；扣掉 base 在 t=0 已被乘区放大的部分
-  const earlyAdd = (SPAWN_EARLY_BASE + lv * SPAWN_EARLY_THREAT_ADD - SPAWN_EARLY_BASE * mul) * decay;
-  return base * mul + earlyAdd;
+  const base = SPAWN_EARLY_BASE + (SPAWN_LINEAR_PER_MIN * t) / 60;
+  return base * (1 + lv * THREAT_HP);
+}
+
+/**
+ * 首次周期事件的触发时间：威胁 0 为 90 秒，每级提前 3 秒，30 秒封顶。
+ * 威胁 20 级起固定 0.5 分钟，让高威胁局更早迎来第一次冲击。
+ */
+export function firstEventAt(threat = 0): number {
+  return Math.max(
+    FIRST_EVENT_AT_FLOOR,
+    FIRST_EVENT_AT_BASE - FIRST_EVENT_AT_STEP * Math.max(0, threat)
+  );
 }
 
 export interface SpawnQuotaResult {
@@ -181,11 +184,11 @@ export function spawnQuotaStep(
 }
 
 /**
- * 血量增速：小怪与 Boss 共用同一条曲线，以 0 分钟为基准每分钟等比累乘。
- * 共用一份口径，避免小怪线性 / Boss 指数导致的中后期强度错位。
+ * 小怪血量增速：以 0 分钟为基准每分钟等比累乘 18%。
+ * Boss 走 boss.ts 的 BOSS_HP_PER_MIN（1.20），两者分开。
  */
 export function hpGrowth(elapsed: number): number {
-  return Math.pow(BOSS_HP_PER_MIN, Math.max(0, elapsed) / 60);
+  return Math.pow(ENEMY_HP_PER_MIN, Math.max(0, elapsed) / 60);
 }
 
 /** 刷怪节奏与强度缩放，spawnEnemies 与 spawnEnemy 共用 */
@@ -202,7 +205,7 @@ export function spawnTuning(elapsed: number, threat = 0): SpawnTuning {
     interval: 1 / (spawnRate(elapsed, lv) * wave),
     // 同屏上限同样改为随时间的平滑曲线，避免每 20 秒跳一档
     cap: Math.min(capCeil, Math.round(70 + elapsed * 0.6)),
-    // 与 Boss 同一条每分钟等比累乘曲线（1.22^分钟），0 分钟基准额外 ×1.5：10 分钟约 11 倍。
+    // 与 Boss 同一条每分钟等比累乘曲线（1.20^分钟），0 分钟基准额外 ×1.5。
     hpScale: ENEMY_HP_MUL * hpGrowth(elapsed),
     dmgAdd: Math.floor(tier / 2),
   };
@@ -224,6 +227,8 @@ export interface EnemySpawnInput {
   kind: EnemyKindId;
   elite: boolean;
   elapsed: number;
+  /** 跨局威胁等级：首领按等级做低威胁降压 */
+  threat: number;
   /** 跨局威胁 / 诅咒的生命倍率 */
   hpMul: number;
   /** 跨局威胁 / 诅咒的移速倍率 */
@@ -254,21 +259,23 @@ export interface EnemySpawnStats {
  * 刷怪方法只负责取贴图、入对象池，数值一律走这一份口径，便于表驱动单测。
  */
 export function enemySpawnStats(input: EnemySpawnInput): EnemySpawnStats {
-  const { def, kind, elite, elapsed, hpMul, speedMul, playerSpeed } = input;
+  const { def, kind, elite, elapsed, threat, hpMul, speedMul, playerSpeed } = input;
   const boss = kind === 'boss';
   const { hpScale, dmgAdd } = spawnTuning(elapsed);
   const eventScale = input.eventScale;
   const size = boss ? BOSS_SIZE : elite ? ELITE_SIZE : enemySize(def.hp);
+  // 低威胁局首领降压：血量与接触伤害按威胁等级打折，威胁 3 级起为 1
+  const bossEase = boss ? bossThreatEase(threat) : 1;
   return {
     // 首领血量按出场时间累乘成长，并叠加威胁 / 诅咒的生命倍率
     hp: boss
-      ? bossHp(elapsed, hpMul)
+      ? Math.round(bossHp(elapsed, hpMul) * bossEase)
       : Math.round((elite ? ELITE_HP : def.hp) * hpScale * hpMul * (eventScale?.hpMul ?? 1)),
     speed: boss
       ? playerSpeed * speedMul
       : (elite ? ELITE_SPEED : def.speed) * speedMul * (input.affixSpeedMul ?? 1),
     dmg: boss
-      ? BOSS_CONTACT_DMG
+      ? Math.max(1, Math.round(BOSS_CONTACT_DMG * bossEase))
       : (elite ? ELITE_DMG : def.dmg) + dmgAdd + (eventScale?.dmgAdd ?? 0),
     radius: elite ? ELITE_RADIUS : def.radius * size,
     xp: boss ? 300 : elite ? ELITE_XP : def.xp,
@@ -384,14 +391,12 @@ export function surroundChargerRatio(elapsed: number): number {
 }
 
 /**
- * 多精英事件数量：3 只起步，之后每 3 分钟 +1，时间成长封顶 6 只；
- * 威胁每级再 +5%，绝对上限 10 只。
+ * 多精英事件数量：威胁 0 固定 2 只，之后每 2 级威胁 +1 只，封顶 cfg.max。
+ * 数量不再随局内时间成长——威胁等级是唯一的难度旋钮，高威胁局才会同时压上更多精英。
  */
-export function eliteEventCount(elapsed: number, threat = 0): number {
+export function eliteEventCount(_elapsed: number, threat = 0): number {
   const cfg = EVENT_TUNING.elite;
-  const byTime = Math.min(cfg.max, cfg.base + Math.floor(Math.max(0, elapsed) / cfg.growPeriod));
-  const byThreat = Math.round(byTime * Math.max(0, threat) * cfg.threatRate);
-  return Math.min(cfg.maxThreat, byTime + byThreat);
+  return Math.min(cfg.max, cfg.base + Math.floor(Math.max(0, threat) / cfg.perThreat));
 }
 
 /**

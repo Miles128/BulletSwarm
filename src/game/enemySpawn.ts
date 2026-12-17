@@ -131,13 +131,15 @@ export function spawnEnemy(
   const y = at?.y ?? p.y + Math.sin(dir) * dist;
   // 精英可能是白板：带词缀概率只随跨局威胁等级上升，词缀三选一。
   // 先确定词缀再算数值，因为迅捷词缀会改移速。
-  const affix = elite ? rollAffix(env.host.threatLevel()) : undefined;
+  const threat = env.host.threatLevel();
+  const affix = elite ? rollAffix(threat) : undefined;
   // 数值推导走纯函数：血量成长、精英 / 首领形态替换与事件加成都在这份口径里
   const stats = enemySpawnStats({
     def,
     kind: kindId,
     elite,
     elapsed,
+    threat,
     hpMul: env.host.enemyHpMul(),
     speedMul: env.host.enemySpeedMul(),
     playerSpeed: env.host.playerSpeed(),

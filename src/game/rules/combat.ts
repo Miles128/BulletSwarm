@@ -197,4 +197,27 @@ export function vortexTicks(dur: number, tick: number): number {
   return Math.max(1, Math.round(dur / tick));
 }
 
+/**
+ * 机关枪全向弹计数推进：remaining 是距离下一发全向弹还差几发，undefined 表示刚获得。
+ * 每开一发射出一发消耗 1 次，消耗到 0 的那一发判定为 360° 全向弹，
+ * 并在 [min, max] 内重新抽下一次间隔（含当发，例如抽到 4 即第 4 发为全向弹）。
+ */
+export function advanceOmniShot(
+  remaining: number | undefined,
+  min: number,
+  max: number,
+  roll: () => number = Math.random
+): { remaining: number; omni: boolean } {
+  const lo = Math.max(1, Math.floor(min));
+  const hi = Math.max(lo, Math.floor(max));
+  const draw = (): number => {
+    const r = Math.min(0.999999, Math.max(0, roll()));
+    return lo + Math.floor(r * (hi - lo + 1));
+  };
+  const current = remaining === undefined ? draw() : Math.max(1, Math.floor(remaining));
+  const left = current - 1;
+  if (left > 0) return { remaining: left, omni: false };
+  return { remaining: draw(), omni: true };
+}
+
 

@@ -5,7 +5,7 @@ import { EVO_CHAIN_FORK_RANGE, EVO_CHAIN_FORK_RATIO } from './constants';
 import { spreadGap, spreadMarks } from './threatEvents';
 import { WEAPON_FX } from './theme';
 import { EVO_GOLD, WEAPON_EVO_COLOR, WEAPON_HIT_COLOR } from './tables/weaponVisuals';
-import { chainHopMul, circleRadiusMul, damageFxIntensity, forkTargets, mineDmgScale, mineSpawnPoints, mineSpreadAngles, orbitContactNew, orbitRadiusMul } from './rules';
+import { advanceOmniShot, chainHopMul, circleRadiusMul, damageFxIntensity, forkTargets, mineDmgScale, mineSpawnPoints, mineSpreadAngles, orbitContactNew, orbitRadiusMul } from './rules';
 import type { ObjectPool } from './pool';
 import { sfx } from '../audio/sfx';
 import type { BurstFx, BurstPart, BurstPartKind, FrostEcho, WeaponsHost } from './weapons';
@@ -104,19 +104,32 @@ export function fireSpread(sys: WeaponsCore, lv: WeaponLevel): boolean {
 
 /**
  * 机关枪：半自瞄速射 —— 自动瞄准身前扇区内最近的敌人，
- * 扇区内没有目标时朝玩家朝向直射，弹道固定不追踪。
+ * 扇区内没有目标时朝玩家朝向直射；每 omniEveryMin~omniEveryMax 发有 1 发 360° 全向索敌弹。
+ * 弹道固定不追踪。
  */
-export function fireMachineGun(sys: WeaponsCore, lv: WeaponLevel): boolean {
+export function fireMachineGun(sys: WeaponsCore, w: WeaponState, lv: WeaponLevel): boolean {
   const p = sys.host.playerPos();
   const range = lv.range * sys.host.areaMul();
   // 射程内没有任何敌人时不开火，避免空场无意义地打空气
-  if (!sys.nearestEnemy(p.x, p.y, range)) return false;
+  const any = sys.nearestEnemy(p.x, p.y, range);
+  if (!any) return false;
   const facing = sys.host.facing();
-  const half = Phaser.Math.DegToRad(lv.arc ?? 60) / 2;
-  const target = nearestEnemyInArc(sys, p.x, p.y, range, facing, half);
-  const base = target ? Math.atan2(target.y - p.y, target.x - p.x) : facing;
+  const half = Phaser.Math.DegToRad(lv.arc ?? 150) / 2;
+  const front = nearestEnemyInArc(sys, p.x, p.y, range, facing, half);
+  const frontBase = front ? Math.atan2(front.y - p.y, front.x - p.x) : facing;
+  const omniBase = Math.atan2(any.y - p.y, any.x - p.x);
   const count = lv.count ?? 1;
+  const minShots = lv.omniEveryMin ?? 0;
+  const maxShots = lv.omniEveryMax ?? 0;
+  const hasOmni = minShots > 0 && maxShots >= minShots;
   for (let i = 0; i < count; i++) {
+    let omni = false;
+    if (hasOmni) {
+      const step = advanceOmniShot(w.omniIn, minShots, maxShots);
+      w.omniIn = step.remaining;
+      omni = step.omni;
+    }
+    const base = omni ? omniBase : frontBase;
     const off = count > 1 ? (i - (count - 1) / 2) * 0.06 : 0;
     spawnProj(sys, 'mgbullet', base + off, lv, lv.dmg, (lv.pierce ?? 0) + sys.host.bonusPierce(), 5);
   }

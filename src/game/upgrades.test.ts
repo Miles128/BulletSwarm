@@ -70,14 +70,21 @@ describe('升级卡池', () => {
           .filter((p) => p.opt.kind === 'new')
           .map((p) => p.opt.id)
       );
-    expect(newIdsAt(0).has('boomerang')).toBe(false);
-    expect(newIdsAt(1).has('boomerang')).toBe(true);
-    expect(newIdsAt(5).has('vortex')).toBe(false);
-    expect(newIdsAt(6).has('vortex')).toBe(true);
-    expect(newIdsAt(6).has('ballista')).toBe(false);
-    expect(newIdsAt(7).has('ballista')).toBe(true);
-    expect(newIdsAt(7).has('machinegun')).toBe(false);
-    expect(newIdsAt(8).has('machinegun')).toBe(true);
+    expect(newIdsAt(0).has('drone')).toBe(false);
+    expect(newIdsAt(1).has('drone')).toBe(true);
+    expect(newIdsAt(1).has('missile')).toBe(false);
+    expect(newIdsAt(2).has('missile')).toBe(true);
+    expect(newIdsAt(2).has('ballista')).toBe(false);
+    expect(newIdsAt(3).has('ballista')).toBe(true);
+    expect(newIdsAt(3).has('mine')).toBe(false);
+    expect(newIdsAt(4).has('mine')).toBe(true);
+    expect(newIdsAt(4).has('machinegun')).toBe(false);
+    expect(newIdsAt(5).has('machinegun')).toBe(true);
+    expect(newIdsAt(5).has('frost')).toBe(false);
+    expect(newIdsAt(6).has('frost')).toBe(true);
+    expect(newIdsAt(6).has('orbit')).toBe(false);
+    expect(newIdsAt(7).has('orbit')).toBe(true);
+    expect(newIdsAt(8).has('vortex')).toBe(true);
   });
 
   it('吸血 8 层封顶后不再出现，卡面显示下一层的击杀回血比例', () => {
@@ -118,7 +125,7 @@ describe('升级卡池', () => {
     const unlocked = buildUpgradePool(state({ weapons, threat: 1 }))
       .filter((p) => p.opt.kind === 'new')
       .map((p) => p.opt.id);
-    expect(unlocked).toEqual(['boomerang']);
+    expect(unlocked).toEqual(['drone']);
     expect(unlocked.some((id) => weapons.some((w) => w.id === id))).toBe(false);
   });
 
@@ -203,6 +210,35 @@ describe('升级抽卡', () => {
       () => 0.99
     );
     expect(picks.some((p) => p.kind === 'weapon')).toBe(true);
+  });
+
+  it('首次抽卡无论随机结果如何都恰好有一张新武器卡', () => {
+    for (const r of [0, 0.25, 0.5, 0.75, 0.99]) {
+      const picks = drawUpgradeOptions(state({ guaranteeNewWeapon: true }), () => r);
+      expect(picks).toHaveLength(4);
+      expect(picks.filter((p) => p.kind === 'new')).toHaveLength(1);
+      expect(new Set(picks.map((p) => p.id)).size).toBe(4);
+    }
+  });
+
+  it('首次抽卡多选扩到 7 张时仍只有一张新武器卡', () => {
+    const picks = drawUpgradeOptions(state({ guaranteeNewWeapon: true }), () => 0.5, 7);
+    expect(picks).toHaveLength(7);
+    expect(picks.filter((p) => p.kind === 'new')).toHaveLength(1);
+    expect(new Set(picks.map((p) => p.id)).size).toBe(7);
+  });
+
+  it('首次抽卡诅咒替换不会顶掉保底的新武器', () => {
+    const picks = drawUpgradeOptions(state({ guaranteeNewWeapon: true }), rollWithTail(0.01));
+    expect(picks.filter((p) => p.kind === 'new')).toHaveLength(1);
+    expect(picks.some((p) => p.kind === 'curse')).toBe(true);
+  });
+
+  it('没有可解锁的新武器时首次抽卡退回普通抽取', () => {
+    const weapons = WEAPONS.filter((w) => w.unlockThreat <= 0).map((w) => weapon(w.id, [0, 0, 0]));
+    const picks = drawUpgradeOptions(state({ weapons, guaranteeNewWeapon: true }), () => 0.5);
+    expect(picks).toHaveLength(4);
+    expect(picks.some((p) => p.kind === 'new')).toBe(false);
   });
 
   it('诅咒替换概率为 5%，超过阈值不替换', () => {

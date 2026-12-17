@@ -35,10 +35,16 @@ describe('数据配置', () => {
       );
       expect(changed.length, `${c.id} ${changed.join(',')}`).toBeLessThanOrEqual(3);
     }
-    // 高阶角色各自起手一把不同武器，避免同质化
+    // 每个角色起手一把不同武器，避免同质化
     expect(new Set(CHARACTERS.map((c) => c.weapon)).size).toBe(CHARACTERS.length);
-    // 起手武器必须是现役武器
-    for (const c of CHARACTERS) expect(WEAPONS.some((w) => w.id === c.weapon), c.id).toBe(true);
+    // 起手武器必须是现役武器，且卡池解锁不晚于角色解锁
+    for (const c of CHARACTERS) {
+      const weapon = WEAPONS.find((w) => w.id === c.weapon);
+      expect(weapon, c.id).toBeDefined();
+      expect(weapon?.unlockThreat ?? 99, `${c.id} 起手武器解锁晚于角色`).toBeLessThanOrEqual(
+        c.unlockThreat
+      );
+    }
   });
 
   it('局外升级的效果类型与价格合法', () => {
@@ -491,8 +497,10 @@ describe('武器成长', () => {
     const mg = WEAPONS.filter((w) => w.id === 'machinegun')[0];
     const dagger = WEAPONS.filter((w) => w.id === 'dagger')[0];
     expect(mg.base.cd).toBeCloseTo(0.4);
-    // 半自瞄：需要一个前方扇区作为索敌范围
-    expect(mg.base.arc ?? 0).toBeGreaterThan(0);
+    // 半自瞄：前方 150° 扇区，每 4-8 发 1 发 360° 全向弹
+    expect(mg.base.arc).toBe(150);
+    expect(mg.base.omniEveryMin).toBe(4);
+    expect(mg.base.omniEveryMax).toBe(8);
     // 低 DPS：基础秒伤明显低于飞刀
     expect(mg.base.dmg / mg.base.cd).toBeLessThan(dagger.base.dmg / dagger.base.cd);
     expect(EVOLUTIONS.some((e) => e.weaponId === 'machinegun')).toBe(true);

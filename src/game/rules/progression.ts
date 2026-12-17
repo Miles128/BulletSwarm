@@ -1,6 +1,6 @@
 
 
-import { CURSE_REGEN_INTERVAL, ELITE_AFFIX_CAP, ELITE_AFFIX_FIRST, LEVEL_UP_HP_GAIN, REROLL_COST, REROLL_MAX, REROLL_STEP, REROLL_STEP_LEVELS, REVIVE_BASE_COST, REVIVE_COST_GROWTH, REVIVE_COST_PER_MIN, THREAT_COIN, THREAT_DMG, THREAT_HP, THREAT_MIN_SECONDS, THREAT_POINTS_PER_RUN, THREAT_RUNS_BASE, THREAT_RUNS_STEP, THREAT_SPAWN_RATE, THREAT_SPEED, THREAT_XP_COST, THREAT_XP_PER_POINT, ULT_CD_BASE, ULT_CD_FLOOR, ULT_CD_STEP, ULT_SANCTUARY_REGEN_RATIO, ULT_SMITE_GROWTH_PER_MIN, XP_COST_COEF, XP_COST_OFFSET, XP_COST_POW } from '../constants';
+import { CURSE_REGEN_INTERVAL, ELITE_AFFIX_CAP, ELITE_AFFIX_FIRST, LEVEL_UP_HP_GAIN, REROLL_COST, REROLL_MAX, REROLL_STEP, REROLL_STEP_LEVELS, REVIVE_BASE_COST, REVIVE_COST_GROWTH, REVIVE_COST_PER_MIN, THREAT_COIN, THREAT_DMG, THREAT_HP, THREAT_MIN_SECONDS, THREAT_POINTS_PER_RUN, THREAT_RUNS_BASE, THREAT_RUNS_STEP, THREAT_SPEED, THREAT_XP_COST, THREAT_XP_PER_POINT, ULT_CD_BASE, ULT_CD_FLOOR, ULT_CD_STEP, ULT_SANCTUARY_REGEN_RATIO, ULT_SMITE_GROWTH_PER_MIN, XP_COST_COEF, XP_COST_OFFSET, XP_COST_POW } from '../constants';
 
 
 /**
@@ -27,13 +27,13 @@ export const threatRunsToNext = (level: number): number =>
 
 /**
  * 从当前等级升到下一级所需的威胁点数。
- * 门槛 = 局数 × 10 × 本级刷怪倍率：威胁越高单局经验越多，这里同步抬高门槛，
- * 让实际游玩局数仍然等于设计局数（2 局首级、6 局 8→9），而不是被刷怪加成提前。
+ * 门槛 = 局数 × 10 × 本级刷怪倍率：威胁越高单局经验越多（整条刷怪曲线同倍率放大），
+ * 这里同步抬高门槛，让实际游玩局数仍然等于设计局数（2 局首级、6 局 8→9），而不是被刷怪加成提前。
  */
 export const threatPointsToNext = (level: number): number => {
   const lv = Math.max(0, Math.floor(level));
   return Math.round(
-    threatRunsToNext(lv) * THREAT_POINTS_PER_RUN * (1 + THREAT_SPAWN_RATE * lv)
+    threatRunsToNext(lv) * THREAT_POINTS_PER_RUN * (1 + THREAT_HP * lv)
   );
 };
 
@@ -178,7 +178,7 @@ export function threatScaling(level: number): ThreatScaling {
     speed: 1 + lv * THREAT_SPEED,
     dmg: 1 + lv * THREAT_DMG,
     coin: 1 + lv * THREAT_COIN,
-    spawn: 1 + lv * THREAT_SPAWN_RATE,
+    spawn: 1 + lv * THREAT_HP,
   };
 }
 

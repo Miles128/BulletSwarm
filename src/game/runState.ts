@@ -196,6 +196,8 @@ export interface RunState {
   over: boolean;
   paused: boolean;
   levelUpOpen: boolean;
+  /** 本局首次选卡是否已完成：未完成前的抽卡（含重抽）都保底恰好一张新武器 */
+  firstPickDone: boolean;
   pendingPicks: number;
   /** 局外「开局」待弹的开局抽卡次数 */
   startPicks: number;
@@ -302,6 +304,7 @@ export function createRunState(threatPoints: number): RunState {
     over: false,
     paused: false,
     levelUpOpen: false,
+    firstPickDone: false,
     pendingPicks: 0,
     startPicks: 0,
     settleOpen: false,

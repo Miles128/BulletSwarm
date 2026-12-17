@@ -10,20 +10,20 @@ describe('威胁升级解锁', () => {
     expect(threatUnlocks(5, 2)).toEqual([]);
   });
 
-  it('Lv0 → Lv1 解锁回旋镖，并固定附带 1 种首领大招', () => {
+  it('Lv0 → Lv1 解锁随身无人机，并固定附带 1 种首领大招', () => {
     const groups = threatUnlocks(0, 1);
     expect(groups).toHaveLength(1);
     expect(groups[0].level).toBe(1);
-    expect(groups[0].items).toContain('新武器 · 回旋镖');
+    expect(groups[0].items).toContain('新武器 · 随身无人机');
     expect(groups[0].items).toContain('首领专属大招 +1 种');
   });
 
   it('连续升级按等级分组，高威胁武器逐级解锁', () => {
     const groups = threatUnlocks(5, 7);
     expect(groups.map((g) => g.level)).toEqual([6, 7]);
-    expect(groups[0].items).toContain('新武器 · 绞肉漩涡');
-    expect(groups[0].items).not.toContain('新武器 · 破城重弩');
-    expect(groups[1].items).toContain('新武器 · 破城重弩');
+    expect(groups[0].items).toContain('新武器 · 冰霜新星');
+    expect(groups[0].items).not.toContain('新武器 · 环形刀刃');
+    expect(groups[1].items).toContain('新武器 · 环形刀刃');
   });
 
   it('每一级都至少列出首领大招，不会出现空组', () => {

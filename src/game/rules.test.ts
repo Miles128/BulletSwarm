@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  advanceOmniShot,
   bossHp,
+  bossSkillDamage,
+  bossThreatEase,
   chargeSpawnQuota,
   circleRadiusMul,
   coinGain,
@@ -13,6 +16,7 @@ import {
   enemySize,
   enemySpawnStats,
   enemyTable,
+  firstEventAt,
   forkTargets,
   highThreatRamp,
   highThreatWeight,
@@ -62,6 +66,26 @@ import {
 } from './constants';
 import { ENEMY_BY_ID } from './config';
 import type { EnemyDef, WeaponDef, WeaponLevel } from './types';
+
+describe('低威胁局首领降压', () => {
+  it('威胁 0 时 ×0.75，逐级回收，威胁 3 起恢复原值', () => {
+    expect(bossThreatEase(0)).toBeCloseTo(0.75, 6);
+    const lv1 = bossThreatEase(1);
+    const lv2 = bossThreatEase(2);
+    expect(lv1).toBeGreaterThan(bossThreatEase(0));
+    expect(lv2).toBeGreaterThan(lv1);
+    expect(bossThreatEase(3)).toBe(1);
+    expect(bossThreatEase(10)).toBe(1);
+    // 负等级按 0 处理，不会把首领反向上调
+    expect(bossThreatEase(-2)).toBeCloseTo(0.75, 6);
+  });
+
+  it('技能伤害按降压系数结算，威胁 3 起与原公式一致', () => {
+    const raw = 28 * (1 + (180 / 60) * 0.04);
+    expect(bossSkillDamage(28, 1, 180, 3)).toBe(Math.round(raw));
+    expect(bossSkillDamage(28, 1, 180, 0)).toBe(Math.round(raw * 0.75));
+  });
+});
 
 describe('首领大招弹幕数量', () => {
   it('裂隙 / 幻影弹数按数据值 ×1.2 取整', () => {
@@ -335,31 +359,24 @@ describe('刷怪规则', () => {
     expect(turnToward(3.0, -3.0, 1)).toBeCloseTo(-3.0);
   });
 
-  it('血量按分钟等比累乘，增速与 Boss 完全一致', () => {
+  it('小怪血量按 1.18^分钟 等比累乘，Boss 单独走 1.20', () => {
     const hp = (t: number) => spawnTuning(t).hpScale;
     const step = hp(60) / hp(0);
-    expect(step).toBeGreaterThan(1);
+    expect(step).toBeCloseTo(1.18, 5);
     // 每分钟乘同一个倍率：第 2 / 10 分钟分别是倍率的 2 / 10 次方
     expect(hp(120) / hp(60)).toBeCloseTo(step, 5);
     expect(hp(600) / hp(0)).toBeCloseTo(step ** 10, 5);
-    // 与 Boss 共用同一条增速曲线（Boss 血量取整后允许微小误差）
-    expect(step).toBeCloseTo(bossHp(60) / bossHp(0), 3);
-    expect(hp(600) / hp(0)).toBeCloseTo(bossHp(600) / bossHp(0), 3);
+    // Boss 更肉：同样 10 分钟，Boss 增速（1.20）高于小怪（1.18）
+    expect(bossHp(600) / bossHp(0)).toBeCloseTo(1.2 ** 10, 2);
   });
 
-  it('出怪速度平滑上升且后期收敛，没有翻倍或阶段跳变', () => {
-    // 二次项软饱和：最后一分钟的增量约 3 只，远小于速率本身
-    expect(spawnRate(600) - spawnRate(540)).toBeLessThan(3.5);
-    // 开局基准只有 0.5 只/秒，最初一秒的相对增速略超 1%，之后收敛到 1% 以内
+  it('出怪速度按分钟线性增长，没有阶段跳变', () => {
+    // 线性曲线：每分钟固定 +0.2 只，最后一分钟增量就是 0.2
+    expect(spawnRate(600) - spawnRate(540)).toBeCloseTo(0.2, 6);
+    // 逐秒增幅随速率上升而递减，开局最大约 0.67%，之后一路变小
     let prev = spawnRate(0);
-    for (let t = 1; t <= 120; t += 1) {
+    for (let t = 1; t <= 600; t += 1) {
       const cur = spawnRate(t);
-      expect(cur / prev).toBeLessThan(1.025);
-      prev = cur;
-    }
-    for (let t = 121; t <= 600; t += 1) {
-      const cur = spawnRate(t);
-      // 逐秒增幅始终很小，杜绝 5 分钟 / 7 分钟处的台阶
       expect(cur / prev).toBeLessThan(1.01);
       prev = cur;
     }
@@ -378,20 +395,21 @@ describe('刷怪规则', () => {
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
   });
 
-  it('10 分钟常规刷怪速率约 19.5 只/秒', () => {
-    expect(spawnRate(600)).toBeGreaterThan(19);
-    expect(spawnRate(600)).toBeLessThan(20);
-    // 前 2 分钟几乎不受后期封顶影响：基准 0.5 + 线性 0.6 + 二次项约 0.72
-    expect(spawnRate(120)).toBeGreaterThan(1.75);
-    expect(spawnRate(120)).toBeLessThan(1.95);
+  it('10 分钟常规刷怪速率约 2.5 只/秒', () => {
+    expect(spawnRate(600)).toBeCloseTo(2.5, 6);
+    expect(spawnRate(0)).toBeCloseTo(0.5, 6);
+    // 线性：每分钟 +0.2，2 分钟 0.9 只/秒
+    expect(spawnRate(120)).toBeCloseTo(0.9, 6);
   });
 
-  it('基础刷怪速率为 0.5 只/秒，威胁 0 不加开局补足', () => {
+  it('威胁与生命同倍率放大整条刷怪曲线（开局与增长一起）', () => {
+    // 开局速率 = 基准 0.5 × 敌人生命倍率（1 + 10%×等级）
     expect(spawnRate(0)).toBeCloseTo(0.5, 6);
-    // 威胁开局补足：1 级开局 0.5 + 0.25 = 0.75
-    expect(spawnRate(0, 1)).toBeCloseTo(0.75, 6);
-    // 等级越高开局越快，且 0 级永远是最慢的
-    expect(spawnRate(0, 5)).toBeGreaterThan(spawnRate(0, 1));
+    expect(spawnRate(0, 1)).toBeCloseTo(0.5 * 1.1, 6);
+    expect(spawnRate(0, 20)).toBeCloseTo(0.5 * 3, 6);
+    // 10 分钟整条曲线同倍率：10 级正好是 0 级的 2 倍
+    expect(spawnRate(600, 10)).toBeCloseTo(spawnRate(600, 0) * 2, 6);
+    expect(spawnRate(600, 20)).toBeCloseTo(spawnRate(600, 0) * 3, 6);
   });
 
   it('精英词缀只随威胁等级解锁：0 级必白板，1 级 5%，之后增速递减', () => {
@@ -591,7 +609,7 @@ describe('跨局威胁', () => {
     }
     expect(threatScaling(10).hp).toBeCloseTo(2);
     expect(threatScaling(10).dmg).toBeCloseTo(2);
-    expect(threatScaling(10).spawn).toBeCloseTo(1.5);
+    expect(threatScaling(10).spawn).toBeCloseTo(2);
   });
 
   it('同屏上限基准 500，威胁每级 +4 无硬顶，10 分钟仍受时间曲线限制', () => {
@@ -601,11 +619,20 @@ describe('跨局威胁', () => {
     expect(spawnTuning(1200, 40).cap).toBe(660);
   });
 
-  it('合围与多精英事件数量每级提高 5%', () => {
+  it('合围数量随威胁提高 5%，多精英按威胁每 2 级 +1', () => {
     expect(surroundCount(600, 10)).toBe(Math.round(surroundCount(600, 0) * 1.5));
-    const base = eliteEventCount(600, 0);
-    expect(eliteEventCount(600, 4)).toBe(base + Math.round(base * 0.2));
-    expect(eliteEventCount(600, 100)).toBe(10);
+    // 多精英不再随局内时间成长：威胁 0 固定 2 只，每 2 级 +1，封顶 6
+    expect(eliteEventCount(600, 0)).toBe(2);
+    expect(eliteEventCount(600, 1)).toBe(2);
+    expect(eliteEventCount(600, 4)).toBe(4);
+    expect(eliteEventCount(600, 100)).toBe(6);
+  });
+
+  it('首次事件时间 90 秒起，威胁 20 级降到 30 秒封顶', () => {
+    expect(firstEventAt(0)).toBe(90);
+    expect(firstEventAt(10)).toBe(60);
+    expect(firstEventAt(20)).toBe(30);
+    expect(firstEventAt(100)).toBe(30);
   });
 
   it('局内升级经验需求每级威胁提高 5%', () => {
@@ -691,6 +718,41 @@ describe('武器升级轨', () => {
     expect(resolveWeapon(arcDef, [2]).arc).toBe(120);
     expect(resolveWeapon(arcDef, [3]).arc).toBe(135);
     expect(resolveWeapon(arcDef, [4]).arc).toBe(150);
+  });
+});
+
+describe('机关枪全向弹计数', () => {
+  it('初始与重置时在 [min, max] 内抽取间隔，归零那发为全向弹', () => {
+    expect(advanceOmniShot(undefined, 4, 8, () => 0)).toEqual({ remaining: 3, omni: false });
+    // 抽到上限 8：这一发判定为全向弹并重置为 8 发后
+    expect(advanceOmniShot(1, 4, 8, () => 0.999)).toEqual({ remaining: 8, omni: true });
+    const after = advanceOmniShot(8, 4, 8, () => 0);
+    expect(after).toEqual({ remaining: 7, omni: false });
+  });
+
+  it('固定最小间隔时每 4 发触发一发全向弹', () => {
+    let remaining: number | undefined;
+    const flags: boolean[] = [];
+    for (let i = 0; i < 8; i++) {
+      const step = advanceOmniShot(remaining, 4, 8, () => 0);
+      remaining = step.remaining;
+      flags.push(step.omni);
+    }
+    expect(flags).toEqual([false, false, false, true, false, false, false, true]);
+  });
+
+  it('固定最大间隔时第 8 发才触发全向弹', () => {
+    let remaining: number | undefined;
+    let omniAt = 0;
+    for (let i = 1; i <= 8; i++) {
+      const step = advanceOmniShot(remaining, 4, 8, () => 0.999);
+      remaining = step.remaining;
+      if (step.omni) {
+        omniAt = i;
+        break;
+      }
+    }
+    expect(omniAt).toBe(8);
   });
 });
 
@@ -864,6 +926,7 @@ describe('敌人生成数值推导', () => {
   const base = {
     def: slime,
     elapsed: 0,
+    threat: 0,
     hpMul: 1,
     speedMul: 1,
     playerSpeed: 200,
@@ -892,14 +955,21 @@ describe('敌人生成数值推导', () => {
     expect(s.size).toBe(1.5);
   });
 
-  it('首领：血量走时间成长，追击速度以玩家速度为基准，贴图不再额外放大', () => {
+  it('首领：血量走时间成长并按威胁降压，追击速度以玩家速度为基准，贴图不再额外放大', () => {
     const s = enemySpawnStats({ ...base, kind: 'boss', elite: false, elapsed: 180, speedMul: 1.5 });
-    expect(s.hp).toBe(bossHp(180, 1));
+    expect(s.hp).toBe(Math.round(bossHp(180, 1) * bossThreatEase(0)));
     expect(s.speed).toBe(300);
-    expect(s.dmg).toBe(BOSS_CONTACT_DMG);
+    expect(s.dmg).toBe(Math.max(1, Math.round(BOSS_CONTACT_DMG * bossThreatEase(0))));
     expect(s.xp).toBe(300);
     expect(s.coins).toBe(400);
     expect(s.displayScale).toBe(s.size);
+  });
+
+  it('威胁 3 级起首领恢复原血量与接触伤害', () => {
+    const s = enemySpawnStats({ ...base, kind: 'boss', elite: false, elapsed: 180, threat: 3 });
+    expect(s.hp).toBe(bossHp(180, 1));
+    expect(s.dmg).toBe(BOSS_CONTACT_DMG);
+    expect(bossThreatEase(9)).toBe(1);
   });
 
   it('威胁倍率与事件增益叠乘在普通怪血量上', () => {

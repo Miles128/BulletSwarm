@@ -134,11 +134,20 @@ export const ENEMY_HP_MUL = 1.5;
 
 /** Boss 血量基准（0 分钟） */
 export const BOSS_BASE_HP = BOSS.body.baseHp;
-/** 血量增速：小怪与 Boss 共用，每过 1 分钟等比累乘 22% */
+/** Boss 血量增速：每过 1 分钟等比累乘 20% */
 export const BOSS_HP_PER_MIN = BOSS.body.hpPerMin;
+/** 小怪血量增速：每过 1 分钟等比累乘 18%（与 Boss 分开，Boss 更肉） */
+export const ENEMY_HP_PER_MIN = 1.18;
 /** Boss 技能伤害成长：每多一只 +12%，每过 1 分钟 +4% */
 export const BOSS_SKILL_DMG_PER_BOSS = BOSS.damage.skillPerBoss;
 export const BOSS_SKILL_DMG_PER_MIN = BOSS.damage.skillPerMin;
+/**
+ * 低威胁局首领降压：威胁 0 时首领血量与全部伤害 ×0.75，
+ * 威胁每提升 1 级回收 1/3 的差额，威胁 3 级起恢复原值。
+ * 威胁 0 尚未解锁后续武器，只靠 5 把起手武器打首领，强度需要单独下调。
+ */
+export const BOSS_EASE_FLOOR = 0.75;
+export const BOSS_EASE_THREAT = 3;
 /**
  * Boss 追击速度：远距离 1.4 倍、贴身 1 倍（与玩家同速），中间按距离线性过渡。
  * 阈值按屏幕尺度设定（近 1/4 屏、远约一屏），Boss 一旦离开画面中心就开始提速。
@@ -303,27 +312,31 @@ export const SPAWN_BIAS_SPREAD_START = 0.9;
 export const SPAWN_BIAS_SPREAD_END = 0.55;
 
 /**
- * 出怪速度二次项的软上限：二次项按 1-e^(-x/cap) 收敛。
- * 高阶怪按「一只算多只」占用刷怪预算，10 分钟速率定为约 20 只/秒（更早 10），
- * 之后继续缓慢饱和，不会无限加速。
+ * 刷怪速率按分钟线性增长：开局 0.5 只/秒，每分钟 +0.2 只，
+ * 10 分钟约 2.5 只/秒、20 分钟 4.5 只/秒。
+ * 威胁等级乘数与敌人血量相同（1 + 10%×等级）。
  */
-export const SPAWN_QUAD_SOFT_CAP = 75;
-/** 出怪速度二次项的时间常数：t² / 该值，决定中后期加速的陡度 */
-export const SPAWN_QUAD_DIVISOR = 20000;
+export const SPAWN_LINEAR_PER_MIN = 0.2;
 
 /**
- * 开局刷怪速率：基础 0.5 只/秒，每级威胁直接线性 +0.25 只/秒（不做百分比叠乘）。
- * 同一常量也是速率曲线在 0 分钟的基准项：开局部分按 60 秒半衰期衰减，
- * 10 分钟时回落到原曲线，后期仍走 THREAT_SPAWN_RATE 的乘区。
+ * 开局刷怪速率：基础 0.5 只/秒，再乘威胁的血量倍率（1 + 10%×等级），
+ * 因此威胁 0 的开局速率就是 0.5 只/秒，威胁每级把它抬高 10%。
+ * 高威胁局从第一分钟起出怪就更密，前期压力不再只由时间决定。
  */
 export const SPAWN_EARLY_BASE = 0.5;
-export const SPAWN_EARLY_THREAT_ADD = 0.25;
-export const SPAWN_EARLY_HALF_LIFE = 60;
 
 /** 同屏上限基准：常规刷怪共用，威胁等级在此基础上每级继续抬升 */
 export const ENEMY_CAP_BASE = 500;
 /** 空投补给加入普通事件池的时间（秒），由 rules/spawn.ts 的事件池读取 */
 export const EVENT_SUPPLY_AT = 240;
+
+/**
+ * 首次周期事件的触发时间：威胁 0 为 90 秒，每级提前 3 秒，30 秒封顶。
+ * 即威胁 20 级起固定 0.5 分钟就迎来第一次冲击，高威胁局更早面对事件。
+ */
+export const FIRST_EVENT_AT_BASE = 90;
+export const FIRST_EVENT_AT_STEP = 3;
+export const FIRST_EVENT_AT_FLOOR = 30;
 
 /**
  * 跨局威胁：首级需 2 局，之后每级再多要 0.5 局（2 / 2.5 / 3 … 8→9 级正好 6 局）。
@@ -340,15 +353,12 @@ export const THREAT_POINTS_PER_RUN = 10;
 export const THREAT_XP_PER_POINT = 1000;
 /** 存活满 2 分钟仍未攒够 1000 经验时保底 1 点，避免速死局零进度 */
 export const THREAT_MIN_SECONDS = 120;
-/**
- * 威胁等级对刷怪速度的乘区：每级 +5%，初始速率与整体速率同乘。
- * 门槛公式会同步乘上该倍率，抵消「单局经验变多」带来的加速，保证实际局数符合设计。
- */
-export const THREAT_SPAWN_RATE = 0.05;
 /** 威胁等级对同屏上限的抬升：每级 +4，不设硬顶 */
 export const THREAT_SPAWN_CAP = 4;
 /**
  * 每级威胁：敌人生命与伤害各 +10%，移速保持不变。
+ * 整条刷怪速率曲线复用同一个血量倍率（1 + 10%×等级），开局与增长一起放大，
+ * 刷怪强度与怪物质量同步抬升。
  * 加速会让后期变成「被追着打」，压力应该来自血量与伤害而不是跑不掉。
  * 金币收益不随威胁提高，只保留诅咒与连杀的乘区。
  */

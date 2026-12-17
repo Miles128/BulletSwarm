@@ -11,6 +11,7 @@ describe('createRunState', () => {
     expect(run.xp).toBe(0);
     expect(run.totalXp).toBe(0);
     expect(run.over).toBe(false);
+    expect(run.firstPickDone).toBe(false);
     expect(run.threat).toBe(0);
     expect(run.statStacks.size).toBe(0);
     expect(run.curseStacks.size).toBe(0);

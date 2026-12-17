@@ -64,6 +64,8 @@ const WEAPON_STAT_LABELS: Record<string, string> = {
   pull: '牵引速度',
   vuln: '破甲',
   vulnDur: '破甲(秒)',
+  omniEveryMin: '全向弹间隔下限(发)',
+  omniEveryMax: '全向弹间隔上限(发)',
 };
 
 /** 怪物行为速览：图鉴文案，数值仍以 JSON 数据为准 */

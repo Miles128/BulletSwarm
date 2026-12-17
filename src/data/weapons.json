@@ -87,7 +87,7 @@
     "icon": "环",
     "tag": "持续 · 近身",
     "desc": "刀刃环绕自身，持续切割",
-    "unlockThreat": 0,
+    "unlockThreat": 7,
     "base": { "dmg": 40, "cd": 0.6, "range": 188, "width": 60, "count": 2 },
     "tracks": [
       {
@@ -128,7 +128,7 @@
     "icon": "电",
     "tag": "连锁 · 元素",
     "desc": "闪电命中后跳向附近敌人",
-    "unlockThreat": 2,
+    "unlockThreat": 0,
     "base": { "dmg": 90, "cd": 3.0, "range": 330, "jumps": 3, "jumpRange": 160 },
     "tracks": [
       {
@@ -210,7 +210,7 @@
     "icon": "冰",
     "tag": "控场 · 元素",
     "desc": "周期性冻结周围敌人并造成伤害",
-    "unlockThreat": 0,
+    "unlockThreat": 6,
     "base": { "dmg": 80, "cd": 6, "range": 200, "slow": 0.4, "slowDur": 4 },
     "tracks": [
       {
@@ -251,7 +251,7 @@
     "icon": "镖",
     "tag": "往返 · 物理",
     "desc": "向身后掷出回旋镖，飞出后折返再次切割",
-    "unlockThreat": 1,
+    "unlockThreat": 0,
     "base": { "dmg": 135, "cd": 1.8, "range": 360, "speed": 495, "count": 1, "width": 18 },
     "tracks": [
       {
@@ -292,7 +292,7 @@
     "icon": "雷",
     "tag": "布置 · 爆炸",
     "desc": "在身后布下一颗地雷，其余在周围散开，延迟后爆炸",
-    "unlockThreat": 3,
+    "unlockThreat": 4,
     "base": { "dmg": 140, "cd": 4.6, "range": 120, "count": 1, "aoe": 150, "fuse": 1.25 },
     "tracks": [
       {
@@ -333,7 +333,7 @@
     "icon": "机",
     "tag": "召唤 · 物理",
     "desc": "无人机在身边随机漂移，持续点射最近的敌人",
-    "unlockThreat": 4,
+    "unlockThreat": 1,
     "base": { "dmg": 75, "cd": 1, "range": 360, "speed": 686, "count": 2 },
     "tracks": [
       {
@@ -374,7 +374,7 @@
     "icon": "弹",
     "tag": "追踪 · 单体",
     "desc": "发射缓慢追踪的导弹，咬住最近的敌人",
-    "unlockThreat": 5,
+    "unlockThreat": 2,
     "base": { "dmg": 240, "cd": 2, "range": 504, "speed": 324, "count": 1 },
     "tracks": [
       {
@@ -415,7 +415,7 @@
     "icon": "涡",
     "tag": "持续 · 范围",
     "desc": "在自身周围撕开绞肉漩涡，把范围内的敌人拖向中心持续绞杀",
-    "unlockThreat": 6,
+    "unlockThreat": 8,
     "base": { "dmg": 20, "cd": 3, "range": 160, "dur": 1.2, "tick": 0.2, "pull": 330 },
     "tracks": [
       {
@@ -456,7 +456,7 @@
     "icon": "弩",
     "tag": "狙击 · 单体",
     "desc": "锁定射程内生命最高的敌人射出重弩，弹道会被沿途杂兵挡住",
-    "unlockThreat": 7,
+    "unlockThreat": 3,
     "base": { "dmg": 720, "cd": 4.4, "range": 900, "speed": 1600, "pierce": 0, "vuln": 0, "vulnDur": 4 },
     "tracks": [
       {
@@ -496,9 +496,9 @@
     "name": "机关枪",
     "icon": "枪",
     "tag": "速射 · 半自瞄",
-    "desc": "持续朝身前扫射，自动瞄准前方扇形内最近的敌人，扇区无目标时朝朝向直射",
-    "unlockThreat": 8,
-    "base": { "dmg": 22.5, "cd": 0.4, "range": 450, "speed": 980, "count": 1, "pierce": 0, "arc": 60 },
+    "desc": "持续朝身前扫射，前方 150° 内自动瞄准最近敌人；每 4-8 发有 1 发可全向索敌。扇区无目标时朝朝向直射",
+    "unlockThreat": 5,
+    "base": { "dmg": 22.5, "cd": 0.4, "range": 450, "speed": 980, "count": 1, "pierce": 0, "arc": 150, "omniEveryMin": 4, "omniEveryMax": 8 },
     "tracks": [
       {
         "id": "rapid",

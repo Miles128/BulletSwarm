@@ -111,9 +111,11 @@ import {
   bossEnrageTier,
   bossSkillDamage,
   bossChaseSpeed,
+  bossThreatEase,
   eliteEventCount,
   eventPool,
   eventScaling,
+  firstEventAt,
   huntSpeedMul,
   meteorLeadSeconds,
   phantomRingPoints,
@@ -269,7 +271,7 @@ export class EnemySystem {
   };
   private readonly spawnEnv: SpawnEnv;
 
-  private nextEventAt = 60;
+  private nextEventAt = 0;
   /** 玩家速度追踪：投弹兽按它预判落点 */
   private lastPlayerX = 0;
   private lastPlayerY = 0;
@@ -306,6 +308,7 @@ export class EnemySystem {
       },
       initialCastT: (kind) => this.behaviors[kind].initialCastT?.() ?? 0,
     };
+    this.nextEventAt = firstEventAt(this.host.threatLevel());
   }
 
   /** 重开一局：敌人与弹体回池，Boss / 事件 / 刷怪计时清零 */
@@ -327,7 +330,7 @@ export class EnemySystem {
     this.host.bossWarning('', 0);
     this.boss = null;
     this.bossKills = 0;
-    this.nextEventAt = 60;
+    this.nextEventAt = firstEventAt(this.host.threatLevel());
     this.specialCd.clear();
     this.spawnState.acc = 0;
     this.spawnState.eliteAt = 55;
@@ -492,9 +495,9 @@ export class EnemySystem {
     return terrainCtx(this.host.threatLevel(), def);
   }
 
-  /** Boss 地形大招上下文：随首领序号成长，不吃威胁等级 */
+  /** Boss 地形大招上下文：随首领序号成长，不吃威胁等级，只吃低威胁降压 */
   private bossTerrainCtx(bossNo: number): TerrainContext {
-    return bossTerrainCtx(bossNo);
+    return bossTerrainCtx(bossNo, bossThreatEase(this.host.threatLevel()));
   }
 
   private planSpecialMarks(def: ThreatEventDef, ctx: TerrainContext): EventMark[] {
@@ -701,7 +704,7 @@ export class EnemySystem {
             const dmg =
               e.bossSkill === BS.CHARGE_DASH
                 ? Math.round(this.bossSkillDmg(e, BOSS_CHARGE_DMG) * e.chargePower)
-                : BOSS_CONTACT_DMG;
+                : e.dmg;
             this.host.damagePlayer(dmg);
             e.contactCd = BOSS_CONTACT_CD;
           }
@@ -788,7 +791,7 @@ export class EnemySystem {
     const p = this.host.playerPos();
     const angle = Math.atan2(p.y - e.y, p.x - e.x);
     const speed = bossBoltSpeed(this.host.playerSpeed());
-    this.spawnEnemyProj(e.x, e.y, angle, speed, BOSS_ATK_DMG, 9, 5, 1.2, 0xffd166, true);
+    this.spawnEnemyProj(e.x, e.y, angle, speed, this.bossFlatDmg(BOSS_ATK_DMG), 9, 5, 1.2, 0xffd166, true);
     this.host.fx.ring(e.x, e.y, 30, 0xffd166);
   }
 
@@ -1150,7 +1153,12 @@ export class EnemySystem {
 
   /** Boss 技能伤害统一走成长公式；elapsed 取局内时间，bossNo 区分第几只首领 */
   private bossSkillDmg(e: Enemy, base: number): number {
-    return bossSkillDamage(base, e.bossNo, this.host.elapsed());
+    return bossSkillDamage(base, e.bossNo, this.host.elapsed(), this.host.threatLevel());
+  }
+
+  /** 首领固定伤害（普攻 / 幻影接触）：只吃低威胁降压，不随首领序号与局内时间成长 */
+  private bossFlatDmg(base: number): number {
+    return Math.max(1, Math.round(base * bossThreatEase(this.host.threatLevel())));
   }
 
   private endBossSkill(e: Enemy, cd: number): void {
@@ -1266,7 +1274,7 @@ export class EnemySystem {
     const touch = e.radius + CONTACT_PAD;
     if (d < touch && e.twinContactCd <= 0 && !this.host.playerInvulnerable()) {
       e.twinContactCd = BOSS_CONTACT_CD;
-      this.host.damagePlayer(Math.max(1, Math.round(BOSS_CONTACT_DMG * BOSS_TWIN_CONTACT_MUL)));
+      this.host.damagePlayer(this.bossFlatDmg(BOSS_CONTACT_DMG * BOSS_TWIN_CONTACT_MUL));
       this.host.fx.spark(p.x, p.y, 0xff5d8f, 1, 0.25);
     }
 

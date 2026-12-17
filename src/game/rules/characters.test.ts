@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHARACTER_BY_ID } from '../config';
+import { CHARACTERS, CHARACTER_BY_ID } from '../config';
 import { CD_MUL_FLOOR } from '../constants';
 import type { CharacterDef } from '../types';
 import {
@@ -44,19 +44,31 @@ describe('角色效应分', () => {
     expect(characterScore({ ...BASE, regen: 1 })).toBeCloseTo(5);
   });
 
-  it('霜语：全局增伤 / 减速与冰霜专属的两项代价合成 +15', () => {
-    // +40（伤害）-25（攻速）+40（冰霜间隔）-40（冰霜伤害）
-    expect(characterScore(byId('frostcaller'))).toBeCloseTo(15);
+  it('霜语：全局增伤 / 减速与冰霜专属的两项代价合成 +40', () => {
+    // +60（伤害）-20（攻速）+40（冰霜间隔）-40（冰霜伤害）
+    expect(characterScore(byId('frostcaller'))).toBeCloseTo(40);
   });
 
-  it('镖客的移速与攻速收益刚好抵消受伤代价', () => {
-    expect(characterScore(byId('huntsman'))).toBeCloseTo(0);
+  it('镖客的移速与攻速收益高于受伤代价，效应分 +25', () => {
+    // 移速 +10%（+20）、攻速 +15%（+15）、受伤 +10%（-10）
+    expect(characterScore(byId('huntsman'))).toBeCloseTo(25);
   });
 
-  it('无被动角色效应分为 0，铁卫为 +20', () => {
+  it('无被动角色效应分为 0，铁卫为 +55', () => {
     expect(characterScore(byId('ranger'))).toBeCloseTo(0);
-    // 受伤 -50%（+25）、移速 -5%（-10）、再生 +1（+5）
-    expect(characterScore(byId('guardian'))).toBeCloseTo(20);
+    // 受伤 -70%（+35）、生命 +10%（+10）、再生 +2（+10）
+    expect(characterScore(byId('guardian'))).toBeCloseTo(55);
+  });
+
+  it('解锁威胁等级越高，角色被动效应分整体越强', () => {
+    for (const lo of CHARACTERS) {
+      for (const hi of CHARACTERS) {
+        if (hi.unlockThreat <= lo.unlockThreat) continue;
+        expect(characterScore(hi), `${hi.id}(${hi.unlockThreat}) 应强于 ${lo.id}(${lo.unlockThreat})`).toBeGreaterThan(
+          characterScore(lo)
+        );
+      }
+    }
   });
 });
 

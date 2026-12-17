@@ -24,7 +24,6 @@ import {
   REROLL_COST,
   REROLL_MAX,
   REROLL_STEP,
-  SPAWN_EARLY_BASE,
   REROLL_STEP_LEVELS,
   REVIVE_BASE_COST,
   REVIVE_COST_GROWTH,
@@ -32,7 +31,7 @@ import {
   REVIVE_HEAL,
   REVIVE_IFRAME,
   REVIVE_MAX,
-  SPAWN_EARLY_HALF_LIFE,
+  SPAWN_EARLY_BASE,
   TERRAIN_THREAT_COUNT,
   TERRAIN_THREAT_DMG,
   TERRAIN_THREAT_DMG_MAX,
@@ -184,14 +183,14 @@ export function mechanicSections(threat: number): DocSection[] {
       title: '威胁',
       count: `当前 Lv.${threat}`,
       body: rows(
-        row('敌人强化', `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；刷怪速度 +${pct(ts.spawn)}%。`),
+        row('敌人强化', `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；刷怪速率整条曲线与生命同倍率放大。`),
         row(
           '同屏上限',
           `开局 ${spawnTuning(0, 0).cap} 只，随局内时间平滑抬高；跨局威胁每级把硬顶再 +${THREAT_SPAWN_CAP}（基准 ${ENEMY_CAP_BASE}），两者取较小值。`
         ),
         row(
           '刷怪节奏',
-          `开局约 ${SPAWN_EARLY_BASE} 只/秒，10 分钟约 ${Math.round(spawnRate(600))} 只/秒；威胁的刷怪加成在开局额外补足，随后按 ${SPAWN_EARLY_HALF_LIFE} 秒半衰期衰减回同一条曲线。`
+          `威胁 0 时开局 ${SPAWN_EARLY_BASE} 只/秒、10 分钟约 ${spawnRate(600).toFixed(1)} 只/秒（线性递增）；当前威胁开局约 ${spawnRate(0, threat).toFixed(2)} 只/秒、10 分钟约 ${spawnRate(600, threat).toFixed(1)} 只/秒。`
         ),
         row(
           '刷怪预算',

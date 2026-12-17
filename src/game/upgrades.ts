@@ -32,6 +32,8 @@ export interface UpgradeState {
   threat: number;
   /** 本局已持有的稀有卡叠层：达到叠层上限后移出卡池 */
   rareStacks: ReadonlyMap<string, number>;
+  /** 首次抽卡保底：候选里恰好有一张新武器卡（没有可解锁的新武器时退回普通抽取） */
+  guaranteeNewWeapon?: boolean;
 }
 
 export interface WeightedOption {
@@ -363,9 +365,21 @@ export function drawUpgradeOptions(
   count = OPTION_COUNT
 ): UpgradeOption[] {
   const pool = buildUpgradePool(state);
+  // 首次抽卡：先从新武器里定下一张，再把所有新武器移出卡池，确保恰好一张新武器
+  let guaranteed: UpgradeOption | null = null;
+  if (state.guaranteeNewWeapon) {
+    const newPool = pool.filter((p) => p.opt.kind === 'new');
+    if (newPool.length > 0) {
+      guaranteed = takeWeighted(newPool, roll);
+      for (let i = pool.length - 1; i >= 0; i--) {
+        if (pool[i].opt.kind === 'new') pool.splice(i, 1);
+      }
+    }
+  }
+  const regularCount = guaranteed ? Math.max(0, count - 1) : count;
   const picks: UpgradeOption[] = [];
 
-  for (let k = 0; k < count && pool.length > 0; k++) {
+  for (let k = 0; k < regularCount && pool.length > 0; k++) {
     const pick = takeWeighted(pool, roll);
     picks.push(pick);
     // 一次抽卡最多出现一张稀有卡
@@ -375,7 +389,11 @@ export function drawUpgradeOptions(
       }
     }
   }
-  while (picks.length < count) picks.push(healOption(picks.length));
+  while (picks.length < regularCount) picks.push(healOption(picks.length));
+  if (guaranteed) {
+    const at = Math.min(picks.length, Math.max(0, Math.floor(roll() * (picks.length + 1))));
+    picks.splice(at, 0, guaranteed);
+  }
 
   // 保底：候选里至少一张武器相关卡（新武器或升级轨），否则用池中剩余武器卡替换末位
   if (!picks.some((p) => p.kind === 'weapon' || p.kind === 'new')) {

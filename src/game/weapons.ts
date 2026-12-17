@@ -233,7 +233,7 @@ export class WeaponsSystem implements WeaponsCore {
     missile: (_w, lv) => fireMissile(this, lv),
     vortex: (_w, lv) => fireVortex(this, lv),
     ballista: (_w, lv) => fireBallista(this, lv),
-    machinegun: (_w, lv) => fireMachineGun(this, lv),
+    machinegun: (w, lv) => fireMachineGun(this, w, lv),
     // 持续型武器在 updateWeapons() 内驱动，没有单次开火
     orbit: () => false,
     drone: () => false,

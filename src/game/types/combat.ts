@@ -59,6 +59,10 @@ export interface WeaponLevel {
   vuln?: number;
   /** 破甲持续时间（秒） */
   vulnDur?: number;
+  /** 机关枪：全向索敌弹的间隔发数下限（含当发） */
+  omniEveryMin?: number;
+  /** 机关枪：全向索敌弹的间隔发数上限（含当发） */
+  omniEveryMax?: number;
 }
 
 /** 武器升级轨的单级效果：在基础数值上叠一次乘区或加区 */

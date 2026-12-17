@@ -321,4 +321,6 @@ export interface WeaponState {
   dealt: number;
   /** 本局持有时间（秒）：从获得武器开始累计，用于计算 DPS */
   time: number;
+  /** 机关枪：距离下一发 360° 全向索敌弹还差几发（undefined 表示尚未初始化） */
+  omniIn?: number;
 }

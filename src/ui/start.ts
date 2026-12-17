@@ -82,7 +82,7 @@ export class StartPanel {
         <span class="cicon" style="--h:${CHARACTER_HUE[def.id] ?? 0}deg">${art}</span>
         <span class="cmain">
           <b>${def.name}</b>
-          <i>${locked ? `${need.join(' · ')}解锁` : def.desc}</i>
+          <i>${locked ? `${need.join(' · ')}解锁 · 起手 ${weaponName(def.weapon)}` : `起手 ${weaponName(def.weapon)} · ${def.desc}`}</i>
         </span>
         <span class="ctag">${locked ? '未解锁' : on ? '已选' : ''}</span>
       </button>`;
@@ -207,7 +207,7 @@ export class StartPanel {
                   <div class="sum-row"><span>冷却</span><b id="sum-cd">${curUlt ? fmtTime(ultimateCooldown(cdLevel)) : '—'}</b></div>
                   <div class="sum-row"><span>威胁</span><b class="orange">Lv.${threat} · 生命/伤害 +${pct(
                     ts.hp
-                  )}% · 刷怪 +${pct(ts.spawn)}%</b></div>
+                  )}% · 刷怪速率 +${pct(ts.spawn)}%</b></div>
                   <button class="btn-start" id="btn-start">开始游戏</button>
                   <div class="sum-hint">
                     <span class="hint-kb"><kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 冲刺 · <kbd>R</kbd> 大招</span>

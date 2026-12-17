@@ -120,6 +120,7 @@ function showPick(host: CardsHost, title: string): void {
     (opt) => {
       const cur = host.getRun();
       cur.levelUpOpen = false;
+      cur.firstPickDone = true;
       applyUpgrade(host, opt);
       upgradeBurst(host, opt);
       host.ui.hideOverlay();
@@ -215,6 +216,7 @@ function upgradeState(host: CardsHost): UpgradeState {
     elapsed: run.elapsed,
     threat: run.threat,
     rareStacks: run.rareStacks,
+    guaranteeNewWeapon: !run.firstPickDone,
   };
 }
 

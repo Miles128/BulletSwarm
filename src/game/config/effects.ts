@@ -25,6 +25,8 @@ const LEVEL_NUMERIC_KEYS = [
   'pull',
   'vuln',
   'vulnDur',
+  'omniEveryMin',
+  'omniEveryMax',
 ] as const;
 
 /** 升级轨与进化效果里的数值字段（同一套词汇，武器升级与满级特效共用） */
