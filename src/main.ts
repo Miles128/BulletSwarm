@@ -42,6 +42,8 @@ const boot = (): void => {
     render: {
       antialias: true,
       pixelArt: false,
+      // 优先使用独立显卡 / 高性能 GPU，避免双显卡设备落到集显
+      powerPreference: 'high-performance',
     },
     scene: [BootScene, GameScene],
     callbacks: {
@@ -60,6 +62,11 @@ const boot = (): void => {
 
   // 便于自动化测试读取场景内部状态（调试用，不影响游戏逻辑）
   (window as unknown as { game: Phaser.Game }).game = game;
+
+  // 生产环境注册 Service Worker：静态资源缓存优先，二次打开更快、可离线
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    void navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
 };
 
 if (typeof document.fonts?.load === 'function') {

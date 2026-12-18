@@ -262,6 +262,8 @@ export class EnemySystem {
   readonly zaps: { x1: number; y1: number; x2: number; y2: number; t: number }[] = [];
   /** 地形事件模块的运行时依赖：共享危险区 / 波次数组，避免每帧新建上下文 */
   private readonly terrainEnv: TerrainEnv;
+  /** 预警层 / 血条重绘节拍：Graphics 每帧重建几何开销大，隔帧重绘（约 30Hz）即可 */
+  private drawParity = 0;
   /** 刷怪节奏状态（重开时整体复位）与注入上下文 */
   private readonly spawnState: SpawnState = {
     acc: 0,
@@ -385,8 +387,12 @@ export class EnemySystem {
     this.updateEvents(dt);
     this.updateBossEffects(dt);
     this.updateEnemies(dt);
-    this.drawTelegraphs();
-    this.drawEnemyBars();
+    // 预警与血条是纯表现层，隔帧重绘即可；命中与碰撞仍按每帧逻辑结算
+    this.drawParity ^= 1;
+    if (this.drawParity === 0) {
+      this.drawTelegraphs();
+      this.drawEnemyBars();
+    }
     this.rebuildHash();
   }
 

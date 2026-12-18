@@ -178,7 +178,8 @@ body {
   display: block;
   height: 100%;
   width: 100%;
-  transition: width 0.12s linear;
+  transform-origin: left center;
+  transition: transform 0.12s linear;
 }
 
 .xp i {
@@ -187,7 +188,7 @@ body {
 
 .hp i {
   background: var(--hp);
-  transition: width 0.18s ease-out;
+  transition: transform 0.18s ease-out;
 }
 
 .hp span {

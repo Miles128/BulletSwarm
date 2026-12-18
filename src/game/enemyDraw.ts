@@ -70,7 +70,7 @@ export function drawTelegraphs(
   const pulse = 0.45 + 0.4 * Math.sin(now * 0.012);
   drawBossTelegraphs(g, now, pulse, enemies, playerPos, playerSpeed);
   drawAffixTelegraphs(g, now, pulse, view, enemies, playerPos);
-  drawEnemyAuras(g, pulse, enemies);
+  drawEnemyAuras(g, pulse, view, enemies);
   drawZaps(g, zaps);
   drawWindupIcons(g, now, view, enemies);
   drawHazardTelegraphs(g, pulse, hazards);
@@ -157,11 +157,15 @@ function drawMechanicIcon(g: Phaser.GameObjects.Graphics, kind: EnemyKind, cx: n
 function drawEnemyAuras(
   g: Phaser.GameObjects.Graphics,
   pulse: number,
+  view: Phaser.Geom.Rectangle,
   enemies: readonly Enemy[]
 ): void {
   if (!FLAME_AURA) return;
   for (const e of enemies) {
     if (e.kind !== 'flame') continue;
+    if (e.x < view.x - 80 || e.x > view.right + 80 || e.y < view.y - 80 || e.y > view.bottom + 80) {
+      continue;
+    }
     const r = e.radius;
     // Graphics 没有渐变，用三层不同半径的半透明圆叠出由内到外的光晕
     g.fillStyle(0xff7a33, 0.14 + 0.1 * pulse).fillCircle(e.x, e.y, r * 2.1);

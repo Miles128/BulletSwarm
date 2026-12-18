@@ -13,12 +13,20 @@ export class SpatialHash<T extends HasPos> {
   private map = new Map<number, T[]>();
   /** 本次查询已访问的桶：哈希存在碰撞，同一数组可能被查到多次 */
   private visited = new Set<number>();
+  /** 复用的桶数组：每帧 clear 时回收，避免重建哈希反复分配数组触发 GC */
+  private readonly buckets: T[][] = [];
+  /** 空闲桶上限：防止极端分散后的容量永久驻留 */
+  private static readonly MAX_FREE_BUCKETS = 512;
 
   constructor(cell: number) {
     this.cell = cell;
   }
 
   clear(): void {
+    for (const arr of this.map.values()) {
+      arr.length = 0;
+      if (this.buckets.length < SpatialHash.MAX_FREE_BUCKETS) this.buckets.push(arr);
+    }
     this.map.clear();
   }
 
@@ -30,7 +38,7 @@ export class SpatialHash<T extends HasPos> {
     const k = this.key(Math.floor(item.x / this.cell), Math.floor(item.y / this.cell));
     let arr = this.map.get(k);
     if (!arr) {
-      arr = [];
+      arr = this.buckets.pop() ?? [];
       this.map.set(k, arr);
     }
     arr.push(item);

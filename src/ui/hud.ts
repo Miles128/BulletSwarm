@@ -37,6 +37,30 @@ export class Hud {
   /** 武器 / 属性面板的内容签名，未变化时跳过 DOM 重建 */
   private weaponSig = '';
   private statSig = '';
+  // 逐字段缓存：刷新频率 12.5Hz，值没变就不写 DOM，避免无意义的样式重算
+  private lvlText = '';
+  private hpText = '';
+  private hpPct = -1;
+  private xpPct = -1;
+  private timerText = '';
+  private killsText = '';
+  private coinsText = '';
+  private dpsText = '';
+  private lastLowHp = 0;
+  private dashElText = '';
+  private dashElClass = '';
+  private dashCdText = '';
+  private dashBtnClass = '';
+  private comboText = '';
+  private comboClass = 'combo';
+  private bossHidden = true;
+  private bossName = '';
+  private bossPct = -1;
+  private ultHidden = true;
+  private ultIco = '';
+  private ultCd = '';
+  private ultReady = false;
+  private ultAria = '';
 
   constructor(private readonly dom: UiDom) {}
 
@@ -58,19 +82,57 @@ export class Hud {
   }
 
   setLowHp(v: number): void {
-    this.dom.lowhp.style.opacity = String(Math.min(0.6, Math.max(0, v) * 0.6));
+    const opacity = Math.min(0.6, Math.max(0, v) * 0.6);
+    if (Math.abs(opacity - this.lastLowHp) < 0.001) return;
+    this.lastLowHp = opacity;
+    this.dom.lowhp.style.opacity = String(opacity);
   }
 
   update(s: HudState): void {
     const dom = this.dom;
-    dom.lvl.textContent = `Lv.${s.level}`;
-    dom.hpfill.style.width = `${Math.max(0, Math.min(100, (s.hp / s.maxHp) * 100))}%`;
-    dom.hptext.textContent = `${Math.max(0, Math.ceil(s.hp))} / ${s.maxHp}`;
-    dom.xpfill.style.width = `${Math.max(0, Math.min(100, (s.xp / s.xpNext) * 100))}%`;
-    dom.timer.textContent = fmtTime(s.time);
-    dom.kills.textContent = String(s.kills);
-    dom.coins.textContent = String(s.coins);
-    dom.dpsEl.textContent = fmtRate(s.dps);
+
+    const lvl = `Lv.${s.level}`;
+    if (lvl !== this.lvlText) {
+      this.lvlText = lvl;
+      dom.lvl.textContent = lvl;
+    }
+    // 进度条用 transform: scaleX，只走合成层不触发布局
+    const hpRatio = Math.max(0, Math.min(1, s.hp / s.maxHp));
+    const hpPct = Math.round(hpRatio * 1000) / 1000;
+    if (hpPct !== this.hpPct) {
+      this.hpPct = hpPct;
+      dom.hpfill.style.transform = `scaleX(${hpPct})`;
+    }
+    const hpText = `${Math.max(0, Math.ceil(s.hp))} / ${s.maxHp}`;
+    if (hpText !== this.hpText) {
+      this.hpText = hpText;
+      dom.hptext.textContent = hpText;
+    }
+    const xpPct = Math.round(Math.max(0, Math.min(1, s.xp / s.xpNext)) * 1000) / 1000;
+    if (xpPct !== this.xpPct) {
+      this.xpPct = xpPct;
+      dom.xpfill.style.transform = `scaleX(${xpPct})`;
+    }
+    const timerText = fmtTime(s.time);
+    if (timerText !== this.timerText) {
+      this.timerText = timerText;
+      dom.timer.textContent = timerText;
+    }
+    const killsText = String(s.kills);
+    if (killsText !== this.killsText) {
+      this.killsText = killsText;
+      dom.kills.textContent = killsText;
+    }
+    const coinsText = String(s.coins);
+    if (coinsText !== this.coinsText) {
+      this.coinsText = coinsText;
+      dom.coins.textContent = coinsText;
+    }
+    const dpsText = fmtRate(s.dps);
+    if (dpsText !== this.dpsText) {
+      this.dpsText = dpsText;
+      dom.dpsEl.textContent = dpsText;
+    }
 
     const sig = s.weapons.map((w) => `${w.icon}${w.name}${w.tracks.join(',')}`).join('|');
     if (sig !== this.weaponSig) {
@@ -104,40 +166,86 @@ export class Hud {
 
     // 冲刺键只画图标，读秒与剩余次数放到图标下方的小字
     const charge = s.dashCharges > 1 ? `×${s.dashCharges}` : '';
+    let dashElText: string;
+    let dashElClass: string;
+    let dashCdText: string;
+    let dashBtnClass: string;
     if (s.dashCd > 0) {
-      dom.dashEl.textContent = `冲刺 ${s.dashCd.toFixed(1)}s${charge}`;
-      dom.dashEl.className = '';
-      dom.dashCd.textContent = `${s.dashCd.toFixed(1)}s${charge}`;
-      dom.dashBtn.className = 'dash-btn';
+      dashElText = `冲刺 ${s.dashCd.toFixed(1)}s${charge}`;
+      dashElClass = '';
+      dashCdText = `${s.dashCd.toFixed(1)}s${charge}`;
+      dashBtnClass = 'dash-btn';
     } else {
-      dom.dashEl.textContent = `冲刺 就绪${charge}`;
-      dom.dashEl.className = 'ready';
-      dom.dashCd.textContent = charge;
-      dom.dashBtn.className = 'dash-btn ready';
+      dashElText = `冲刺 就绪${charge}`;
+      dashElClass = 'ready';
+      dashCdText = charge;
+      dashBtnClass = 'dash-btn ready';
+    }
+    if (dashElText !== this.dashElText) {
+      this.dashElText = dashElText;
+      dom.dashEl.textContent = dashElText;
+    }
+    if (dashElClass !== this.dashElClass) {
+      this.dashElClass = dashElClass;
+      dom.dashEl.className = dashElClass;
+    }
+    if (dashCdText !== this.dashCdText) {
+      this.dashCdText = dashCdText;
+      dom.dashCd.textContent = dashCdText;
+    }
+    if (dashBtnClass !== this.dashBtnClass) {
+      this.dashBtnClass = dashBtnClass;
+      dom.dashBtn.className = dashBtnClass;
     }
 
     // 连杀：按档位变色
+    let comboText: string;
+    let comboClass: string;
     if (s.combo >= 2) {
-      dom.comboEl.textContent = `连杀 x${s.combo}`;
+      comboText = `连杀 x${s.combo}`;
       const tier =
         s.combo >= 100 ? 'c4' : s.combo >= 50 ? 'c3' : s.combo >= 25 ? 'c2' : s.combo >= 10 ? 'c1' : '';
-      dom.comboEl.className = `combo show ${tier}`;
+      comboClass = `combo show ${tier}`;
     } else {
-      dom.comboEl.textContent = '';
-      dom.comboEl.className = 'combo';
+      comboText = '';
+      comboClass = 'combo';
+    }
+    if (comboText !== this.comboText) {
+      this.comboText = comboText;
+      dom.comboEl.textContent = comboText;
+    }
+    if (comboClass !== this.comboClass) {
+      this.comboClass = comboClass;
+      dom.comboEl.className = comboClass;
     }
 
     // Boss 血条
     if (s.boss) {
-      dom.bossbar.classList.remove('hidden');
-      dom.bossname.textContent = s.boss.name;
-      dom.bossfill.style.width = `${Math.max(0, Math.min(100, (s.boss.hp / s.boss.maxHp) * 100))}%`;
-    } else {
+      if (this.bossHidden) {
+        this.bossHidden = false;
+        dom.bossbar.classList.remove('hidden');
+      }
+      if (s.boss.name !== this.bossName) {
+        this.bossName = s.boss.name;
+        dom.bossname.textContent = s.boss.name;
+      }
+      const bossPct =
+        Math.round(Math.max(0, Math.min(1, s.boss.hp / s.boss.maxHp)) * 1000) / 1000;
+      if (bossPct !== this.bossPct) {
+        this.bossPct = bossPct;
+        dom.bossfill.style.transform = `scaleX(${bossPct})`;
+      }
+    } else if (!this.bossHidden) {
+      this.bossHidden = true;
       dom.bossbar.classList.add('hidden');
     }
 
     // 大招键同样只画图标：图标是大招的首字，就绪时发光，读秒写在小字里
     if (s.ultimate) {
+      if (this.ultHidden) {
+        this.ultHidden = false;
+        dom.ultBtn.classList.remove('hidden');
+      }
       const active = s.ultimate.active > 0;
       const ready = s.ultimate.cd <= 0;
       const suffix = active
@@ -145,12 +253,26 @@ export class Hud {
         : ready
           ? ''
           : `${Math.ceil(s.ultimate.cd)}s`;
-      dom.ultBtn.classList.remove('hidden');
-      dom.ultIco.textContent = s.ultimate.icon;
-      dom.ultCd.textContent = suffix;
-      dom.ultBtn.setAttribute('aria-label', `大招 ${s.ultimate.name}`);
-      dom.ultBtn.classList.toggle('ready', ready && !active);
-    } else {
+      if (s.ultimate.icon !== this.ultIco) {
+        this.ultIco = s.ultimate.icon;
+        dom.ultIco.textContent = s.ultimate.icon;
+      }
+      if (suffix !== this.ultCd) {
+        this.ultCd = suffix;
+        dom.ultCd.textContent = suffix;
+      }
+      const aria = `大招 ${s.ultimate.name}`;
+      if (aria !== this.ultAria) {
+        this.ultAria = aria;
+        dom.ultBtn.setAttribute('aria-label', aria);
+      }
+      const isReady = ready && !active;
+      if (isReady !== this.ultReady) {
+        this.ultReady = isReady;
+        dom.ultBtn.classList.toggle('ready', isReady);
+      }
+    } else if (!this.ultHidden) {
+      this.ultHidden = true;
       dom.ultBtn.classList.add('hidden');
     }
   }

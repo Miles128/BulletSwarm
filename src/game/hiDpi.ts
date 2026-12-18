@@ -10,22 +10,11 @@
 import type Phaser from 'phaser';
 
 /**
- * 像素比上限 3：iPhone 这类 DPR 3 的机型直接按物理像素 1:1 渲染，
- * 后备缓冲不再被合成器二次放大，线条与光效的锐度提升最明显。
+ * 像素比上限 2：iPhone DPR 3 全开是 9 倍像素，封到 2 既明显变清晰又能稳住弹幕帧率。
+ * 注意：运行时不再动态修改后备缓冲尺寸——iOS Safari 上运行中重设 canvas 物理尺寸
+ * 会造成画面与触控坐标错位，像素比只在启动 / 尺寸刷新时按这个上限固定下来。
  */
-export const MAX_PIXEL_RATIO = 3;
-
-/** 帧率兜底阈值：每秒采样低于该帧数就认为当前像素比撑不住 */
-export const FPS_FLOOR = 48;
-
-/** 每次降档步长 */
-export const RATIO_DOWNSTEP = 0.5;
-
-/** 自动降档下限：低于 1.5 就和普通分辨率没区别，不必再降 */
-export const MIN_PIXEL_RATIO = 1.5;
-
-/** 连续多少次低帧采样才真正降档，避开启动 / 切场景 / 事件轰炸造成的瞬时卡顿 */
-export const DEGRADE_STRIKES = 3;
+export const MAX_PIXEL_RATIO = 2;
 
 /** 实际生效的渲染像素比：非法值 / 低于 1 一律按 1 处理 */
 export function targetPixelRatio(raw: number): number {
@@ -48,16 +37,6 @@ export function backingSize(
 /** 当前设备的渲染像素比，供画布内文字纹理对齐（DOM 不走这里） */
 export function renderPixelRatio(): number {
   return targetPixelRatio(typeof window === 'undefined' ? 1 : window.devicePixelRatio);
-}
-
-/**
- * 帧率兜底：低帧时把像素比按步长下调一档，到下限为止；
- * 帧率正常（或还没采到有效值）时原样返回。
- */
-export function degradePixelRatio(current: number, fps: number): number {
-  if (!Number.isFinite(fps) || fps <= 0 || fps >= FPS_FLOOR) return current;
-  if (current <= MIN_PIXEL_RATIO) return current;
-  return Math.max(MIN_PIXEL_RATIO, current - RATIO_DOWNSTEP);
 }
 
 /** 让画布按设备像素比渲染；每次尺寸变化后重新覆盖一次后备缓冲 */
@@ -121,31 +100,4 @@ export function enableHiDpi(game: Phaser.Game): void {
   // iOS 切后台回来可能丢失 WebGL 上下文，恢复后 Phaser 会按 CSS 尺寸重建，需要再覆盖一次
   renderer.on('restorewebgl', apply);
   apply();
-
-  // 帧率兜底：低端机扛不住原生像素时逐档下调，牺牲一点清晰度保住弹幕帧率。
-  // 前两秒跳过，避开启动与主题贴图生成造成的瞬时低帧。
-  let warmup = 2;
-  let strikes = 0;
-  const timer = window.setInterval(() => {
-    if (warmup > 0) {
-      warmup -= 1;
-      return;
-    }
-    // 切后台时 rAF 停摆，actualFps 会失真，采样直接作废
-    if (document.visibilityState !== 'visible') {
-      strikes = 0;
-      return;
-    }
-    const next = degradePixelRatio(ratio, game.loop.actualFps);
-    if (next === ratio) {
-      strikes = 0;
-      return;
-    }
-    strikes += 1;
-    if (strikes < DEGRADE_STRIKES) return;
-    strikes = 0;
-    ratio = next;
-    apply();
-  }, 1000);
-  game.events.once('destroy', () => window.clearInterval(timer));
 }

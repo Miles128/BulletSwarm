@@ -47,4 +47,14 @@ describe('SpatialHash', () => {
     hash.clear();
     expect(idsNear(hash, 0, 0, 100)).toEqual([]);
   });
+
+  it('反复 clear 复用桶数组且不会残留旧数据', () => {
+    const hash = new SpatialHash<P>(64);
+    for (let frame = 0; frame < 5; frame++) {
+      hash.insert(point(frame + 1, frame * 10, frame * 10));
+      expect(idsNear(hash, frame * 10, frame * 10, 10)).toEqual([frame + 1]);
+      hash.clear();
+      expect(idsNear(hash, frame * 10, frame * 10, 10)).toEqual([]);
+    }
+  });
 });
