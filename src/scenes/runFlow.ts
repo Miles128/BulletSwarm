@@ -201,7 +201,7 @@ export function endRun(host: RunFlowHost): void {
   sfx.play('defeat');
   // 金币复活：本局还有次数就先询问；用尽或放弃后才进入结算
   if (run.reviveCount < REVIVE_MAX) {
-    askRevive(host, reviveCost(run.elapsed, run.reviveCount));
+    askRevive(host, reviveCost(run.elapsed, run.reviveCount, run.threat));
     return;
   }
   finishRun(host, false);

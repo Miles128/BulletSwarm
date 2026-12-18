@@ -433,11 +433,10 @@ export const ELITE_AFFIX_CAP = 0.6;
 export const UNDYING_HEAL = 0.35;
 
 /**
- * 金币复活：基础价 100，每存活 1 分钟 +90；每次复活价格 ×1.8，单局最多 3 次。
- * 价格锚定存活时间而非等级，玩家在死亡面板上就能直接读懂「越往后越贵」。
+ * 金币复活：按该时间点预估累计金币的 30% 计费（预估见 rules/forecast.ts），
+ * 每次复活再 ×1.8，单局最多 3 次；预估曲线本身随跨局威胁等级成长。
  */
-export const REVIVE_BASE_COST = 100;
-export const REVIVE_COST_PER_MIN = 90;
+export const REVIVE_COST_RATIO = 0.3;
 export const REVIVE_COST_GROWTH = 1.8;
 export const REVIVE_MAX = 3;
 /** 复活后回复最大生命的比例 */

@@ -17,6 +17,7 @@ import {
   enemySpawnStats,
   enemyTable,
   firstEventAt,
+  forecastCoins,
   forkTargets,
   highThreatRamp,
   highThreatWeight,
@@ -35,6 +36,7 @@ import {
   orbitRadiusMul,
   phantomRingPoints,
   resolveWeapon,
+  reviveCost,
   rollDamage,
   sampleSpawnAngle,
   slotCostOf,
@@ -1021,5 +1023,24 @@ describe('Boss 后期技能几何', () => {
     // 首领与玩家几乎重合时兜底为最小距离，避免负距离
     const same = twinSpawnPoint(10, 10, 10, 10, 0, 0);
     expect(Math.hypot(same.x - 10, same.y - 10)).toBeCloseTo(320);
+  });
+});
+
+describe('金币复活价格', () => {
+  it('按该时间点预估累计金币的 30% 计费，再乘复活次数增长并取整到 10', () => {
+    expect(reviveCost(0, 0)).toBe(10);
+    const expected = forecastCoins(300, 0);
+    expect(expected).toBeGreaterThan(1000);
+    expect(reviveCost(300, 0)).toBe(Math.ceil((expected * 0.3) / 10) * 10);
+    expect(reviveCost(300, 1)).toBe(Math.ceil((expected * 0.3 * 1.8) / 10) * 10);
+  });
+
+  it('预估金币与复活费用随威胁等级提高', () => {
+    const base = forecastCoins(600, 0);
+    const high = forecastCoins(600, 10);
+    expect(base).toBeGreaterThan(4000);
+    expect(high).toBeGreaterThan(base);
+    expect(reviveCost(600, 0, 10)).toBeGreaterThan(reviveCost(600, 0, 0));
+    expect(reviveCost(600, 0, 3)).toBeGreaterThan(reviveCost(600, 0, 0));
   });
 });

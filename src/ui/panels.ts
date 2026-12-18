@@ -1,6 +1,7 @@
 import type { UpgradeOption } from '../game/types';
 import type { BalanceAdvice, WeaponDps } from '../game/balance';
 import { threatProgress } from '../game/rules';
+import { REVIVE_COST_RATIO } from '../game/constants';
 import type { ThreatUnlockGroup } from '../game/threatUnlocks';
 import { sfx } from '../audio/sfx';
 import { balanceAdviceHtml, killRateHtml, weaponDamageHtml } from './analysis';
@@ -259,7 +260,9 @@ export class Panels {
           <button class="btn" id="btn-revive" ${afford ? '' : 'disabled'}>花 ${s.cost} 金币复活</button>
           <button class="btn ghost" id="btn-giveup">结束本局</button>
         </div>
-        <div class="hint">复活价格随存活时间与复活次数上涨 · 每局最多 ${s.max} 次</div>
+        <div class="hint">复活费用约为该时间点预估累计金币的 ${Math.round(
+          REVIVE_COST_RATIO * 100
+        )}%（随威胁等级成长），每次复活再贵 80% · 每局最多 ${s.max} 次</div>
       </div>`;
     const reviveBtn = document.getElementById('btn-revive') as HTMLButtonElement;
     reviveBtn.onclick = () => {

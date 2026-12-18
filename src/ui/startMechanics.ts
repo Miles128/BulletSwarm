@@ -25,9 +25,8 @@ import {
   REROLL_MAX,
   REROLL_STEP,
   REROLL_STEP_LEVELS,
-  REVIVE_BASE_COST,
   REVIVE_COST_GROWTH,
-  REVIVE_COST_PER_MIN,
+  REVIVE_COST_RATIO,
   REVIVE_HEAL,
   REVIVE_IFRAME,
   REVIVE_MAX,
@@ -168,7 +167,9 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '复活',
-          `阵亡后可花本局金币复活，最多 ${REVIVE_MAX} 次；${REVIVE_BASE_COST} 金币起，每存活 1 分钟 +${REVIVE_COST_PER_MIN}，每次再 ×${REVIVE_COST_GROWTH}，回复 ${p(
+          `阵亡后可花本局金币复活，最多 ${REVIVE_MAX} 次；费用按该时间点预估累计金币的 ${p(
+            REVIVE_COST_RATIO
+          )} 计算，随威胁等级提高，每次复活再 ×${REVIVE_COST_GROWTH}；回复 ${p(
             REVIVE_HEAL
           )}% 生命并无敌 ${REVIVE_IFRAME} 秒。`
         ),

@@ -1,6 +1,7 @@
 
 
-import { CURSE_REGEN_INTERVAL, ELITE_AFFIX_CAP, ELITE_AFFIX_FIRST, LEVEL_UP_HP_GAIN, REROLL_COST, REROLL_MAX, REROLL_STEP, REROLL_STEP_LEVELS, REVIVE_BASE_COST, REVIVE_COST_GROWTH, REVIVE_COST_PER_MIN, THREAT_COIN, THREAT_DMG, THREAT_HP, THREAT_MIN_SECONDS, THREAT_POINTS_PER_RUN, THREAT_RUNS_BASE, THREAT_RUNS_STEP, THREAT_SPEED, THREAT_XP_COST, THREAT_XP_PER_POINT, ULT_CD_BASE, ULT_CD_FLOOR, ULT_CD_STEP, ULT_SANCTUARY_REGEN_RATIO, ULT_SMITE_GROWTH_PER_MIN, XP_COST_COEF, XP_COST_OFFSET, XP_COST_POW } from '../constants';
+import { CURSE_REGEN_INTERVAL, ELITE_AFFIX_CAP, ELITE_AFFIX_FIRST, LEVEL_UP_HP_GAIN, REROLL_COST, REROLL_MAX, REROLL_STEP, REROLL_STEP_LEVELS, REVIVE_COST_GROWTH, REVIVE_COST_RATIO, THREAT_COIN, THREAT_DMG, THREAT_HP, THREAT_MIN_SECONDS, THREAT_POINTS_PER_RUN, THREAT_RUNS_BASE, THREAT_RUNS_STEP, THREAT_SPEED, THREAT_XP_COST, THREAT_XP_PER_POINT, ULT_CD_BASE, ULT_CD_FLOOR, ULT_CD_STEP, ULT_SANCTUARY_REGEN_RATIO, ULT_SMITE_GROWTH_PER_MIN, XP_COST_COEF, XP_COST_OFFSET, XP_COST_POW } from '../constants';
+import { forecastCoins } from './forecast';
 
 
 /**
@@ -87,13 +88,13 @@ export function startCardDraws(level: number, roll: number): number {
 }
 
 /**
- * 金币复活价格：基础价随存活分钟数线性上涨，每次复活再乘 1.8，
- * 最后向上取整到 10 金币，方便玩家快速读数。
+ * 金币复活价格：按该时间点预估累计金币的 30% 计费（预估随威胁等级成长），
+ * 每次复活再乘 1.8，最后向上取整到 10 金币，方便玩家快速读数。
  */
-export function reviveCost(elapsed: number, used: number): number {
-  const minutes = Math.floor(Math.max(0, elapsed) / 60);
-  const base = REVIVE_BASE_COST + REVIVE_COST_PER_MIN * minutes;
-  return Math.ceil((base * REVIVE_COST_GROWTH ** Math.max(0, used)) / 10) * 10;
+export function reviveCost(elapsed: number, used: number, threat = 0): number {
+  const expected = forecastCoins(elapsed, threat);
+  const raw = expected * REVIVE_COST_RATIO * REVIVE_COST_GROWTH ** Math.max(0, used);
+  return Math.max(10, Math.ceil(raw / 10) * 10);
 }
 
 /** 大招冷却：180 秒起，每级 -10 秒，最低 60 秒（12 级封顶） */
