@@ -184,7 +184,7 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '刷怪节奏',
-          `开局约 1 只/秒，10 分钟约 ${Math.round(spawnRate(600))} 只/秒；威胁的刷怪加成在开局额外补足，随后按 ${SPAWN_EARLY_HALF_LIFE} 秒半衰期衰减回同一条曲线。`
+          `开局约 ${spawnRate(0).toFixed(2)} 只/秒，10 分钟约 ${Math.round(spawnRate(600))} 只/秒；威胁的刷怪加成在开局额外补足，随后按 ${SPAWN_EARLY_HALF_LIFE} 秒半衰期衰减回同一条曲线。`
         ),
         row(
           '刷怪预算',

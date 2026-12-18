@@ -340,14 +340,23 @@ describe('刷怪规则', () => {
     expect(hp(600) / hp(0)).toBeCloseTo(bossHp(600) / bossHp(0), 3);
   });
 
+  it('开局刷怪速率压到原曲线的 75%，10 分钟回到原速率', () => {
+    // 开局目标 1×(1+0.25×等级) 只/秒，整体乘 0.75
+    expect(spawnRate(0)).toBeCloseTo(0.75, 5);
+    expect(spawnRate(0, 4)).toBeCloseTo(1.5, 5);
+    // 开局补足项按半衰期衰减，10 分钟后不再影响速率
+    expect(spawnRate(600)).toBeGreaterThan(19.5);
+    expect(spawnRate(600)).toBeLessThan(20.5);
+  });
+
   it('出怪速度平滑上升且后期收敛，没有翻倍或阶段跳变', () => {
     // 二次项软饱和：最后一分钟的增量约 3 只，远小于速率本身
     expect(spawnRate(600) - spawnRate(540)).toBeLessThan(3.5);
     let prev = spawnRate(0);
     for (let t = 1; t <= 600; t += 1) {
       const cur = spawnRate(t);
-      // 逐秒增幅始终很小，杜绝 5 分钟 / 7 分钟处的台阶
-      expect(cur / prev).toBeLessThan(1.01);
+      // 逐秒增幅始终很小，杜绝 5 分钟 / 7 分钟处的台阶（开局补足项归零时会多约 1% 的爬升）
+      expect(cur / prev).toBeLessThan(1.02);
       prev = cur;
     }
     expect(spawnTuning(600).interval).toBeGreaterThan(0);

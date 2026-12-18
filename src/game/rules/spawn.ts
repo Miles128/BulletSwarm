@@ -2,7 +2,7 @@ import { ENEMIES } from '../config';
 import { EVENT_TUNING } from '../eventTuning';
 import type { EnemyDef, EnemyKindId, EventKindId } from '../types';
 import { bossHp } from './boss';
-import { BOSS_CONTACT_DMG, BOSS_HP_PER_MIN, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, SPAWN_EARLY_BASE, SPAWN_EARLY_HALF_LIFE, SPAWN_EARLY_THREAT_ADD, SPAWN_QUAD_DIVISOR, SPAWN_QUAD_SOFT_CAP, THREAT_SPAWN_CAP, THREAT_SPAWN_RATE } from '../constants';
+import { BOSS_CONTACT_DMG, BOSS_HP_PER_MIN, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, SPAWN_EARLY_BASE, SPAWN_EARLY_HALF_LIFE, SPAWN_EARLY_SCALE, SPAWN_EARLY_THREAT_ADD, SPAWN_QUAD_DIVISOR, SPAWN_QUAD_SOFT_CAP, THREAT_SPAWN_CAP, THREAT_SPAWN_RATE } from '../constants';
 
 
 /**
@@ -129,8 +129,8 @@ export interface SpawnTuning {
  * 每秒刷怪数量：前段接近线性、后段缓慢饱和。
  * 二次项按 1-e^(-x/软上限) 收敛，10 分钟约 20 只/秒（更早 10、原始二次曲线 19）。
  * 威胁等级叠加一个全局乘区，同时放大开局与后期速率。
- * 开局速率单独按「1 + 0.25×等级」线性计算：全局乘区已贡献一部分，剩余部分作为开局补足项，
- * 按 60 秒半衰期衰减，10 分钟速率仍回到原曲线的 ×(1+0.05×等级)。
+ * 开局目标按「(1 + 0.25×等级) × SPAWN_EARLY_SCALE」线性计算：全局乘区已贡献一部分，
+ * 剩余部分作为开局补足项，按 60 秒半衰期衰减，10 分钟速率仍回到原曲线的 ×(1+0.05×等级)。
  */
 export function spawnRate(elapsed: number, threat = 0): number {
   const t = Math.max(0, elapsed);
@@ -140,8 +140,9 @@ export function spawnRate(elapsed: number, threat = 0): number {
   const base = 1 + t / 200 + softQuad;
   const mul = 1 + lv * THREAT_SPAWN_RATE;
   const decay = Math.pow(0.5, t / SPAWN_EARLY_HALF_LIFE);
-  // 开局目标 = 1 + 0.25×等级；扣掉 base 在 t=0 已被乘区放大的 1×mul
-  const earlyAdd = (SPAWN_EARLY_BASE + lv * SPAWN_EARLY_THREAT_ADD - mul) * decay;
+  // 开局目标 = (1 + 0.25×等级) × 开局缩放；扣掉 base 在 t=0 已被乘区放大的 1×mul
+  const earlyTarget = (SPAWN_EARLY_BASE + lv * SPAWN_EARLY_THREAT_ADD) * SPAWN_EARLY_SCALE;
+  const earlyAdd = (earlyTarget - mul) * decay;
   return base * mul + earlyAdd;
 }
 

@@ -297,12 +297,15 @@ export const SPAWN_QUAD_SOFT_CAP = 75;
 export const SPAWN_QUAD_DIVISOR = 20000;
 
 /**
- * 开局刷怪速率：基础 1 只/秒，每级威胁直接线性 +0.25 只/秒（不做百分比叠乘）。
- * 开局部分按 60 秒半衰期衰减，10 分钟时回落到原曲线，后期仍走 THREAT_SPAWN_RATE 的乘区。
+ * 开局刷怪速率：基准 1 只/秒，每级威胁直接线性 +0.25 只/秒（不做百分比叠乘）。
+ * 开局目标再乘 SPAWN_EARLY_SCALE，只压低开局段；开局补足项按 60 秒半衰期衰减，
+ * 10 分钟时回落到原曲线，后期仍走 THREAT_SPAWN_RATE 的乘区。
  */
 export const SPAWN_EARLY_BASE = 1;
 export const SPAWN_EARLY_THREAT_ADD = 0.25;
 export const SPAWN_EARLY_HALF_LIFE = 60;
+/** 开局速率的缩放：0.75 = 开局只跑原曲线的 75%，衰减项归零后 10 分钟速率不变 */
+export const SPAWN_EARLY_SCALE = 0.75;
 
 /** 同屏上限基准：常规刷怪共用，威胁等级在此基础上每级继续抬升 */
 export const ENEMY_CAP_BASE = 500;
