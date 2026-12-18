@@ -1,9 +1,9 @@
-import { ACHIEVEMENTS } from '../game/config';
+import { ACHIEVEMENTS, WEAPONS } from '../game/config';
 import { achievementMaxedCount } from '../game/meta';
 import type { MetaProgress } from '../game/meta';
 import type { AchievementCategory, CharacterDef, UltimateDef } from '../game/types';
 import { ULTIMATE_MAX_CD_LEVEL, ultimateCdCost } from '../game/ultimates';
-import { characterUnlocked, threatProgress, ultimateCooldown } from '../game/rules';
+import { characterUnlocked, threatProgress, threatScaling, ultimateCooldown } from '../game/rules';
 import { ULT_UNLOCK_COST } from '../game/constants';
 import { sfx } from '../audio/sfx';
 import { fmtNum, fmtTime } from './dom';
@@ -32,6 +32,9 @@ export interface StartPanelHandlers {
 
 /** 开始页分栏：出战 / 强化 / 资料，成就从顶栏入口进入 */
 type StartTab = 'play' | 'upgrade' | 'docs' | 'achievements';
+
+/** 起手武器名：角色表里存的是武器 id，展示时换成中文名 */
+const weaponName = (id: string): string => WEAPONS.find((w) => w.id === id)?.name ?? id;
 
 /** 开始页：出战、强化、资料三分栏，成就与图鉴文案在各自模块里 */
 export class StartPanel {
@@ -146,10 +149,15 @@ export class StartPanel {
 
     const render = (m: MetaProgress): void => {
       const { level: threat } = threatProgress(m.threatPoints);
+      const ts = threatScaling(threat);
+      const pct = (mul: number): number => Math.round((mul - 1) * 100);
       const unlockedChars = characters.filter((c) =>
         characterUnlocked(c, m.lifetimeCoins, threat)
       ).length;
       const unlockedUlts = ultimates.filter((u) => m.ultimateUnlocks.includes(u.id));
+      const curChar = characters.find((c) => c.id === sel) ?? characters[0];
+      const curUlt = ultimates.find((u) => u.id === selUlt) ?? null;
+      const cdLevel = curUlt ? (m.ultimateCdLevels[curUlt.id] ?? 0) : 0;
       // 舞台漂浮怪：直接用局内贴图铺一层低透明度背景，营造弹幕海
       const stageFoes = STAGE_FOES.map((f) => {
         const art = spriteSpan(f.base);
@@ -234,7 +242,7 @@ export class StartPanel {
                   <button class="btn-start" id="btn-start">开始游戏</button>
                   <div class="sum-hint">
                     <span class="hint-kb"><kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 冲刺 · <kbd>R</kbd> 大招</span>
-                    <span class="hint-touch">左下摇杆移动 · 右下冲刺与大招</span>
+                    <span class="hint-touch">左下摇杆 / 点屏移动 · 右下冲刺与大招</span>
                   </div>
                 </aside>
               </div>
@@ -340,6 +348,13 @@ export class StartPanel {
               const tag = b.querySelector<HTMLElement>('.ctag');
               if (tag) tag.textContent = b === btn ? '已选' : '';
             });
+          const picked = characters.find((c) => c.id === sel);
+          const sumChar = document.getElementById('sum-char');
+          const sumWeapon = document.getElementById('sum-weapon');
+          if (picked && sumChar && sumWeapon) {
+            sumChar.textContent = picked.name;
+            sumWeapon.textContent = weaponName(picked.weapon);
+          }
           sfx.play('click');
         };
       });
@@ -362,6 +377,13 @@ export class StartPanel {
           this.overlay.element
             .querySelectorAll<HTMLButtonElement>('.uchip[data-chip]')
             .forEach((b) => b.classList.toggle('sel', b === btn));
+          const def = ultimates.find((u) => u.id === id);
+          const sumUlt = document.getElementById('sum-ult');
+          const sumCd = document.getElementById('sum-cd');
+          if (def && sumUlt && sumCd) {
+            sumUlt.textContent = def.name;
+            sumCd.textContent = fmtTime(ultimateCooldown(m.ultimateCdLevels[id] ?? 0));
+          }
           sfx.play('click');
         };
       });

@@ -1,0 +1,19 @@
+{
+  "name": "BulletSwarm · 弹幕幸存者",
+  "short_name": "BulletSwarm",
+  "description": "纯前端浏览器割草幸存者：自动开火、无限刷怪、局外成长。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c151d",
+  "theme_color": "#0c151d",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

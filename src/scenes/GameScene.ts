@@ -56,6 +56,7 @@ import { clearSpriteCache } from '../ui/sprites';
 import type { Ui } from '../ui/ui';
 import { clearTouch, playerInput, setupInput } from './sceneInput';
 import type { InputHost } from './sceneInput';
+import { keepAwake } from '../game/wakeLock';
 import {
   announceThreat as flowAnnounceThreat,
   askSettle as flowAskSettle,
@@ -137,8 +138,10 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   keyM!: Phaser.Input.Keyboard.Key;
   keyT!: Phaser.Input.Keyboard.Key;
   keyR!: Phaser.Input.Keyboard.Key;
-  /** 触屏移动方向（-1 ~ 1）：按住屏幕任意位置朝该点移动，松手归零 */
+  /** 触屏移动方向（-1 ~ 1）：左下摇杆 / 点屏拖动的方向与幅度，松手归零 */
   readonly touch = { x: 0, y: 0, until: 0 };
+  /** 摇杆原点（屏幕坐标）：手指按下点，拖动相对它换算方向与幅度 */
+  readonly touchOrigin = { x: 0, y: 0 };
   /** 当前控制移动方向的手指 id，-1 表示没有 */
   touchPointer = -1;
   /** 本次按下的时间戳，用于短按补一小步 */
@@ -271,7 +274,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
         this.bgFar.clearTint();
         this.cameras.main.setBackgroundColor(THEME_BY_ID[this.theme].bg);
         this.resetRun();
-        this.running = true;
+        this.setRunning(true);
         this.updateHud();
         this.announceThreat();
         // 选角确认后立刻开始局外「开局」抽卡
@@ -413,6 +416,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     if (!this.running || this.run.over || this.run.paused || this.run.levelUpOpen || this.run.settleOpen) return;
     this.run.paused = true;
     clearTouch(this);
+    keepAwake(false);
     this.ui.setPaused(true);
     this.scene.pause();
     // 武器伤害统计与结算页同一口径：总伤害 / 占比 / DPS / 持有时间
@@ -440,7 +444,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     if (!this.run.paused) return;
     this.run.paused = false;
     this.run.over = true;
-    this.running = false;
+    this.setRunning(false);
     this.ui.setPaused(false);
     this.ui.hideOverlay();
     this.ui.hideEventAlert();
@@ -455,6 +459,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.setPaused(false);
     this.ui.hideOverlay();
     this.resumeScene();
+    // 回到对局后重新申请屏幕常亮
+    keepAwake(true);
   }
 
   /** 暂停面板里重新开始一局 */
@@ -465,7 +471,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.hideOverlay();
     this.resumeScene();
     this.resetRun();
-    this.running = true;
+    this.setRunning(true);
     this.updateHud();
     this.announceThreat();
   }
@@ -475,7 +481,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.run.paused = false;
     this.run.levelUpOpen = false;
     this.run.over = false;
-    this.running = false;
+    this.setRunning(false);
     this.ui.setPaused(false);
     this.ui.hideOverlay();
     this.resumeScene();
@@ -570,6 +576,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
 
   setRunning(running: boolean): void {
     this.running = running;
+    // 对局进行中保持屏幕常亮，结束 / 回开始页时释放
+    keepAwake(running);
   }
 
   getCharacterId(): string {

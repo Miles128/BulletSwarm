@@ -92,7 +92,6 @@ body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
   overscroll-behavior: none;
-  touch-action: none;
 }
 
 #app {
@@ -103,8 +102,19 @@ body {
   height: 100dvh;
 }
 
+/* 手势锁只作用在画布上：整页 touch-action: none 会连覆盖层内部的原生滚动一起禁掉，
+   手机上开始页资料、升级四选一都靠滚动才能看全 */
 #game canvas {
   display: block;
+  touch-action: none;
+}
+
+/* 覆盖层 / 面板 / 长内容恢复原生滚动，纵横两向都放开（资料页锚点条要能横滑） */
+#overlay,
+.panel,
+.start-body,
+.codex-nav {
+  touch-action: pan-x pan-y;
 }
 
 .hidden {
@@ -377,6 +387,9 @@ body {
   -webkit-backdrop-filter: blur(3px);
   backdrop-filter: blur(3px);
   padding: 1.25rem;
+  /* 移动端长按面板会选中文字并弹出系统菜单，覆盖层内统一关掉 */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 #overlay.show {
@@ -518,10 +531,13 @@ body {
 }
 
 @media (max-width: 680px) {
+  /* 手机上四选一改成 2×2 紧凑卡：一局升级十几次，一屏看完所有选项才不打断节奏 */
   .cards,
   .cards.five,
   .cards.many {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-top: 12px;
   }
   .panel h1 {
     font-size: 1.875rem;
@@ -791,6 +807,37 @@ body {
   margin-top: 1rem;
   font-size: 0.875rem;
   color: var(--muted);
+}
+
+/* 窄屏卡片整体收紧：图标缩小、说明不再占最小高，四张卡能压进一屏 */
+@media (max-width: 680px) {
+  .card {
+    padding: 10px;
+    border-radius: 12px;
+  }
+  .card .icon {
+    width: 28px;
+    height: 28px;
+    margin: 8px 0 6px;
+    font-size: 17px;
+  }
+  .card .name {
+    margin-bottom: 4px;
+    font-size: 16px;
+  }
+  .card .desc {
+    min-height: 0;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .card .meta {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+  .card .tag {
+    padding: 1px 6px;
+    font-size: 12px;
+  }
 }
 
 .stats {
@@ -3491,10 +3538,9 @@ details.fold .fstats b {
   }
 }
 
-/* ---------- 触屏操作：八向方向盘 + 冲刺按钮 ---------- */
+/* ---------- 触屏操作：点屏移动 + 右下冲刺 / 大招 ---------- */
 
 /* 触屏控件默认隐藏，只有 body.touch（粗指针设备）才显示，桌面端保持纯键盘 */
-/* 冲刺键默认隐藏，只有 body.touch（粗指针设备）才显示，桌面端保持纯键盘 */
 .dash-btn {
   display: none;
 }
@@ -3506,6 +3552,12 @@ body.touch {
 
 body.touch button {
   -webkit-touch-callout: none;
+}
+
+/* 刘海 / 挖孔机横屏时给覆盖层留出安全区，四选一与结算卡不会被切边 */
+body.touch #overlay {
+  padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+    calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
 }
 
 /* 冲刺：右下角常驻圆钮，冷却读秒，就绪高亮 */
@@ -3571,6 +3623,17 @@ body.touch .sfx-btn {
   right: calc(0.875rem + env(safe-area-inset-right));
   width: 2.875rem;
   height: 2.875rem;
+}
+
+/* 触屏顶部让位给时间 / 击杀 / 金币：DPS 留给复盘面板 */
+body.touch .hud-tr .stat:nth-child(2) {
+  display: none;
+}
+
+/* 触屏没有数字键与 R 键，键位角标与提示一并隐藏 */
+body.touch .card .key,
+body.touch .kb-hint {
+  display: none;
 }
 
 /* 触屏下按钮变大，暂停按钮跟着下移避免与设置按钮挤在一起 */

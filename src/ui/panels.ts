@@ -95,7 +95,9 @@ export class Panels {
     const render = (opts: UpgradeOption[], coins: number, cost: number): void => {
       this.overlay.clearKeys();
       const afford = !!reroll && coins >= cost;
-      const rerollLabel = `刷新选项 · ${cost} 金币（R）`;
+      // 触屏没有 R 键，按钮文案不带快捷键后缀
+      const touch = document.body.classList.contains('touch');
+      const rerollLabel = `刷新选项 · ${cost} 金币${touch ? '' : '（R）'}`;
       // 升级面板单独加类：标题弹入动画只在这种「等级提升」的场合播放
       const isLevelUp = title.startsWith('升级');
       // 候选超过 4 张时加宽面板；超过 5 张改用自适应列宽，避免卡片被挤成一字一行
@@ -127,7 +129,7 @@ export class Panels {
               ? `<button class="reroll" id="btn-reroll" ${afford ? '' : 'disabled'}>${rerollLabel}</button>`
               : ''
           }
-          <div class="hint">按 1 - ${opts.length} 快速选择</div>
+          <div class="hint kb-hint">按 1 - ${opts.length} 快速选择</div>
         </div>`;
 
       this.overlay.element.querySelectorAll<HTMLButtonElement>('.card').forEach((btn) => {

@@ -48,6 +48,8 @@ export interface CardsHost {
   getRun(): RunState;
   updateHud(): void;
   resumeScene(): void;
+  /** 弹面板前清空触屏摇杆：暂停后再恢复时角色不会自己接着跑 */
+  clearTouchInput(): void;
 }
 
 /** 局外「开局」：逐张弹出与升级面板完全一致的四 / 五选一 */
@@ -114,6 +116,8 @@ export function levelUp(host: CardsHost): void {
 function showPick(host: CardsHost, title: string): void {
   const run = host.getRun();
   run.levelUpOpen = true;
+  // 面板会暂停场景，先清掉摇杆方向，否则恢复后角色会朝残留方向继续跑
+  host.clearTouchInput();
   host.hostScene.scene.pause();
   host.ui.showLevelUp(
     buildOptions(host),

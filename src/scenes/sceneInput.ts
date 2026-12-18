@@ -5,6 +5,10 @@ import { sfx } from '../audio/sfx';
 
 /** 触屏短按也走的最小步长时间（毫秒），避免轻点点不出位移 */
 const TOUCH_TAP_STEP_MS = 120;
+/** 摇杆死区（像素）：按下点这一圈内视为静止，手指微抖不会让角色乱飘 */
+const TOUCH_DEAD_ZONE = 12;
+/** 拖动多远算满速（像素）：死区到这里的距离线性映射成 0~1 的移速 */
+const TOUCH_FULL_DRAG = 48;
 
 /** 摇杆死区（占满行程的比例）：低于该值视为没推，避免手指轻放就漂移 */
 const STICK_DEAD_ZONE = 0.18;
@@ -24,8 +28,10 @@ export interface InputHost {
   readonly hostScene: Phaser.Scene;
   readonly run: RunState;
   readonly player: { x: number; y: number };
-  /** 触屏移动方向（-1 ~ 1）：按住屏幕朝该点移动，松手归零 */
+  /** 触屏移动方向（-1 ~ 1）：屏幕摇杆的方向与幅度，松手归零 */
   readonly touch: { x: number; y: number; until: number };
+  /** 摇杆原点（屏幕坐标）：按下点，拖动相对它换算方向与幅度 */
+  readonly touchOrigin: { x: number; y: number };
   /** 当前控制移动方向的手指 id，-1 表示没有 */
   touchPointer: number;
   /** 本次按下的时间戳，用于短按补一小步 */
@@ -66,32 +72,36 @@ export function setupInput(host: InputHost): void {
   host.keyT = kb.addKey('T');
   host.keyR = kb.addKey('R');
 
-  // 触屏：按住屏幕任意位置即朝「玩家 → 手指」方向移动，拖动可实时换向
-  const touchMode = document.body.classList.contains('touch');
+  // 触屏摇杆：按下点即摇杆原点，拖动超过死区才产生方向，拖得越远走得越快
+  const isTouchMode = (): boolean => document.body.classList.contains('touch');
   host.hostScene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
     sfx.unlock();
-    if (!touchMode) return;
+    if (!isTouchMode()) return;
     // 已有一根手指在控制方向时忽略后来者，避免方向被第二根手指抢走
     if (host.touchPointer !== -1) return;
     host.touchPointer = p.id;
     host.touchDownAt = host.hostScene.time.now;
     host.touch.until = 0;
-    aimByPointer(host, p);
+    host.touchOrigin.x = p.x;
+    host.touchOrigin.y = p.y;
+    // 按下瞬间先站住：方向要等真正拖动才给，避免点哪跑哪
+    host.touch.x = 0;
+    host.touch.y = 0;
   });
   host.hostScene.input.on('pointermove', (p: Phaser.Input.Pointer) => {
     if (p.id !== host.touchPointer || !p.isDown) return;
-    aimByPointer(host, p);
+    aimByDrag(host, p);
   });
   host.hostScene.input.on('pointerup', (p: Phaser.Input.Pointer) => {
-    if (p.id === host.touchPointer) releaseTouch(host);
+    if (p.id === host.touchPointer) releaseTouch(host, p);
   });
   // 手指滑出画布后再抬起，同样要停下
   host.hostScene.input.on('pointerupoutside', (p: Phaser.Input.Pointer) => {
-    if (p.id === host.touchPointer) releaseTouch(host);
+    if (p.id === host.touchPointer) releaseTouch(host, p);
   });
 
-  // 触屏专属：左下角虚拟摇杆与「点屏移动」共用同一个方向向量，摇杆优先
-  if (touchMode) {
+  // 触屏专属：左下角虚拟摇杆与「点屏 / 拖屏移动」共用同一个方向向量，摇杆优先
+  if (isTouchMode()) {
     const unbindStick = bindTouchStick(host);
     host.hostScene.events.once(Phaser.Scenes.Events.SHUTDOWN, unbindStick);
   }
@@ -115,7 +125,22 @@ export function setupInput(host: InputHost): void {
   });
 }
 
-/** 把屏幕点击换算成「玩家 → 手指」的方向，拖动时实时更新 */
+/** 摇杆：方向取拖动方向，幅度取拖动距离，死区外线性映射到满速 */
+export function aimByDrag(host: InputHost, p: Phaser.Input.Pointer): void {
+  const dx = p.x - host.touchOrigin.x;
+  const dy = p.y - host.touchOrigin.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < TOUCH_DEAD_ZONE) {
+    host.touch.x = 0;
+    host.touch.y = 0;
+    return;
+  }
+  const mag = Math.min(1, (dist - TOUCH_DEAD_ZONE) / (TOUCH_FULL_DRAG - TOUCH_DEAD_ZONE));
+  host.touch.x = (dx / dist) * mag;
+  host.touch.y = (dy / dist) * mag;
+}
+
+/** 轻点补步：把屏幕点换算成「玩家 → 手指」的方向，只在没有拖动时使用 */
 export function aimByPointer(host: InputHost, p: Phaser.Input.Pointer): void {
   const world = host.hostScene.cameras.main.getWorldPoint(p.x, p.y);
   const dx = world.x - host.player.x;
@@ -131,16 +156,27 @@ export function aimByPointer(host: InputHost, p: Phaser.Input.Pointer): void {
   host.touch.y = dy / len;
 }
 
-/** 松手：短按补足最小步长，长按则立刻停下 */
-export function releaseTouch(host: InputHost): void {
+/** 松手：轻点补一小步，拖动过则立刻停下 */
+export function releaseTouch(host: InputHost, p: Phaser.Input.Pointer): void {
   if (host.touchPointer === -1) return;
   host.touchPointer = -1;
   const rest = TOUCH_TAP_STEP_MS - (host.hostScene.time.now - host.touchDownAt);
-  if (rest > 0 && (host.touch.x !== 0 || host.touch.y !== 0)) {
+  const idle = host.touch.x === 0 && host.touch.y === 0;
+  // 没拖出死区的轻点：按点到玩家的方向补一小步，原地微调依然好使
+  if (rest > 0 && idle) {
+    aimByPointer(host, p);
+    if (host.touch.x === 0 && host.touch.y === 0) {
+      clearTouch(host);
+      return;
+    }
     host.touch.until = host.hostScene.time.now + rest;
-  } else {
-    clearTouch(host);
+    return;
   }
+  if (rest > 0) {
+    host.touch.until = host.hostScene.time.now + rest;
+    return;
+  }
+  clearTouch(host);
 }
 
 /** 清空触屏移动方向：暂停、复活、结算面板打开时调用 */
