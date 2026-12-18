@@ -511,7 +511,7 @@ describe('武器成长', () => {
     const missile = EVOLUTIONS.find((e) => e.weaponId === 'missile');
     expect(spread?.effects.dmgMul).toBeCloseTo(1.5);
     expect(spread?.effects.spreadMul).toBeCloseTo(1.25);
-    expect(missile?.effects.firstHitMul).toBeCloseTo(2);
+    expect(missile?.effects.firstHitMul).toBeCloseTo(1.5);
     expect(missile?.effects.speedMul).toBeCloseTo(2);
   });
 

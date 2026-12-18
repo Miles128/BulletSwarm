@@ -80,9 +80,9 @@
   {
     "weaponId": "missile",
     "name": "蜂群导弹",
-    "desc": "首个目标伤害 ×2，飞行速度 +100%",
+    "desc": "首个目标伤害 ×1.5，飞行速度 ×2",
     "effects": {
-      "firstHitMul": 2,
+      "firstHitMul": 1.5,
       "speedMul": 2
     }
   },

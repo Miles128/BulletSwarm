@@ -30,11 +30,44 @@ export interface WeaponSample {
   time: number;
   /** 有效升级分数：初始 4，每张升级卡 +1，进化 +2 */
   score: number;
+  /** 本局投入该武器的升级卡层数（三条轨等级合计） */
+  cards: number;
+  /** 是否已进化 */
+  evolved: boolean;
 }
 
 export interface WeaponDps extends WeaponSample {
   /** 每秒伤害，四舍五入后的整数 */
   dps: number;
+  /** 理论强度：每张卡 +25%、进化 +50%，按叠乘累计 */
+  strength: number;
+  /** 强度性价比：DPS ÷ 强度，越高说明每点强度换来的输出越多 */
+  eff: number;
+}
+
+/** 单张升级卡提供的强度增量 */
+export const CARD_STRENGTH = 0.25;
+/** 一次大招进化提供的强度增量 */
+export const EVO_STRENGTH = 0.5;
+
+/** 强度模型：1.25^卡数 × 1.5^进化 */
+export function weaponStrength(cards: number, evolved: boolean): number {
+  return Math.pow(1 + CARD_STRENGTH, Math.max(0, cards)) * (evolved ? 1 + EVO_STRENGTH : 1);
+}
+
+/** 武器统计排序口径 */
+export type WeaponSort = 'dmg' | 'dps' | 'strength' | 'eff';
+
+/** 按指定口径从高到低排序，同值用总伤害兜底保证顺序稳定 */
+export function sortWeapons(list: readonly WeaponDps[], mode: WeaponSort): WeaponDps[] {
+  const pick: Record<WeaponSort, (w: WeaponDps) => number> = {
+    dmg: (w) => w.dmg,
+    dps: (w) => w.dps,
+    strength: (w) => w.strength,
+    eff: (w) => w.eff,
+  };
+  const get = pick[mode];
+  return [...list].sort((a, b) => get(b) - get(a) || b.dmg - a.dmg);
 }
 
 /** 有效升级分数：初始 4 分，每条升级轨投入 1 级 +1 分，完成进化再 +2 分 */
@@ -84,17 +117,17 @@ export interface RunBalanceReport {
 /** 相对倍数转成百分比差值：1.35 → 35 */
 const pct = (ratio: number): number => Math.round((ratio - 1) * 100);
 
-/** 伤害 ÷ 使用时间得到 DPS，并按 DPS 从高到低排列（同 DPS 时总伤害高的在前） */
+/** 伤害 ÷ 使用时间得到 DPS，并补上评分 / 强度 / 性价比，默认按 DPS 从高到低 */
 export function weaponDpsList(list: readonly WeaponSample[]): WeaponDps[] {
-  return list
-    .map((w) => ({
-      ...w,
-      dmg: Math.max(0, Math.round(w.dmg)),
-      time: Math.max(0, w.time),
-      score: Math.max(0, w.score),
-      dps: Math.round(Math.max(0, w.dmg) / Math.max(1, w.time)),
-    }))
-    .sort((a, b) => b.dps - a.dps || b.dmg - a.dmg);
+  const rows = list.map((w) => {
+    const dmg = Math.max(0, Math.round(w.dmg));
+    const time = Math.max(0, w.time);
+    const score = Math.max(0, w.score);
+    const dps = Math.round(dmg / Math.max(1, time));
+    const strength = weaponStrength(w.cards, w.evolved);
+    return { ...w, dmg, time, score, dps, strength, eff: dps / strength };
+  });
+  return rows.sort((a, b) => b.dps - a.dps || b.dmg - a.dmg);
 }
 
 /** 每分钟击杀速率：时长过短时不做外推，直接返回 0 */

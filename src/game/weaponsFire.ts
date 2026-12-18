@@ -1,11 +1,11 @@
 import Phaser from 'phaser';
 import type { Enemy, Proj, VortexZone, WeaponState } from './entities';
 import type { WeaponLevel } from './types';
-import { EVO_CHAIN_FORK_RANGE, EVO_CHAIN_FORK_RATIO } from './constants';
+import { EVO_CHAIN_FORK_RANGE, EVO_CHAIN_FORK_RATIO, HIT_QUERY_PAD } from './constants';
 import { spreadGap, spreadMarks } from './threatEvents';
 import { WEAPON_FX } from './theme';
 import { EVO_GOLD, WEAPON_EVO_COLOR, WEAPON_HIT_COLOR } from './tables/weaponVisuals';
-import { advanceOmniShot, chainHopMul, circleRadiusMul, damageFxIntensity, forkTargets, mineDmgScale, mineSpawnPoints, mineSpreadAngles, orbitContactNew, orbitRadiusMul } from './rules';
+import { advanceOmniShot, chainHopMul, chargeBonusMul, circleRadiusMul, damageFxIntensity, forkTargets, homingTargetWins, mineDmgScale, mineSpawnPoints, mineSpreadAngles, orbitContactNew, orbitRadiusMul } from './rules';
 import type { ObjectPool } from './pool';
 import { sfx } from '../audio/sfx';
 import type { BurstFx, BurstPart, BurstPartKind, FrostEcho, WeaponsHost } from './weapons';
@@ -51,16 +51,20 @@ export function attackBurst(sys: WeaponsCore, w: WeaponState, lv: WeaponLevel): 
   }
 }
 
-/** 正面扇形内最近的敌人：飞刀只打身前，身后敌人不索敌 */
+/** 正面扇形内最近的敌人：飞刀只打身前，身后敌人不索敌；Boss 在扇形内时优先锁 Boss */
 export function nearestEnemyInArc(sys: WeaponsCore, x: number, y: number, range: number, facing: number, half: number): Enemy | null {
   let best: Enemy | null = null;
-  let bestD = range * range;
-  sys.host.hash().forEachNear(x, y, range, (e) => {
+  let bestBoss = false;
+  let bestD = Number.POSITIVE_INFINITY;
+  sys.host.hash().forEachNear(x, y, range + HIT_QUERY_PAD, (e) => {
     if (e.hp <= 0) return;
     const d = (e.x - x) ** 2 + (e.y - y) ** 2;
-    if (d >= bestD) return;
+    if (d > (range + e.radius) ** 2) return;
     const diff = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(e.y - y, e.x - x) - facing));
     if (diff > half) return;
+    const boss = e.bossNo > 0;
+    if (!homingTargetWins(boss, d, bestBoss, bestD)) return;
+    bestBoss = boss;
     bestD = d;
     best = e;
   });
@@ -225,6 +229,9 @@ export function spawnProj(sys: WeaponsCore,
   );
 }
 
+/** 回旋镖贴图在 scale 1 下的可视半径（BootScene 弧形外沿到贴图中心，约 14.4px） */
+const BOOMERANG_ART_RADIUS = 14.4;
+
 /** 从任意坐标开火：无人机与导弹分裂都走这里 */
 export function spawnProjAt(sys: WeaponsCore, 
   texture: string,
@@ -263,6 +270,9 @@ export function spawnProjAt(sys: WeaponsCore,
             ? 1.2
             : texture === 'mgbullet'
               ? 1.1
+              : // 回旋镖：贴图缩放跟随判定半径，做到"看到的宽度就是打到的宽度"
+                texture === 'boomerang'
+                ? radius / BOOMERANG_ART_RADIUS
               : 1.25
     )
     .setBlendMode(sys.host.blendMode());
@@ -298,7 +308,8 @@ export function spawnProjAt(sys: WeaponsCore,
 }
 
 export function aoeDamage(sys: WeaponsCore, x: number, y: number, radius: number, dmg: number): void {
-  sys.host.hash().forEachNear(x, y, radius, (e) => {
+  // 查询外扩容差：判定吃怪物半径，只按光圈半径查会漏掉擦边的壮汉 / Boss
+  sys.host.hash().forEachNear(x, y, radius + HIT_QUERY_PAD, (e) => {
     if (e.hp <= 0) return;
     if ((e.x - x) ** 2 + (e.y - y) ** 2 <= (radius + e.radius) ** 2) {
       sys.hit(e, dmg);
@@ -673,11 +684,9 @@ export function explodeVolt(sys: WeaponsCore, x: number, y: number, radius: numb
   aoeDamage(sys, x, y, radius, dmg);
 }
 
-/** 导弹过载加成：每 0.25 秒 1 层，每层 +35%，不超过层数上限 */
+/** 导弹过载加成：命中即按层数上限全额生效（不依赖飞行时间），每层 +35% */
 export function chargeBonus(_sys: WeaponsCore, p: Proj): number {
-  if (!p.chargeMax || p.chargeMax <= 0) return 1;
-  const stacks = Math.min(p.chargeMax, Math.floor((p.chargeT ?? 0) / 0.25));
-  return 1 + stacks * 0.35;
+  return chargeBonusMul(p.chargeMax);
 }
 
 /** 链式引爆：把连锁半径内的其他地雷引信直接归零 */
@@ -777,7 +786,7 @@ export function frostPulse(sys: WeaponsCore, x: number, y: number, radius: numbe
     // 主脉冲：吸冰粒 → 白闪 → 柔边冰环 + 冰晶；边界靠多层圆环羽化，不描硬环
     pushBurst(sys, 'frost', x, y, radius, 0.95);
   }
-  sys.host.hash().forEachNear(x, y, radius, (e) => {
+  sys.host.hash().forEachNear(x, y, radius + HIT_QUERY_PAD, (e) => {
     if (e.hp <= 0) return;
     if ((e.x - x) ** 2 + (e.y - y) ** 2 > (radius + e.radius) ** 2) return;
     e.slowUntil = sys.host.now() + slowDur * 1000;
@@ -1061,7 +1070,7 @@ export function updateOrbit(sys: WeaponsCore, w: WeaponState, lv: WeaponLevel, d
     const by = p.y + Math.sin(a) * radius;
     const blade = w.blades[i];
     blade.setPosition(bx, by).setRotation(a).setScale(1.5 * (width / 26));
-    sys.host.hash().forEachNear(bx, by, bladeR + 40, (e) => {
+    sys.host.hash().forEachNear(bx, by, bladeR + HIT_QUERY_PAD, (e) => {
       if (e.hp <= 0) return;
       const rr = bladeR + e.radius;
       if ((e.x - bx) ** 2 + (e.y - by) ** 2 > rr * rr) return;

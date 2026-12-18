@@ -162,6 +162,12 @@ export function damageFxIntensity(dmg: number): number {
   return Math.min(1.8, 0.6 + Math.log10(1 + Math.max(0, dmg)) * 0.2);
 }
 
+/** 导弹过载：命中瞬间按层数上限全额生效（不需要飞行时间蓄势），每层 +35% */
+export function chargeBonusMul(chargeMax: number | undefined): number {
+  if (!chargeMax || chargeMax <= 0) return 1;
+  return 1 + chargeMax * 0.35;
+}
+
 /** 金币面额结算：诅咒金币倍率 × 连杀加成，取整后至少 1 金币 */
 export function coinGain(value: number, coinMul: number, combo: number): number {
   return Math.max(1, Math.round(value * coinMul * (1 + comboCoinBonus(combo))));

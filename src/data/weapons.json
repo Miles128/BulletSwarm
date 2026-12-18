@@ -63,10 +63,10 @@
         "id": "fan",
         "name": "扇面",
         "levels": [
-          { "desc": "散射角 +20%（36° → 43°）", "spreadMul": 1.2 },
-          { "desc": "散射角 +20%（43° → 51°）", "spreadMul": 1.2 },
-          { "desc": "散射角 +20%（51° → 61°）", "spreadMul": 1.2 },
-          { "desc": "散射角 +20%（61° → 74°）", "spreadMul": 1.2 }
+          { "desc": "散射角 +20%（36° → 43°），飞镖伤害 +10%", "spreadMul": 1.2, "dmgMul": 1.1 },
+          { "desc": "散射角 +20%（43° → 51°），飞镖伤害 +10%", "spreadMul": 1.2, "dmgMul": 1.1 },
+          { "desc": "散射角 +20%（51° → 61°），飞镖伤害 +10%", "spreadMul": 1.2, "dmgMul": 1.1 },
+          { "desc": "散射角 +20%（61° → 74°），飞镖伤害 +10%", "spreadMul": 1.2, "dmgMul": 1.1 }
         ]
       },
       {
@@ -129,7 +129,7 @@
     "tag": "连锁 · 元素",
     "desc": "闪电命中后跳向附近敌人",
     "unlockThreat": 0,
-    "base": { "dmg": 90, "cd": 3.0, "range": 330, "jumps": 3, "jumpRange": 160 },
+"base": { "dmg": 100, "cd": 3.0, "range": 330, "jumps": 3, "jumpRange": 160 },
     "tracks": [
       {
         "id": "jump",
@@ -211,7 +211,7 @@
     "tag": "控场 · 元素",
     "desc": "周期性冻结周围敌人并造成伤害",
     "unlockThreat": 6,
-    "base": { "dmg": 80, "cd": 6, "range": 200, "slow": 0.4, "slowDur": 4 },
+"base": { "dmg": 100, "cd": 6, "range": 200, "slow": 0.4, "slowDur": 4 },
     "tracks": [
       {
         "id": "domain",
@@ -252,26 +252,26 @@
     "tag": "往返 · 物理",
     "desc": "向身后掷出回旋镖，飞出后折返再次切割",
     "unlockThreat": 0,
-    "base": { "dmg": 135, "cd": 1.8, "range": 360, "speed": 495, "count": 1, "width": 18 },
+"base": { "dmg": 75, "cd": 1.8, "range": 360, "speed": 495, "count": 1, "width": 24 },
     "tracks": [
       {
         "id": "second",
         "name": "回旋重斩",
         "levels": [
-          { "desc": "折返段伤害 +50%", "secondHitAdd": 0.5 },
-          { "desc": "折返段伤害再 +50%（累计 +100%）", "secondHitAdd": 0.5 },
-          { "desc": "折返段伤害再 +50%（累计 +150%）", "secondHitAdd": 0.5 },
-          { "desc": "折返段伤害再 +50%（累计 +200%）", "secondHitAdd": 0.5 }
+          { "desc": "折返段伤害 +40%", "secondHitAdd": 0.4 },
+          { "desc": "折返段伤害再 +40%（累计 +80%）", "secondHitAdd": 0.4 },
+          { "desc": "折返段伤害再 +40%（累计 +120%）", "secondHitAdd": 0.4 },
+          { "desc": "折返段伤害再 +40%（累计 +160%）", "secondHitAdd": 0.4 }
         ]
       },
       {
         "id": "blade",
         "name": "旋刃",
         "levels": [
-          { "desc": "旋刃加宽 +25%（18 → 23），伤害 +15%", "widthMul": 1.25, "dmgMul": 1.15 },
-          { "desc": "旋刃加宽 +25%（23 → 28），伤害 +15%", "widthMul": 1.25, "dmgMul": 1.15 },
-          { "desc": "旋刃加宽 +25%（28 → 35），伤害 +15%", "widthMul": 1.25, "dmgMul": 1.15 },
-          { "desc": "旋刃加宽 +25%（35 → 44），伤害 +15%", "widthMul": 1.25, "dmgMul": 1.15 }
+          { "desc": "旋刃加宽 +25%（24 → 30），伤害 +15%", "widthMul": 1.25, "dmgMul": 1.15 },
+          { "desc": "旋刃加宽 +25%（30 → 38），伤害 +15%", "widthMul": 1.25, "dmgMul": 1.15 },
+          { "desc": "旋刃加宽 +25%（38 → 47），伤害 +15%", "widthMul": 1.25, "dmgMul": 1.15 },
+          { "desc": "旋刃加宽 +25%（47 → 59），伤害 +15%", "widthMul": 1.25, "dmgMul": 1.15 }
         ]
       },
       {
@@ -340,10 +340,10 @@
         "id": "support",
         "name": "增援",
         "levels": [
-          { "desc": "无人机 +1 台（2 → 3），冷却 ×1.2（1.00 → 1.20 秒）", "countAdd": 1, "cdMul": 1.2 },
-          { "desc": "无人机 +1 台（3 → 4），冷却 ×1.2（1.20 → 1.44 秒）", "countAdd": 1, "cdMul": 1.2 },
-          { "desc": "无人机 +1 台（4 → 5），冷却 ×1.2（1.44 → 1.73 秒）", "countAdd": 1, "cdMul": 1.2 },
-          { "desc": "无人机 +1 台（5 → 6），冷却 ×1.2（1.73 → 2.07 秒）", "countAdd": 1, "cdMul": 1.2 }
+          { "desc": "无人机 +1 台（2 → 3），冷却 ×1.20（1.00 → 1.20 秒）", "countAdd": 1, "cdMul": 1.2 },
+          { "desc": "无人机 +1 台（3 → 4），冷却 ×1.10（1.20 → 1.32 秒）", "countAdd": 1, "cdMul": 1.1 },
+          { "desc": "无人机 +1 台（4 → 5），冷却不变（维持 1.32 秒）", "countAdd": 1, "cdMul": 1 },
+          { "desc": "无人机 +1 台（5 → 6），冷却 ×0.95（1.32 → 1.25 秒）", "countAdd": 1, "cdMul": 0.95 }
         ]
       },
       {
@@ -381,7 +381,7 @@
         "id": "charge",
         "name": "过载",
         "levels": [
-          { "desc": "飞行每 0.25 秒 +1 层，每层伤害 +35%，上限 1 层", "chargeMaxAdd": 1 },
+          { "desc": "命中即满层：过载 1 层，每层伤害 +35%", "chargeMaxAdd": 1 },
           { "desc": "过载上限 +1 层（1 → 2，最高 +70%）", "chargeMaxAdd": 1 },
           { "desc": "过载上限 +1 层（2 → 3，最高 +105%）", "chargeMaxAdd": 1 },
           { "desc": "过载上限 +1 层（3 → 4，最高 +140%）", "chargeMaxAdd": 1 }

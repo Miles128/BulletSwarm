@@ -10,7 +10,7 @@ import {
   vortexPullScale,
   vortexPullStep,
 } from './rules';
-import { EVO_LEVELS_REQUIRED } from './constants';
+import { EVO_LEVELS_REQUIRED, HIT_QUERY_PAD } from './constants';
 import { WEAPON_FX } from './theme';
 import { EVO_GOLD, WEAPON_EVO_COLOR, WEAPON_HIT_COLOR } from './tables/weaponVisuals';
 import { ObjectPool, hideSprite } from './pool';
@@ -888,11 +888,13 @@ export class WeaponsSystem implements WeaponsCore {
 
   nearestEnemy(x: number, y: number, range: number, exclude?: Set<Enemy>): Enemy | null {
     let best: Enemy | null = null;
-    let bestD = range * range;
-    this.host.hash().forEachNear(x, y, range, (e) => {
+    let bestD = Number.POSITIVE_INFINITY;
+    // 查询半径外扩一个敌物体积余量，避免中心点在射程外的壮汉 / Boss 被判为不可达
+    this.host.hash().forEachNear(x, y, range + HIT_QUERY_PAD, (e) => {
       if (e.hp <= 0) return;
       if (exclude && exclude.has(e)) return;
       const d = (e.x - x) ** 2 + (e.y - y) ** 2;
+      if (d > (range + e.radius) ** 2) return;
       if (d < bestD) {
         bestD = d;
         best = e;
@@ -905,12 +907,12 @@ export class WeaponsSystem implements WeaponsCore {
   homingTarget(x: number, y: number, range: number, exclude?: Set<Enemy>): Enemy | null {
     let best: Enemy | null = null;
     let bestBoss = false;
-    let bestD = range * range;
-    this.host.hash().forEachNear(x, y, range, (e) => {
+    let bestD = Number.POSITIVE_INFINITY;
+    this.host.hash().forEachNear(x, y, range + HIT_QUERY_PAD, (e) => {
       if (e.hp <= 0) return;
       if (exclude && exclude.has(e)) return;
       const d = (e.x - x) ** 2 + (e.y - y) ** 2;
-      if (d >= range * range) return;
+      if (d > (range + e.radius) ** 2) return;
       const boss = e.bossNo > 0;
       if (!homingTargetWins(boss, d, bestBoss, bestD)) return;
       best = e;
@@ -937,8 +939,6 @@ export class WeaponsSystem implements WeaponsCore {
       p.y += p.vy * dt;
       p.spr.setPosition(p.x, p.y);
       if (!p.homing) p.spr.setRotation(p.spr.rotation + p.spin * dt);
-      // 导弹过载：飞行中每 0.25 秒叠 1 层，命中时按层数加伤
-      if (p.homing && p.chargeMax) p.chargeT = (p.chargeT ?? 0) + dt;
 
       const fxK = p.fxK ?? 1;
       p.trailT -= dt;
@@ -1032,7 +1032,9 @@ export class WeaponsSystem implements WeaponsCore {
   private resolveProjectileHit(p: Proj): boolean {
     let done = false;
     let swapped = false;
-    this.host.hash().forEachNear(p.x, p.y, 40, (e) => {
+    // 查询半径跟随命中半径按比例外扩，同时不小于「命中半径 + 敌物体积余量」，避免大体型擦边漏判
+    const qr = Math.min(Math.max(p.radius * 2, p.radius + HIT_QUERY_PAD), 200);
+    this.host.hash().forEachNear(p.x, p.y, qr, (e) => {
       if (done || swapped || e.hp <= 0 || p.hit.has(e)) return;
       const rr = p.radius + e.radius;
       if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 > rr * rr) return;

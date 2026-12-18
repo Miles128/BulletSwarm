@@ -7,8 +7,10 @@ import {
   killTimeline,
   loadBalanceLog,
   saveBalanceEntry,
+  sortWeapons,
   weaponDpsList,
   weaponScore,
+  weaponStrength,
 } from './balance';
 import type { BalanceEntry, WeaponSample } from './balance';
 
@@ -19,6 +21,8 @@ const weapon = (over: Partial<WeaponSample> = {}): WeaponSample => ({
   dmg: 1000,
   time: 100,
   score: 4,
+  cards: 0,
+  evolved: false,
   ...over,
 });
 
@@ -131,6 +135,34 @@ describe('平衡性建议', () => {
       weapons: [weapon({ time: 300 })],
     });
     expect(report.advices.some((a) => a.text.includes('后期压力偏高'))).toBe(true);
+  });
+});
+
+describe('武器强度与性价比', () => {
+  it('强度按 1.25^卡数 × 1.5^进化 叠乘', () => {
+    expect(weaponStrength(0, false)).toBeCloseTo(1, 5);
+    expect(weaponStrength(4, false)).toBeCloseTo(1.25 ** 4, 5);
+    expect(weaponStrength(8, false)).toBeCloseTo(1.25 ** 8, 5);
+    expect(weaponStrength(8, true)).toBeCloseTo(1.25 ** 8 * 1.5, 5);
+  });
+
+  it('DPS 与性价比随卡数与进化一起结算', () => {
+    const [row] = weaponDpsList([weapon({ dmg: 2000, time: 100, cards: 8, evolved: true })]);
+    expect(row.dps).toBe(20);
+    expect(row.strength).toBeCloseTo(1.25 ** 8 * 1.5, 5);
+    expect(row.eff).toBeCloseTo(20 / (1.25 ** 8 * 1.5), 5);
+  });
+
+  it('四种口径各自从高到低排序，同值用总伤害兜底', () => {
+    const list = weaponDpsList([
+      weapon({ id: 'a', dmg: 3000, time: 100, cards: 0 }),
+      weapon({ id: 'b', dmg: 1000, time: 25, cards: 12 }),
+      weapon({ id: 'c', dmg: 1000, time: 100, cards: 4 }),
+    ]);
+    expect(sortWeapons(list, 'dmg').map((w) => w.id)).toEqual(['a', 'b', 'c']);
+    expect(sortWeapons(list, 'dps').map((w) => w.id)).toEqual(['b', 'a', 'c']);
+    expect(sortWeapons(list, 'strength').map((w) => w.id)).toEqual(['b', 'c', 'a']);
+    expect(sortWeapons(list, 'eff').map((w) => w.id)).toEqual(['a', 'c', 'b']);
   });
 });
 

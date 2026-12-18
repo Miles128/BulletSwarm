@@ -428,6 +428,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
         dmg: w.dealt,
         time: w.time,
         score: weaponScore(w.trackLv, !!w.evo),
+        cards: w.trackLv.reduce((n, lv) => n + lv, 0),
+        evolved: w.evoName !== undefined,
       }))
     );
     this.ui.showPause(

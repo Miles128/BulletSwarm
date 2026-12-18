@@ -89,6 +89,12 @@ export const HIT_COOLDOWN = 0.2;
 /** 普通怪贴身攻击间隔（秒）：怪物贴身后按该节奏出手，不再跟随共享受击间隔 */
 export const CONTACT_CD = 0.5;
 
+/**
+ * 空间哈希查询余量：查询半径统一取「判定半径 + 该值」。
+ * 判定用「弹体半径 + 敌人体积」，Boss 半径 40 为全怪上限，少于该余量会漏掉擦边命中。
+ */
+export const HIT_QUERY_PAD = 40;
+
 /** 贴身判定外扩距离：普通怪接触攻击与玩家自带烫伤共用同一范围 */
 export const CONTACT_PAD = 18;
 
