@@ -63,6 +63,7 @@ npm run build   # tsc --noEmit + vite build
 | `src/ui/analysis.ts` | 结算分析 HTML：武器伤害排行、清怪速率柱状图、平衡建议 |
 | `src/ui/overlay.ts` | 覆盖层显隐、清空与数字键监听回收 |
 | `src/audio/sfx.ts` | WebAudio 程序化音效 |
+| `src/game/wakeLock.ts` | 屏幕常亮：对局中申请 Wake Lock，暂停 / 结算 / 回开始页释放，切后台自动补申请 |
 | `src/game/config/` | 读取 `src/data/*.json` 并做启动校验与索引：`effects` / `combat` / `enemy` / `meta`，`index.ts` 聚合导出 |
 | `src/game/types/` / `entities.ts` | 数据类型目录（`combat` / `enemy` / `meta` + `index.ts`）与运行时实体类型（含 `BossHazard` / `EventMark` / `PendingEvent`） |
 | `src/game/pool.ts` / `spatial.ts` | 对象池与空间哈希 |

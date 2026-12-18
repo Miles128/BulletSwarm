@@ -200,7 +200,7 @@ export class StartPanel {
                   <button class="btn-start" id="btn-start">开始游戏</button>
                   <div class="sum-hint">
                     <span class="hint-kb"><kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 冲刺 · <kbd>R</kbd> 大招</span>
-                    <span class="hint-touch">点屏移动 · 右下冲刺 · 右上大招</span>
+                    <span class="hint-touch">拖动摇杆移动 · 右下冲刺 · 右上大招</span>
                   </div>
                 </aside>
               </div>

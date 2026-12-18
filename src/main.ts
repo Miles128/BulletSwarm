@@ -9,8 +9,17 @@ import { THEME_BY_ID, loadTheme, syncDocumentTheme } from './game/theme';
 const theme = loadTheme();
 syncDocumentTheme(theme);
 
-// 粗指针设备（手机 / 平板）才显示方向盘与冲刺按钮，桌面端保持纯键盘
-if (window.matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch');
+// 触屏标记：粗指针设备（手机 / 平板）直接开；带触摸屏的二合一设备在第一次真正触摸时补开，
+// 鼠标用户不会被切到触屏布局；capture 阶段早于 Phaser 的画布监听，第一下触摸就能生效
+if (window.matchMedia('(pointer: coarse)').matches) {
+  document.body.classList.add('touch');
+} else {
+  window.addEventListener('touchstart', () => document.body.classList.add('touch'), {
+    once: true,
+    passive: true,
+    capture: true,
+  });
+}
 
 const ui = new Ui();
 
