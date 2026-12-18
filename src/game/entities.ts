@@ -189,8 +189,7 @@ export interface Proj {
   firstHitUsed?: boolean;
   /** 飞刀链杀：击杀后还能追向下一个目标的次数 */
   chainKill?: number;
-  /** 追踪导弹：飞行蓄势计时与层数上限（每 0.5 秒 +1 层） */
-  chargeT?: number;
+  /** 追踪导弹：过载层数上限（命中即按上限全额生效） */
   chargeMax?: number;
   /** 追踪导弹：命中后还能转向下一个目标的次数 */
   retarget?: number;

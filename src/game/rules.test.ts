@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   bossHp,
+  chargeBonusMul,
   circleRadiusMul,
   coinGain,
   curseRegenTick,
@@ -48,7 +49,7 @@ import {
   ELITE_XP,
   ENEMY_DISPLAY_SCALE,
 } from './constants';
-import { ENEMY_BY_ID } from './config';
+import { ENEMY_BY_ID, EVOLUTION_BY_WEAPON, WEAPON_BY_ID } from './config';
 import type { EnemyDef, WeaponDef, WeaponLevel } from './types';
 
 describe('诅咒回春节拍', () => {
@@ -539,6 +540,86 @@ describe('武器升级轨', () => {
     expect(resolveWeapon(arcDef, [2]).arc).toBe(120);
     expect(resolveWeapon(arcDef, [3]).arc).toBe(135);
     expect(resolveWeapon(arcDef, [4]).arc).toBe(150);
+  });
+});
+
+describe('回旋镖数值', () => {
+  const def = WEAPON_BY_ID.get('boomerang')!;
+  const evo = EVOLUTION_BY_WEAPON.get('boomerang')!;
+
+  it('基础伤害 75、碰撞与显示半径都按 24 起步', () => {
+    expect(def.base.dmg).toBe(75);
+    expect(def.base.width).toBe(24);
+  });
+
+  it('回旋重斩每级 +40%：满轨折返段累计 +160%', () => {
+    expect(resolveWeapon(def, [1, 0, 0]).secondHit).toBeCloseTo(0.4, 5);
+    expect(resolveWeapon(def, [4, 0, 0]).secondHit).toBeCloseTo(1.6, 5);
+  });
+
+  it('旋刃满轨：半径 24 → 58.59、基础伤害 75 → 131.2', () => {
+    const lv = resolveWeapon(def, [0, 4, 0]);
+    expect(lv.width).toBeCloseTo(58.594, 3);
+    expect(lv.dmg).toBeCloseTo(75 * 1.15 ** 4, 5);
+  });
+
+  it('满轨进化：双镖、冷却 ×1.25、半径 746', () => {
+    const lv = resolveWeapon(def, [4, 4, 4], evo.effects);
+    expect(lv.count).toBe(2);
+    expect(lv.cd).toBeCloseTo(2.25, 5);
+    expect(lv.range).toBeCloseTo(360 * 1.2 ** 4, 5);
+    expect(lv.width).toBeCloseTo(58.594, 3);
+    expect(lv.secondHit).toBeCloseTo(1.6, 5);
+  });
+});
+
+describe('本轮武器调整', () => {
+  it('连锁闪电与冰霜新星基础伤害都提到 100', () => {
+    expect(WEAPON_BY_ID.get('chain')?.base.dmg).toBe(100);
+    expect(WEAPON_BY_ID.get('frost')?.base.dmg).toBe(100);
+  });
+
+  it('散射「扇面」轨兼修伤害：满轨伤害 ×1.46、散射角 ×2.07', () => {
+    const def = WEAPON_BY_ID.get('spread')!;
+    const lv = resolveWeapon(def, [0, 4, 0]);
+    expect(lv.dmg).toBeCloseTo(80 * 1.1 ** 4, 5);
+    expect(lv.spread).toBeCloseTo(0.62 * 1.2 ** 4, 5);
+  });
+
+  it('无人机「连射」与其他攻速卡一致：每级 -20%，满轨 ×2.44', () => {
+    const def = WEAPON_BY_ID.get('drone')!;
+    expect(resolveWeapon(def, [0, 4, 0]).cd).toBeCloseTo(0.8 ** 4, 5);
+  });
+
+  it('无人机「增援」阶梯冷却：平均每级 +24%，满轨 ×2.39', () => {
+    const def = WEAPON_BY_ID.get('drone')!;
+    const lv = resolveWeapon(def, [4, 0, 0]);
+    expect(lv.count).toBe(6);
+    expect(lv.cd).toBeCloseTo(1.2 * 1.1 * 1.0 * 0.95, 5);
+    const dps = (track: number): number => {
+      const w = resolveWeapon(def, [track, 0, 0]);
+      return ((w.count ?? 1) * (w.dmg ?? 1)) / (w.cd ?? 1);
+    };
+    let total = 1;
+    for (let track = 1; track <= 4; track++) total *= dps(track) / dps(track - 1);
+    // 四层几何平均收益 24%，满轨总倍率 2.39
+    expect(total ** 0.25).toBeCloseTo(1.244, 3);
+    expect(dps(4) / dps(0)).toBeCloseTo(2.392, 3);
+  });
+
+  it('导弹过载命中即满层：层数上限直接换算成伤害倍率', () => {
+    expect(chargeBonusMul(0)).toBe(1);
+    expect(chargeBonusMul(undefined)).toBe(1);
+    expect(chargeBonusMul(1)).toBeCloseTo(1.35, 5);
+    expect(chargeBonusMul(4)).toBeCloseTo(2.4, 5);
+  });
+
+  it('导弹进化首击 ×1.5、飞行速度 ×2', () => {
+    const def = WEAPON_BY_ID.get('missile')!;
+    const evo = EVOLUTION_BY_WEAPON.get('missile')!;
+    const lv = resolveWeapon(def, [0, 0, 0], evo.effects);
+    expect(lv.firstHitMul).toBeCloseTo(1.5, 5);
+    expect(lv.speed).toBeCloseTo(648, 5);
   });
 });
 

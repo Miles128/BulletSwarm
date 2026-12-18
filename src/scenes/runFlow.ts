@@ -322,6 +322,8 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
         name: w.evoName ?? w.def.name,
         dmg: w.dealt,
         time: w.time,
+        cards: w.trackLv.reduce((n, lv) => n + lv, 0),
+        evolved: w.evoName !== undefined,
       })),
     },
     history

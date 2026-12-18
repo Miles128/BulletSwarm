@@ -2,7 +2,7 @@ import type { UpgradeOption } from '../game/types';
 import type { BalanceAdvice, WeaponDps } from '../game/balance';
 import { threatProgress } from '../game/rules';
 import { sfx } from '../audio/sfx';
-import { balanceAdviceHtml, killRateHtml, weaponDamageHtml } from './analysis';
+import { balanceAdviceHtml, bindWeaponSort, killRateHtml, weaponDamageHtml } from './analysis';
 import { fmtTime, pipsHtml } from './dom';
 import type { Overlay } from './overlay';
 
@@ -160,6 +160,7 @@ export class Panels {
         </div>
       </div>`;
     const resumeBtn = document.getElementById('btn-resume') as HTMLButtonElement;
+    bindWeaponSort(this.overlay.element, weapons);
     const settleBtn = document.getElementById('btn-settle') as HTMLButtonElement;
     const restartBtn = document.getElementById('btn-restart') as HTMLButtonElement;
     const quitBtn = document.getElementById('btn-quit') as HTMLButtonElement;
@@ -308,6 +309,7 @@ export class Panels {
       this.overlay.hide();
       onRestart();
     };
+    bindWeaponSort(this.overlay.element, s.weapons);
     const quitBtn = document.getElementById('btn-quit') as HTMLButtonElement;
     quitBtn.onclick = () => {
       sfx.play('click');
