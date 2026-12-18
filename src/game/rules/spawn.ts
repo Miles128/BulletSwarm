@@ -2,7 +2,7 @@ import { ENEMIES } from '../config';
 import { EVENT_TUNING } from '../eventTuning';
 import type { EnemyDef, EnemyKindId, EventKindId } from '../types';
 import { bossThreatEase, bossHp } from './boss';
-import { BOSS_CONTACT_DMG, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, FIRST_EVENT_AT_BASE, FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_STEP, SPAWN_EARLY_BASE, SPAWN_LINEAR_PER_MIN, THREAT_HP, THREAT_SPAWN_CAP, ENEMY_HP_PER_MIN } from '../constants';
+import { BOSS_CONTACT_DMG, BOSS_HP_PER_MIN, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, FIRST_EVENT_AT_BASE, FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_STEP, SPAWN_EARLY_BASE, SPAWN_LINEAR_PER_MIN, THREAT_HP, THREAT_SPAWN_CAP, ENEMY_HP_RAMP_SCALE } from '../constants';
 
 
 /**
@@ -184,11 +184,12 @@ export function spawnQuotaStep(
 }
 
 /**
- * 小怪血量增速：以 0 分钟为基准每分钟等比累乘 18%。
- * Boss 走 boss.ts 的 BOSS_HP_PER_MIN（1.20），两者分开。
+ * 血量增速：以 0 分钟为基准每分钟等比累乘。
+ * ramp 为时间指数系数：1 即 Boss 曲线；小怪传 ENEMY_HP_RAMP_SCALE（0.9），
+ * 每分钟倍率取 Boss 曲线的 0.9 次方，增长速率降为原来的 0.9 倍。
  */
-export function hpGrowth(elapsed: number): number {
-  return Math.pow(ENEMY_HP_PER_MIN, Math.max(0, elapsed) / 60);
+export function hpGrowth(elapsed: number, ramp = 1): number {
+  return Math.pow(BOSS_HP_PER_MIN, (Math.max(0, elapsed) / 60) * ramp);
 }
 
 /** 刷怪节奏与强度缩放，spawnEnemies 与 spawnEnemy 共用 */
@@ -205,8 +206,9 @@ export function spawnTuning(elapsed: number, threat = 0): SpawnTuning {
     interval: 1 / (spawnRate(elapsed, lv) * wave),
     // 同屏上限同样改为随时间的平滑曲线，避免每 20 秒跳一档
     cap: Math.min(capCeil, Math.round(70 + elapsed * 0.6)),
-    // 与 Boss 同一条每分钟等比累乘曲线（1.20^分钟），0 分钟基准额外 ×1.5。
-    hpScale: ENEMY_HP_MUL * hpGrowth(elapsed),
+    // 与 Boss 同源曲线（1.20^分钟），增长速率按 ENEMY_HP_RAMP_SCALE 降为 0.9 倍；
+    // 0 分钟基准额外 ×1.5：10 分钟约 7.9 倍。
+    hpScale: ENEMY_HP_MUL * hpGrowth(elapsed, ENEMY_HP_RAMP_SCALE),
     dmgAdd: Math.floor(tier / 2),
   };
 }

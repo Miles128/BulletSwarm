@@ -26,7 +26,7 @@ export function bossBoltSpeed(playerSpeed: number): number {
   return playerSpeed * BOSS_ATK_SPEED_MUL;
 }
 
-/** Boss 血量：按 1.20^分钟 等比累乘（与小怪的 1.18 曲线分开）；hpMul 已含威胁等级与诅咒加成 */
+/** Boss 血量：按 BOSS_HP_PER_MIN 每分钟等比累乘（小怪取该曲线的 0.9 倍速率）；hpMul 已含威胁等级与诅咒加成 */
 export function bossHp(elapsed: number, hpMul = 1): number {
   return Math.round(BOSS_BASE_HP * Math.pow(BOSS_HP_PER_MIN, Math.max(0, elapsed) / 60) * hpMul);
 }

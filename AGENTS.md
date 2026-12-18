@@ -127,7 +127,7 @@ npm run build   # tsc --noEmit + vite build
 - 对象池 `pop()` 后重置 `visible / active / alpha / tint / rotation / scale`。
 - 重开固定走 `resetRun()` 的 `releaseRunObjects()` → `resetRunState()` → `applyRunSetup()`；新增字段同步 `RunState` 与 `createRunState()`。
 - 敌人同屏上限基准 500，跨局威胁每级 +4 且不设硬顶；金币 240、掉落 40、粒子 120 / 180。提高前先评估帧率。
-- 玩家指数成长；小怪血量按 `hpGrowth()` 每分钟等比累乘（底数 `ENEMY_HP_PER_MIN` = 1.18），Boss 走 `BOSS_HP_PER_MIN` = 1.20；刷怪速率按分钟线性增长（`SPAWN_EARLY_BASE` + `SPAWN_LINEAR_PER_MIN`）。
+- 玩家指数成长、敌人血量按 `hpGrowth()` 每分钟等比累乘（Boss 用 `BOSS_HP_PER_MIN`，小怪按 `ENEMY_HP_RAMP_SCALE` 取 0.9 倍速率）。
 - AOE 半径只吃射程提升量的 25%，环形刀刃环绕半径吃 50%，线性射程与索敌吃 100%。
 - `dist/` 是构建产物，不要手改。
 

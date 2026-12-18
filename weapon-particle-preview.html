@@ -1,0 +1,931 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>投射物武器粒子重设计 · 方案预览</title>
+<style>
+  :root{
+    --bg:#070c11; --card:#0e1620; --line:#1b2a38; --ink:#e6f1fa; --dim:#7f96a8; --accent:#39f0c8;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;}
+  header{padding:28px 24px 8px;max-width:1200px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 10px;letter-spacing:.5px}
+  .lede{color:var(--dim);font-size:13px;line-height:1.85;margin:0;max-width:900px}
+  .lede b{color:#c8dcea;font-weight:600}
+  .scope{margin-top:12px;padding-left:12px;border-left:2px solid var(--accent)}
+  .principles{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0;padding:0;list-style:none}
+  .principles li{font-size:12px;color:#bcd2e2;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:#0b131b}
+  main{max-width:1200px;margin:0 auto;padding:20px 24px 20px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;overflow:hidden}
+  .card-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .card-head .dot{width:9px;height:9px;border-radius:50%;flex:none}
+  .card-head h3{font-size:14px;margin:0;font-weight:600}
+  .card-head .tag{font-size:11px;color:var(--dim);margin-left:auto}
+  canvas{display:block;width:100%;height:auto;border-radius:9px;background:#0b1116}
+  .spec{font-size:11.5px;color:#9db4c6;margin:8px 0 0;line-height:1.65}
+  .spec b{color:var(--accent);font-weight:600;margin-right:7px;font-size:11px}
+  .read{margin:6px 0 0;font-size:11.5px;color:#5f7b90}
+  .mixed{margin-top:28px}
+  .mixed h2{font-size:15px;margin:0 0 4px}
+  .mixed p{font-size:12px;color:var(--dim);margin:0 0 10px}
+  footer{max-width:1200px;margin:0 auto;padding:8px 24px 70px;font-size:12px;color:#5f7b90;line-height:2}
+  footer b{color:#8fb0c6;font-weight:600}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>投射物武器 · 粒子效果重设计方案</h1>
+  <p class="lede">
+    现状问题：投射物共用同一套「圆点柔光拖尾 + 12×12 星形火花」，<b>颜色是唯一区分维度</b>。
+    在密集怪群与加色混合下，金 / 珊瑚 / 琥珀全部糊成一片橙色。<br />
+    重设计思路：每把武器在<b>飞行段</b>同时具备两种签名 —— <b>形状语言</b>（粒子长什么样）、
+    <b>运动语言</b>（粒子怎么动），配合武器本体的节奏差异拉开辨识度。
+  </p>
+  <p class="lede scope">
+    <b>本次范围：仅 6 把非 AOE 投射物武器</b> —— 飞刀、散射飞镖、回旋镖、随身无人机、追踪导弹、破城重弩，
+    且只改飞行段：拖尾、弹体外观、枪口闪光、回旋镖折返环闪。<br />
+    <b>火球、地雷属于 AOE 武器，整把（弹体 + 拖尾 + 爆炸）完全保持现状，不在本次范围；</b>
+    闪电末端、冰霜新星与回响、绞肉漩涡坍缩等 AOE 表现同样一个粒子都不改。
+  </p>
+  <ul class="principles">
+    <li>① 只改非 AOE 武器的飞行段：拖尾 / 弹体 / 枪口</li>
+    <li>② 火球、地雷及全部 AOE 爆发完全不碰</li>
+    <li>③ 每把武器保留一个「只有它有」的运动行为</li>
+    <li>④ 全部走既有对象池，不新增运行时对象</li>
+  </ul>
+</header>
+
+<main>
+  <section class="grid" id="grid"></section>
+
+  <section class="mixed">
+    <h2>混战可读性检验</h2>
+    <p>六把非 AOE 武器同时开火 + 十个敌影。若仍能一眼分出「哪条线是谁」，方案即通过。</p>
+    <canvas id="mixed"></canvas>
+  </section>
+</main>
+
+<footer>
+  <b>落地范围：</b>新增 <code>src/game/tables/weaponParticle.ts</code> 表现表（按武器 id 给出拖尾类型 / 颜色 / 间隔 / 尺寸）；
+  <code>fx.ts</code> 增加 streak / smoke / ember / arc 四种发射器（复用同一 spark 池与既有数量上限）；
+  <code>BootScene</code> 补 2 张程序化贴图（streak、smoke）；<code>weapons.ts</code> 飞行段拖尾改为按 <code>Proj.particle</code> 查表分发。<br />
+  <b>明确不改：</b><code>explodeFire</code> / <code>explodeMine</code> / <code>explodeVolt</code> / <code>frostPulse</code> / <code>drawFrostNova</code> /
+  <code>drawBurst</code> / <code>drawShards</code> 等全部 AOE 爆发绘制与伤害结算，一行都不动。<br />
+  <b>说明：</b>本页仅为方案评审用的独立预览，未改动任何游戏代码。
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var TAU = Math.PI * 2;
+  function rnd(a, b) { if (b === undefined) { b = a; a = 0; } return a + Math.random() * (b - a); }
+
+  /* ------------------------------------------------------------------ */
+  /* 粒子基础                                                            */
+  /* ------------------------------------------------------------------ */
+
+  var GLOW_STEPS = [0.16, 0.24, 0.34, 0.5];
+
+  function softCircle(ctx, x, y, r, color, alpha) {
+    if (r <= 0 || alpha <= 0) return;
+    ctx.fillStyle = color;
+    for (var i = 4; i >= 1; i--) {
+      ctx.globalAlpha = alpha * GLOW_STEPS[4 - i];
+      ctx.beginPath();
+      ctx.arc(x, y, r * (i / 4), 0, TAU);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function star4(ctx, r, color, alpha) {
+    if (r <= 0) return;
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = color;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = Math.max(1, r * 0.16);
+    for (var i = 0; i < 4; i++) {
+      var a = (i * Math.PI) / 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      ctx.stroke();
+    }
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, Math.max(0.8, r * 0.14), 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  function emit(sim, kind, x, y, o) {
+    o = o || {};
+    if (sim.parts.length > 760) return;
+    var life = o.life === undefined ? 0.3 : o.life;
+    sim.parts.push({
+      kind: kind, x: x, y: y,
+      vx: o.vx || 0, vy: o.vy || 0,
+      life: life, max: life,
+      size: o.size === undefined ? 3 : o.size,
+      color: o.color || '#ffffff',
+      alpha: o.alpha === undefined ? 1 : o.alpha,
+      drag: o.drag || 0,
+      rot: o.rot || 0, spin: o.spin || 0,
+      len: o.len || 0, grow: o.grow || 0,
+      ang: o.ang || 0
+    });
+  }
+
+  function drawParticle(ctx, p) {
+    var k = Math.max(0, p.life / p.max);
+    switch (p.kind) {
+      case 'dot':
+        softCircle(ctx, p.x, p.y, p.size * (0.6 + 0.4 * k), p.color, p.alpha * k);
+        break;
+      case 'ember': {
+        var fl = 0.55 + 0.45 * Math.sin(p.life * 46 + p.x);
+        softCircle(ctx, p.x, p.y, p.size * (0.55 + 0.45 * k), p.color, p.alpha * k * fl);
+        break;
+      }
+      case 'smoke':
+        softCircle(ctx, p.x, p.y, p.size, p.color, p.alpha * k);
+        break;
+      case 'flash':
+        softCircle(ctx, p.x, p.y, p.size * (0.45 + 0.55 * k), p.color, p.alpha * k);
+        break;
+      case 'spark':
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        star4(ctx, p.size * (0.5 + 0.5 * k), p.color, p.alpha * k);
+        ctx.restore();
+        break;
+      case 'streak':
+        ctx.globalAlpha = p.alpha * k;
+        ctx.strokeStyle = p.color;
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(1, p.size * k);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x - Math.cos(p.ang) * p.len, p.y - Math.sin(p.ang) * p.len);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        break;
+      case 'chip':
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = p.alpha * k;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size * 0.5, -p.size * 0.8, p.size, p.size * 1.6);
+        ctx.restore();
+        break;
+      case 'ring': {
+        var t = 1 - k;
+        ctx.globalAlpha = p.alpha * k;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1, 4.5 * k);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(1, p.size * (0.35 + 0.65 * t)), 0, TAU);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        break;
+      }
+      case 'arc': {
+        var tt = 1 - k;
+        ctx.globalAlpha = p.alpha * k;
+        ctx.strokeStyle = p.color;
+        ctx.lineWidth = Math.max(1, 5 * k);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(1, p.size * (1 + tt * 0.28)), p.ang, p.ang + p.len);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        break;
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* 武器表现表：fire / trail / impact                                   */
+  /* ------------------------------------------------------------------ */
+
+  var WEAPONS = {
+    dagger: {
+      cd: 1.0,
+      fire: function (sim, from, target) {
+        var a = Math.atan2(target.y - from.y, target.x - from.x);
+        sim.projs.push({
+          w: 'dagger', kind: 'linear', x: from.x, y: from.y,
+          vx: Math.cos(a) * 520, vy: Math.sin(a) * 520,
+          life: 0.6, r: 7, rot: a, trailT: 0, pierce: 0,
+          color: '#ffd257', hi: '#fff3c4'
+        });
+        emit(sim, 'spark', from.x + Math.cos(a) * 18, from.y + Math.sin(a) * 18,
+          { size: 13, color: '#fff3c4', life: 0.09, rot: a });
+      },
+      trail: function (sim, p, dt) {
+        p.trailT -= dt;
+        if (p.trailT > 0) return;
+        p.trailT = 0.016;
+        var a = Math.atan2(p.vy, p.vx);
+        emit(sim, 'streak', p.x, p.y,
+          { ang: a, len: 46, size: 3.6, color: '#ffd257', life: 0.14, alpha: 0.9 });
+        emit(sim, 'streak', p.x, p.y,
+          { ang: a, len: 30, size: 1.4, color: '#fff3c4', life: 0.11, alpha: 1 });
+        if (Math.random() < 0.45) {
+          emit(sim, 'dot', p.x, p.y, { size: 2.8, color: '#fff3c4', life: 0.11 });
+        }
+      },
+      impact: function (sim, p, x, y) {
+        var a = Math.atan2(p.vy, p.vx);
+        var offs = [-0.55, 0, 0.55];
+        for (var i = 0; i < offs.length; i++) {
+          emit(sim, 'streak', x, y,
+            { ang: a + offs[i], len: 24, size: 2.1, color: '#ffd257', life: 0.14 });
+        }
+        emit(sim, 'spark', x, y, { size: 15, color: '#fff3c4', life: 0.09, rot: a });
+      }
+    },
+
+    spread: {
+      cd: 1.35,
+      fire: function (sim, from, target) {
+        var base = Math.atan2(target.y - from.y, target.x - from.x);
+        for (var i = 0; i < 5; i++) {
+          var a = base + (i / 4 - 0.5) * 0.62 + rnd(-0.12, 0.12);
+          sim.projs.push({
+            w: 'spread', kind: 'linear', x: from.x, y: from.y,
+            vx: Math.cos(a) * 460, vy: Math.sin(a) * 460,
+            life: 0.56, r: 6, rot: a, spin: 14, trailT: 0, pierce: 0,
+            color: '#ff7a3c', hi: '#ffd0a0'
+          });
+        }
+        emit(sim, 'arc', from.x, from.y,
+          { ang: base - 0.34, len: 0.68, size: 40, color: '#ff7a3c', life: 0.15, alpha: 0.9 });
+      },
+      trail: function (sim, p, dt) {
+        p.trailT -= dt;
+        if (p.trailT > 0) return;
+        p.trailT = 0.05;
+        emit(sim, 'dot', p.x, p.y, { size: 2.6, color: '#ff7a3c', life: 0.15, alpha: 0.7 });
+      },
+      impact: function (sim, p, x, y) {
+        emit(sim, 'spark', x, y, { size: 8, color: '#ffd0a0', life: 0.08 });
+        emit(sim, 'dot', x, y, { size: 4, color: '#ff7a3c', life: 0.11 });
+      }
+    },
+
+    fireball: {
+      cd: 1.9,
+      fire: function (sim, from, target) {
+        var a = Math.atan2(target.y - from.y, target.x - from.x);
+        var dist = Math.hypot(target.x - from.x, target.y - from.y);
+        var speed = 320;
+        sim.projs.push({
+          w: 'fireball', kind: 'lob', x: from.x, y: from.y,
+          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+          life: Math.max(0.22, dist / speed), r: 10, rot: a, trailT: 0,
+          color: '#ff5a1f', hi: '#ffe14d'
+        });
+      },
+      trail: function (sim, p, dt) {
+        p.trailT -= dt;
+        if (p.trailT > 0) return;
+        p.trailT = 0.03;
+        emit(sim, 'ember', p.x + rnd(-3, 3), p.y + rnd(-3, 3), {
+          vx: rnd(-18, 18), vy: rnd(-46, -16),
+          size: rnd(1.8, 3.4),
+          color: Math.random() < 0.5 ? '#ffe14d' : '#ff5a1f',
+          life: rnd(0.3, 0.5)
+        });
+        if (Math.random() < 0.35) {
+          emit(sim, 'smoke', p.x, p.y, {
+            vx: rnd(-8, 8), vy: rnd(-26, -10),
+            size: 6, color: '#ff7a33', life: 0.42, alpha: 0.2, grow: 18
+          });
+        }
+      },
+      impact: function (sim, p, x, y) {
+        var r = 44;
+        emit(sim, 'flash', x, y, { size: r, color: '#ff5a1f', life: 0.34, alpha: 0.75 });
+        emit(sim, 'flash', x, y, { size: r * 0.62, color: '#ffe14d', life: 0.26, alpha: 0.9 });
+        for (var i = 0; i < 6; i++) {
+          var a = (i / 6) * TAU + rnd(-0.2, 0.2);
+          emit(sim, 'spark', x + Math.cos(a) * r * 0.4, y + Math.sin(a) * r * 0.4, {
+            vx: Math.cos(a) * rnd(60, 160), vy: Math.sin(a) * rnd(60, 160),
+            size: rnd(3, 6), color: i % 2 ? '#ffe14d' : '#ff5a1f',
+            life: rnd(0.2, 0.4), drag: 3
+          });
+        }
+      }
+    },
+
+    boomerang: {
+      cd: 1.8,
+      fire: function (sim, from, target) {
+        var a = Math.atan2(target.y - from.y, target.x - from.x) + Math.PI + rnd(-0.3, 0.3);
+        var speed = 420;
+        sim.projs.push({
+          w: 'boomerang', kind: 'boomerang', x: from.x, y: from.y,
+          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+          life: 1.4, maxLife: 1.4, r: 12, rot: 0, spin: 14, trailT: 0,
+          pierce: 2, color: '#9ee62a', hi: '#eeffb0'
+        });
+      },
+      trail: function (sim, p, dt) {
+        p.trailT -= dt;
+        if (p.trailT > 0) return;
+        p.trailT = 0.028;
+        emit(sim, 'dot', p.x, p.y, { size: 3.2, color: '#9ee62a', life: 0.2, alpha: 0.75 });
+      },
+      impact: function (sim, p, x, y) {
+        var a = Math.atan2(p.vy, p.vx);
+        emit(sim, 'arc', x, y,
+          { ang: a - 0.8, len: 1.6, size: 20, color: '#eeffb0', life: 0.16, alpha: 0.95 });
+        for (var i = 0; i < 3; i++) {
+          emit(sim, 'spark', x, y, { size: rnd(5, 9), color: '#9ee62a', life: 0.16 });
+        }
+      }
+    },
+
+    mine: {
+      cd: 2.4,
+      fire: function (sim, from) {
+        var a = rnd(0, TAU), d = rnd(52, 94);
+        var x = from.x + Math.cos(a) * d, y = from.y + Math.sin(a) * d;
+        sim.projs.push({
+          w: 'mine', kind: 'timed', x: x, y: y, vx: 0, vy: 0,
+          life: 1.5, maxLife: 1.5, r: 14, rot: 0, trailT: 0,
+          color: '#ffab24', hi: '#9fb4c8'
+        });
+        emit(sim, 'ring', x, y, { size: 18, color: '#9fb4c8', life: 0.3, alpha: 0.7 });
+      },
+      trail: function (sim, p, dt) {
+        p.trailT -= dt;
+        if (p.trailT > 0) return;
+        p.trailT = 0.15;
+        emit(sim, 'smoke', p.x + rnd(-4, 4), p.y - 7, {
+          vx: rnd(-6, 6), vy: rnd(-26, -12),
+          size: 3, color: '#8fa3b6', life: 0.55, alpha: 0.15, grow: 9
+        });
+      },
+      impact: function (sim, p, x, y) {
+        var r = 72;
+        emit(sim, 'flash', x, y, { size: r * 0.72, color: '#ffab24', life: 0.22, alpha: 0.6 });
+        emit(sim, 'ring', x, y, { size: r, color: '#9fb4c8', life: 0.3, alpha: 0.85 });
+        var L = r * 0.95;
+        emit(sim, 'streak', x + L / 2, y, { ang: 0, len: L, size: 7, color: '#9fb4c8', life: 0.22, alpha: 0.85 });
+        emit(sim, 'streak', x - L / 2, y, { ang: Math.PI, len: L, size: 7, color: '#9fb4c8', life: 0.22, alpha: 0.85 });
+        emit(sim, 'streak', x, y + L / 2, { ang: Math.PI / 2, len: L, size: 7, color: '#9fb4c8', life: 0.22, alpha: 0.85 });
+        emit(sim, 'streak', x, y - L / 2, { ang: -Math.PI / 2, len: L, size: 7, color: '#9fb4c8', life: 0.22, alpha: 0.85 });
+        for (var i = 0; i < 12; i++) {
+          var a = (i / 12) * TAU + rnd(-0.1, 0.1);
+          emit(sim, 'chip', x + Math.cos(a) * r * 0.25, y + Math.sin(a) * r * 0.25, {
+            vx: Math.cos(a) * rnd(120, 280), vy: Math.sin(a) * rnd(120, 280),
+            size: rnd(4, 7), color: i % 3 ? '#9fb4c8' : '#ffc04d',
+            life: rnd(0.25, 0.48), drag: 3.2, spin: rnd(-16, 16)
+          });
+        }
+      }
+    },
+
+    drone: {
+      cd: 0.62,
+      fire: function (sim, from, target) {
+        var d = sim.drone || from;
+        var a = Math.atan2(target.y - d.y, target.x - d.x);
+        sim.projs.push({
+          w: 'drone', kind: 'linear', x: d.x, y: d.y,
+          vx: Math.cos(a) * 560, vy: Math.sin(a) * 560,
+          life: 0.5, r: 6, rot: a, trailT: 0, pierce: 0,
+          color: '#2f9fff', hi: '#d6f2ff'
+        });
+        emit(sim, 'spark', d.x, d.y, { size: 10, color: '#d6f2ff', life: 0.07, rot: a });
+        emit(sim, 'ring', d.x, d.y, { size: 7, color: '#2f9fff', life: 0.15, alpha: 0.85 });
+      },
+      trail: function (sim, p, dt) {
+        p.trailT -= dt;
+        if (p.trailT > 0) return;
+        p.trailT = 0.035;
+        var a = Math.atan2(p.vy, p.vx);
+        emit(sim, 'streak', p.x, p.y,
+          { ang: a, len: 13, size: 2.1, color: '#2f9fff', life: 0.1, alpha: 0.85 });
+      },
+      impact: function (sim, p, x, y) {
+        emit(sim, 'ring', x, y, { size: 9, color: '#2f9fff', life: 0.18, alpha: 0.7 });
+        emit(sim, 'spark', x, y, { size: 7, color: '#d6f2ff', life: 0.09 });
+      }
+    },
+
+    missile: {
+      cd: 2.1,
+      fire: function (sim, from, target) {
+        var a = Math.atan2(target.y - from.y, target.x - from.x);
+        sim.projs.push({
+          w: 'missile', kind: 'homing', x: from.x, y: from.y,
+          vx: Math.cos(a) * 175, vy: Math.sin(a) * 175,
+          life: 2.6, r: 8, rot: a, turn: 2.8, trailT: 0,
+          pierce: 0, chargeT: 0, charged: 0,
+          color: '#ff5470', hi: '#ffe9a8'
+        });
+      },
+      trail: function (sim, p, dt) {
+        p.trailT -= dt;
+        if (p.trailT <= 0) {
+          p.trailT = 0.028;
+          emit(sim, 'smoke', p.x, p.y, {
+            vx: rnd(-10, 10), vy: rnd(-10, 10),
+            size: 6, color: '#cdd8e4', life: 0.7, alpha: 0.26, grow: 32
+          });
+          emit(sim, 'dot', p.x, p.y, { size: 3.6, color: '#ff5470', life: 0.17 });
+        }
+        p.chargeT += dt;
+        if (p.chargeT >= 0.25 && p.charged < 3) {
+          p.chargeT -= 0.25;
+          p.charged++;
+          emit(sim, 'ring', p.x, p.y, { size: 11, color: '#ffe9a8', life: 0.22, alpha: 0.85 });
+        }
+      },
+      impact: function (sim, p, x, y) {
+        emit(sim, 'flash', x, y, { size: 28, color: '#ff5470', life: 0.26, alpha: 0.8 });
+        for (var i = 0; i < 6; i++) {
+          var a = rnd(0, TAU);
+          emit(sim, 'spark', x, y, {
+            vx: Math.cos(a) * rnd(50, 140), vy: Math.sin(a) * rnd(50, 140),
+            size: rnd(3, 6), color: '#ff5470', life: rnd(0.18, 0.32), drag: 3
+          });
+        }
+        for (var j = 0; j < 4; j++) {
+          emit(sim, 'smoke', x + rnd(-10, 10), y + rnd(-10, 10), {
+            size: 8, color: '#cdd8e4', life: 0.5, alpha: 0.17, grow: 22
+          });
+        }
+      }
+    },
+
+    ballista: {
+      cd: 2.3,
+      fire: function (sim, from, target) {
+        var a = Math.atan2(target.y - from.y, target.x - from.x);
+        var dist = Math.hypot(target.x - from.x, target.y - from.y);
+        var speed = 1300;
+        sim.projs.push({
+          w: 'ballista', kind: 'fast', x: from.x, y: from.y,
+          vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+          life: dist / speed, r: 7, rot: a, trailT: 0, pierce: 0,
+          color: '#9fb8d0', hi: '#fff3c4'
+        });
+        emit(sim, 'ring', from.x + Math.cos(a) * 14, from.y + Math.sin(a) * 14,
+          { size: 20, color: '#9fb8d0', life: 0.22, alpha: 0.85 });
+        for (var i = 0; i < 4; i++) {
+          var aa = a + Math.PI + rnd(-0.5, 0.5);
+          emit(sim, 'streak', from.x + Math.cos(a) * 16, from.y + Math.sin(a) * 16,
+            { ang: aa, len: rnd(14, 28), size: 2.6, color: '#fff3c4', life: 0.16 });
+        }
+      },
+      trail: function (sim, p, dt) {
+        p.trailT -= dt;
+        if (p.trailT > 0) return;
+        p.trailT = 0.012;
+        var a = Math.atan2(p.vy, p.vx);
+        emit(sim, 'streak', p.x, p.y, { ang: a, len: 84, size: 9, color: '#2f4a63', life: 0.17, alpha: 0.5 });
+        emit(sim, 'streak', p.x, p.y, { ang: a, len: 66, size: 4.5, color: '#9fb8d0', life: 0.15, alpha: 0.85 });
+        emit(sim, 'streak', p.x, p.y, { ang: a, len: 42, size: 1.8, color: '#ffffff', life: 0.1, alpha: 1 });
+      },
+      impact: function (sim, p, x, y) {
+        var a = Math.atan2(p.vy, p.vx);
+        emit(sim, 'streak', x - Math.cos(a) * 18, y - Math.sin(a) * 18,
+          { ang: a, len: 76, size: 7, color: '#9fb8d0', life: 0.22, alpha: 0.8 });
+        emit(sim, 'streak', x - Math.cos(a) * 12, y - Math.sin(a) * 12,
+          { ang: a, len: 56, size: 2.5, color: '#ffffff', life: 0.17, alpha: 1 });
+        for (var i = 0; i < 7; i++) {
+          var aa = a + Math.PI + rnd(-0.95, 0.95);
+          emit(sim, 'chip', x, y, {
+            vx: Math.cos(aa) * rnd(90, 230), vy: Math.sin(aa) * rnd(90, 230),
+            size: rnd(3, 6), color: i % 2 ? '#9fb8d0' : '#fff3c4',
+            life: rnd(0.2, 0.4), drag: 3, spin: rnd(-18, 18)
+          });
+        }
+      }
+    }
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* 场景                                                                */
+  /* ------------------------------------------------------------------ */
+
+  function segCircle(x1, y1, x2, y2, cx, cy, r) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var l2 = dx * dx + dy * dy || 1;
+    var t = ((cx - x1) * dx + (cy - y1) * dy) / l2;
+    t = Math.max(0, Math.min(1, t));
+    var px = x1 + dx * t, py = y1 + dy * t;
+    return (cx - px) * (cx - px) + (cy - py) * (cy - py) <= r * r;
+  }
+
+  function Sim(canvas, ids, opts) {
+    opts = opts || {};
+    this.cv = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.W = opts.w || 340;
+    this.H = opts.h || 200;
+    this.dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = this.W * this.dpr;
+    canvas.height = this.H * this.dpr;
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    this.ids = ids;
+    this.cdK = ids.length > 1 ? 1 : 0.55;
+    this.parts = [];
+    this.projs = [];
+    this.enemies = [];
+    this.player = { x: this.W / 2, y: this.H / 2 };
+    this.timers = {};
+    this.drone = null;
+    for (var i = 0; i < ids.length; i++) this.timers[ids[i]] = rnd(0.05, ids.length > 1 ? 0.9 : 0.3);
+    this.spawnEnemies(opts.enemies || (ids.length > 1 ? 10 : 3));
+  }
+
+  Sim.prototype.spawnEnemies = function (n) {
+    this.enemies = [];
+    var R = Math.min(this.W, this.H) * 0.42;
+    for (var i = 0; i < n; i++) {
+      var a = (i / n) * TAU + rnd(-0.35, 0.35);
+      var d = R * rnd(0.55, 1);
+      this.enemies.push({
+        x: this.player.x + Math.cos(a) * d,
+        y: this.player.y + Math.sin(a) * d,
+        vx: rnd(-16, 16), vy: rnd(-16, 16),
+        r: 11, flash: 0, t: rnd(0, 2)
+      });
+    }
+  };
+
+  Sim.prototype.nearest = function (x, y) {
+    var best = null, bd = Infinity;
+    for (var i = 0; i < this.enemies.length; i++) {
+      var e = this.enemies[i];
+      var d = (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    return best;
+  };
+
+  Sim.prototype.update = function (dt) {
+    var p = this.player;
+
+    if (this.ids.indexOf('drone') >= 0) {
+      if (!this.drone) this.drone = { x: p.x + 46, y: p.y, ang: 0 };
+      this.drone.ang += dt * 1.2;
+      var tx = p.x + Math.cos(this.drone.ang) * 46;
+      var ty = p.y + Math.sin(this.drone.ang) * 46;
+      var k = Math.min(1, dt * 6);
+      this.drone.x += (tx - this.drone.x) * k;
+      this.drone.y += (ty - this.drone.y) * k;
+    }
+
+    for (var i = 0; i < this.ids.length; i++) {
+      var id = this.ids[i];
+      this.timers[id] -= dt;
+      if (this.timers[id] > 0) continue;
+      this.timers[id] = WEAPONS[id].cd * this.cdK * rnd(0.9, 1.1);
+      var target = this.nearest(p.x, p.y);
+      if (!target && id !== 'mine') continue;
+      WEAPONS[id].fire(this, p, target);
+    }
+
+    for (var j = 0; j < this.enemies.length; j++) {
+      var e = this.enemies[j];
+      e.t -= dt;
+      if (e.t <= 0) { e.t = rnd(0.8, 2.2); e.vx = rnd(-18, 18); e.vy = rnd(-18, 18); }
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+      if (e.x < 26) { e.x = 26; e.vx = Math.abs(e.vx); }
+      if (e.x > this.W - 26) { e.x = this.W - 26; e.vx = -Math.abs(e.vx); }
+      if (e.y < 26) { e.y = 26; e.vy = Math.abs(e.vy); }
+      if (e.y > this.H - 26) { e.y = this.H - 26; e.vy = -Math.abs(e.vy); }
+      if (e.flash > 0) e.flash -= dt;
+    }
+
+    for (var m = this.projs.length - 1; m >= 0; m--) {
+      var pr = this.projs[m];
+      var spec = WEAPONS[pr.w];
+      var px = pr.x, py = pr.y;
+
+      pr.life -= dt;
+      pr.hitCd = (pr.hitCd || 0) - dt;
+
+      if (pr.kind === 'homing') {
+        var tgt = this.nearest(pr.x, pr.y);
+        if (tgt) {
+          var cur = Math.atan2(pr.vy, pr.vx);
+          var want = Math.atan2(tgt.y - pr.y, tgt.x - pr.x);
+          var diff = Math.atan2(Math.sin(want - cur), Math.cos(want - cur));
+          var maxTurn = pr.turn * dt;
+          var na = cur + Math.max(-maxTurn, Math.min(maxTurn, diff));
+          var sp = Math.hypot(pr.vx, pr.vy);
+          pr.vx = Math.cos(na) * sp;
+          pr.vy = Math.sin(na) * sp;
+          pr.rot = na;
+        }
+      } else if (pr.kind === 'boomerang') {
+        if (!pr.returned && pr.life < pr.maxLife * 0.5) {
+          pr.returned = true;
+          this.onBoomerangReturn(pr);
+        }
+        if (pr.returned) {
+          var dx = p.x - pr.x, dy = p.y - pr.y;
+          var dd = Math.hypot(dx, dy) || 1;
+          var bsp = Math.hypot(pr.vx, pr.vy) || 420;
+          pr.vx = (dx / dd) * bsp;
+          pr.vy = (dy / dd) * bsp;
+        }
+        pr.rot += pr.spin * dt;
+      }
+
+      pr.x += pr.vx * dt;
+      pr.y += pr.vy * dt;
+
+      spec.trail(this, pr, dt);
+
+      var dead = false;
+
+      if (pr.kind !== 'lob' && pr.kind !== 'timed' && pr.hitCd <= 0) {
+        for (var q = 0; q < this.enemies.length; q++) {
+          var en = this.enemies[q];
+          if (!segCircle(px, py, pr.x, pr.y, en.x, en.y, en.r + pr.r)) continue;
+          spec.impact(this, pr, en.x, en.y);
+          en.flash = 0.2;
+          var pushA = Math.atan2(en.y - pr.y, en.x - pr.x);
+          en.x += Math.cos(pushA) * 5;
+          en.y += Math.sin(pushA) * 5;
+          if (pr.pierce > 0) {
+            pr.pierce--;
+            pr.hitCd = 0.14;
+          } else {
+            dead = true;
+          }
+          break;
+        }
+      }
+
+      if (pr.life <= 0) {
+        if (pr.kind === 'lob' || pr.kind === 'timed') {
+          spec.impact(this, pr, pr.x, pr.y);
+        }
+        dead = true;
+      }
+
+      if (dead) this.projs.splice(m, 1);
+    }
+
+    for (var n = this.parts.length - 1; n >= 0; n--) {
+      var pt = this.parts[n];
+      pt.life -= dt;
+      if (pt.life <= 0) { this.parts.splice(n, 1); continue; }
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.drag) {
+        var f = Math.max(0, 1 - pt.drag * dt);
+        pt.vx *= f;
+        pt.vy *= f;
+      }
+      pt.rot += pt.spin * dt;
+      if (pt.grow) pt.size += pt.grow * dt;
+    }
+  };
+
+  Sim.prototype.render = function () {
+    var ctx = this.ctx, W = this.W, H = this.H;
+
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#0b1116';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(120,180,220,0.045)';
+    ctx.lineWidth = 1;
+    for (var gx = 40; gx < W; gx += 40) {
+      ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+    }
+    for (var gy = 40; gy < H; gy += 40) {
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+    }
+
+    for (var i = 0; i < this.enemies.length; i++) {
+      var e = this.enemies[i];
+      ctx.fillStyle = '#18242f';
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#2d4457'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, TAU); ctx.stroke();
+      if (e.flash > 0) {
+        ctx.globalAlpha = Math.min(1, e.flash / 0.2) * 0.85;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r, 0, TAU); ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+    }
+
+    var p = this.player;
+    ctx.fillStyle = '#0e1a24';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#39f0c8'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#d6fff4';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, TAU); ctx.fill();
+
+    if (this.drone) {
+      ctx.fillStyle = '#0f2230';
+      ctx.strokeStyle = '#2f9fff';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(this.drone.x, this.drone.y, 7, 0, TAU); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d6f2ff';
+      ctx.beginPath(); ctx.arc(this.drone.x, this.drone.y, 2.4, 0, TAU); ctx.fill();
+    }
+
+    for (var mi = 0; mi < this.projs.length; mi++) {
+      var pm = this.projs[mi];
+      if (pm.w !== 'mine') continue;
+      var kk = 1 - pm.life / pm.maxLife;
+      var pulse = 0.5 + 0.5 * Math.sin((pm.maxLife - pm.life) * (12 + 20 * kk));
+      ctx.save();
+      ctx.strokeStyle = '#ffc04d';
+      ctx.globalAlpha = 0.2 + pulse * 0.55;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 7]);
+      ctx.beginPath(); ctx.arc(pm.x, pm.y, 72, 0, TAU); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = '#22303d';
+      ctx.beginPath(); ctx.arc(pm.x, pm.y, 14, 0, TAU); ctx.fill();
+      ctx.strokeStyle = '#9fb4c8'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(pm.x, pm.y, 14, 0, TAU); ctx.stroke();
+      ctx.fillStyle = '#ff4d4d';
+      ctx.globalAlpha = 0.55 + pulse * 0.45;
+      ctx.beginPath(); ctx.arc(pm.x, pm.y, 3.5 + pulse * 2.5, 0, TAU); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    for (var n = 0; n < this.parts.length; n++) drawParticle(ctx, this.parts[n]);
+
+    for (var pi = 0; pi < this.projs.length; pi++) {
+      var pr = this.projs[pi];
+      if (pr.w === 'mine') continue;
+      ctx.save();
+      ctx.translate(pr.x, pr.y);
+      ctx.rotate(pr.rot || 0);
+      if (pr.w === 'dagger') {
+        ctx.globalAlpha = 0.35;
+        ctx.fillStyle = '#ffd257';
+        ctx.fillRect(-19, -4.5, 38, 9);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#fff3c4';
+        ctx.fillRect(-14, -1.5, 30, 3);
+      } else if (pr.w === 'spread') {
+        star4(ctx, 11, '#ffd0a0', 1);
+        ctx.fillStyle = '#ff7a3c';
+        ctx.beginPath(); ctx.arc(0, 0, 3, 0, TAU); ctx.fill();
+      } else if (pr.w === 'fireball') {
+        softCircle(ctx, 0, 0, 18, '#ff5a1f', 0.55);
+        softCircle(ctx, 0, 0, 11, '#ff5a1f', 0.95);
+        softCircle(ctx, 0, 0, 5, '#ffe14d', 1);
+      } else if (pr.w === 'boomerang') {
+        ctx.strokeStyle = '#9ee62a';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(0, 0, 11, -1.15, 1.15); ctx.stroke();
+        ctx.strokeStyle = '#eeffb0';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(0, 0, 11, -1.15, 1.15); ctx.stroke();
+      } else if (pr.w === 'drone') {
+        softCircle(ctx, 0, 0, 9, '#2f9fff', 0.6);
+        softCircle(ctx, 0, 0, 4, '#d6f2ff', 1);
+      } else if (pr.w === 'missile') {
+        ctx.fillStyle = '#ff5470';
+        ctx.fillRect(-8, -3, 14, 6);
+        ctx.fillStyle = '#ffe9a8';
+        ctx.beginPath();
+        ctx.moveTo(6, -3); ctx.lineTo(12, 0); ctx.lineTo(6, 3);
+        ctx.closePath(); ctx.fill();
+        softCircle(ctx, -9, 0, 7, '#ff5470', 0.8);
+      } else if (pr.w === 'ballista') {
+        ctx.fillStyle = '#9fb8d0';
+        ctx.fillRect(-16, -2.4, 22, 4.8);
+        ctx.fillStyle = '#fff3c4';
+        ctx.beginPath();
+        ctx.moveTo(6, -4); ctx.lineTo(16, 0); ctx.lineTo(6, 4);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+  };
+
+  /* 修正上面误写的占位：回旋镖折返环闪 */
+  Sim.prototype.onBoomerangReturn = function (pr) {
+    emit(this, 'ring', pr.x, pr.y, { size: 34, color: '#eeffb0', life: 0.26, alpha: 0.9 });
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* 卡片                                                                */
+  /* ------------------------------------------------------------------ */
+
+  var DEFS = [
+    {
+      id: 'dagger', name: '飞刀', tag: '单体 · 物理', color: '#ffd257',
+      trail: '细长金色运动线（streak）', hit: '三道短割痕 + 白芯十字',
+      read: '签名：最快、最细、拉成一笔直线'
+    },
+    {
+      id: 'spread', name: '散射飞镖', tag: '扇形 · 物理', color: '#ff7a3c',
+      trail: '稀疏珊瑚碎点（dot）', hit: '微型十字星',
+      read: '签名：多而碎，齐射时有一道扇形幕布'
+    },
+    {
+      id: 'boomerang', name: '回旋镖', tag: '往返 · 物理', color: '#9ee62a',
+      trail: '翠绿弧点残影', hit: '折返环闪 + 绿弧斩',
+      read: '签名：唯一会半空反向的弹体'
+    },
+    {
+      id: 'drone', name: '随身无人机', tag: '召唤 · 物理', color: '#2f9fff',
+      trail: '断续天蓝短线', hit: '小蓝涟漪',
+      read: '签名：枪口闪光在玩家身边亮起'
+    },
+    {
+      id: 'missile', name: '追踪导弹', tag: '追踪 · 单体', color: '#ff5470',
+      trail: '白烟尾（smoke）+ 玫瑰尾焰', hit: '玫瑰爆点',
+      read: '签名：唯一拖浓烟、且弹道会拐弯'
+    },
+    {
+      id: 'ballista', name: '破城重弩', tag: '狙击 · 单体', color: '#9fb8d0',
+      trail: '钢青粗音爆线（三层）', hit: '凿击痕 + 金属碎屑',
+      read: '签名：唯一又粗又直又长的贯穿线'
+    }
+  ];
+
+  var sims = [];
+  var grid = document.getElementById('grid');
+
+  for (var d = 0; d < DEFS.length; d++) {
+    (function (def) {
+      var card = document.createElement('article');
+      card.className = 'card';
+
+      var head = document.createElement('div');
+      head.className = 'card-head';
+      head.innerHTML =
+        '<span class="dot" style="background:' + def.color + '"></span>' +
+        '<h3>' + def.name + '</h3>' +
+        '<span class="tag">' + def.tag + '</span>';
+      card.appendChild(head);
+
+      var cv = document.createElement('canvas');
+      card.appendChild(cv);
+
+      var s1 = document.createElement('p');
+      s1.className = 'spec';
+      s1.innerHTML = '<b>轨迹</b>' + def.trail;
+      card.appendChild(s1);
+
+      var s2 = document.createElement('p');
+      s2.className = 'spec';
+      s2.innerHTML = '<b>命中</b>' + def.hit;
+      card.appendChild(s2);
+
+      var rd = document.createElement('p');
+      rd.className = 'read';
+      rd.textContent = def.read;
+      card.appendChild(rd);
+
+      grid.appendChild(card);
+      sims.push(new Sim(cv, [def.id], { w: 340, h: 200, enemies: def.id === 'mine' ? 4 : 3 }));
+    })(DEFS[d]);
+  }
+
+  var mixedCanvas = document.getElementById('mixed');
+  var mixedIds = DEFS.map(function (x) { return x.id; });
+  sims.push(new Sim(mixedCanvas, mixedIds, { w: 1000, h: 420, enemies: 12 }));
+
+  var last = performance.now();
+  function loop(now) {
+    var dt = Math.min(0.033, (now - last) / 1000);
+    last = now;
+    for (var i = 0; i < sims.length; i++) {
+      sims[i].update(dt);
+      sims[i].render();
+    }
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

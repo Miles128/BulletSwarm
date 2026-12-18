@@ -362,15 +362,16 @@ describe('刷怪规则', () => {
     expect(turnToward(3.0, -3.0, 1)).toBeCloseTo(-3.0);
   });
 
-  it('小怪血量按 1.18^分钟 等比累乘，Boss 单独走 1.20', () => {
+  it('血量按分钟等比累乘，小怪增速为 Boss 曲线的 0.9 倍', () => {
     const hp = (t: number) => spawnTuning(t).hpScale;
     const step = hp(60) / hp(0);
-    expect(step).toBeCloseTo(1.18, 5);
+    expect(step).toBeGreaterThan(1);
     // 每分钟乘同一个倍率：第 2 / 10 分钟分别是倍率的 2 / 10 次方
     expect(hp(120) / hp(60)).toBeCloseTo(step, 5);
     expect(hp(600) / hp(0)).toBeCloseTo(step ** 10, 5);
-    // Boss 更肉：同样 10 分钟，Boss 增速（1.20）高于小怪（1.18）
-    expect(bossHp(600) / bossHp(0)).toBeCloseTo(1.2 ** 10, 2);
+    // 小怪每分钟倍率 = Boss 每分钟倍率的 0.9 次方（Boss 血量取整后允许微小误差）
+    expect(step).toBeCloseTo((bossHp(60) / bossHp(0)) ** 0.9, 3);
+    expect(hp(600) / hp(0)).toBeCloseTo((bossHp(600) / bossHp(0)) ** 0.9, 3);
   });
 
   it('出怪速度按分钟线性增长，没有阶段跳变', () => {
