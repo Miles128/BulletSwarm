@@ -31,7 +31,6 @@ import {
   BOSS_SPAWN_RATE_MUL,
   BOSS_TIMES,
   BOSS_ULT_PER_BOSS,
-  EVO_LEVELS_REQUIRED,
 } from '../game/constants';
 import { BOSS_ULTIMATE_TIERS, BS, bossUnlockedSkillCount } from '../game/bossSkills';
 import { ultProjectileCount } from '../game/rules';
@@ -255,13 +254,15 @@ export function codexSections(threatLv: number): DocSection[] {
   return [
     {
       id: 'terrain',
+      group: '图鉴',
       title: '地形事件',
       count: `${THREAT_EVENTS.length} 种 · 按威胁逐级解锁`,
-      note: '每个地形事件有各自的单事件冷却，触发后该条目在冷却期内不会被再次抽到。',
+      note: '事件池与单事件冷却规则见「事件池」；下方条目列出各事件的解锁威胁与冷却时间。',
       body: `<div class="cdx-grid">${THREAT_EVENTS.map(eventFold).join('')}</div>`,
     },
     {
       id: 'boss',
+      group: '图鉴',
       title: '首领',
       count: `首只 ${BOSS_TIMES[0] / 60} 分钟 · 之后每 ${BOSS_ENDLESS_INTERVAL / 60} 分钟`,
       note: `第 3 只后询问是否结算。首领存活期间常规刷怪速率 ×${BOSS_SPAWN_RATE_MUL}，地形事件暂停。每多一只首领解锁 ${BOSS_ULT_PER_BOSS} 种专属大招，威胁每 +1 级再额外解锁 1 种；当前威胁 Lv.${threatLv} 下累计 ${bossUnlockedSkillCount(
@@ -280,6 +281,7 @@ export function codexSections(threatLv: number): DocSection[] {
     },
     {
       id: 'enemy',
+      group: '图鉴',
       title: '怪物',
       count: `${monsters.length} 种`,
       note: '以下为基础数值，实际生命 / 伤害还会被时间、威胁与事件倍率放大。「出现」是进入常规刷怪池的局内时间，「预算」是一只占用的刷怪配额份数，份数越高刷新间隔越长。',
@@ -287,6 +289,7 @@ export function codexSections(threatLv: number): DocSection[] {
     },
     {
       id: 'weapon',
+      group: '图鉴',
       title: '武器',
       count: `${WEAPONS.length} 把`,
       note: `基础数值为 1 级状态；每把 ${WEAPONS[0].tracks.length} 条轨 × 每条 ${WEAPONS[0].tracks[0].levels.length} 级，展开可查看逐级效果。初始可用 5 把，威胁每提升 1 级再解锁 1 把。`,
@@ -294,32 +297,35 @@ export function codexSections(threatLv: number): DocSection[] {
     },
     {
       id: 'evo',
+      group: '图鉴',
       title: '进化超武',
       count: `${EVOLUTIONS.length} 条`,
-      note: `${WEAPONS[0].tracks.length} 条轨合计 ${EVO_LEVELS_REQUIRED} 级自动进化，不占卡牌位。`,
+      note: '进化规则见「基础玩法 · 进化」；下方列出各超武的来源与效果。',
       body: `<div class="cdx-grid">${EVOLUTIONS.map(evoFold).join('')}</div>`,
     },
     {
       id: 'card',
+      group: '图鉴',
       title: '卡牌',
       count: `属性 ${UPGRADES.length} · 稀有 ${RARE_CARDS.length}`,
-      note: '升级四选一与抽奖宝箱的 8% 属性卡共用这套属性卡；稀有卡混在普通卡池里，单张概率固定。',
+      note: `升级四选一与抽奖宝箱的 8% 属性卡共用这套属性卡；稀有卡混在普通卡池，单张 ${(
+        RARE_CARD_CHANCE * 100
+      ).toFixed(1)}%，完整规则见「基础玩法 · 稀有卡」。`,
       body: `<h4 class="cdx-h4">属性卡</h4>
         <div class="cdx-grid">${UPGRADES.map(upgradeFold).join('')}</div>
         <h4 class="cdx-h4">稀有卡</h4>
-        <p class="mech-p">每张卡的出现概率固定为 ${(RARE_CARD_CHANCE * 100).toFixed(
-          1
-        )}%；不可叠的卡抽到后永久移出卡池，其他卡的概率不受影响。</p>
         <div class="cdx-grid">${RARE_CARDS.map((c) => rareFold(c, threatLv)).join('')}</div>`,
     },
     {
       id: 'ult',
+      group: '图鉴',
       title: '大招',
       count: `${ULTIMATES.length} 种 · 每局 1 个`,
       body: `<div class="cdx-grid">${ULTIMATES.map(ultFold).join('')}</div>`,
     },
     {
       id: 'affix',
+      group: '图鉴',
       title: '精英词缀与诅咒',
       count: `词缀 ${AFFIXES.length} · 诅咒 ${CURSES.length}`,
       note: '精英词缀随跨局威胁等级提高出现概率，诅咒卡在升级面板里以负面代价换取强力收益。',
@@ -333,13 +339,26 @@ export function codexSections(threatLv: number): DocSection[] {
   ];
 }
 
-/** 资料页：机制分节 + 图鉴分节合成一套左侧锚点导航 */
+/** 资料页：机制分节 + 图鉴分节合成一套按组划分的左侧锚点导航 */
 export function docsPane(threat: number): string {
   const sections = [...mechanicSections(threat), ...codexSections(threat)];
+  const groups: ReadonlyArray<{ title: DocSection['group']; sections: DocSection[] }> = [
+    { title: '机制', sections: sections.filter((s) => s.group === '机制') },
+    { title: '图鉴', sections: sections.filter((s) => s.group === '图鉴') },
+  ];
+  const firstId = sections[0]?.id;
   return `<div class="codex-layout">
-    <nav class="codex-nav">${sections
+    <nav class="codex-nav">${groups
       .map(
-        (s, i) => `<button class="${i === 0 ? 'sel' : ''}" data-sec="${s.id}">${s.title}</button>`
+        (g) => `<div class="codex-group">
+          <span class="codex-group-t">${g.title}</span>
+          ${g.sections
+            .map(
+              (s) =>
+                `<button class="${s.id === firstId ? 'sel' : ''}" data-sec="${s.id}">${s.title}</button>`
+            )
+            .join('')}
+        </div>`
       )
       .join('')}</nav>
     <div class="codex-content">${sections

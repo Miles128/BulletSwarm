@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
+import { META_UPGRADE_BY_ID } from './config';
 import { loadMeta } from './meta';
 import type { MetaProgress } from './meta';
-import { metaBonusTotals, metaStatText } from './metaUpgrades';
+import { metaBonusTotals, metaUpgradeText } from './metaUpgrades';
 
-/** 干净的存档：清空升级等级与钱包，避免环境里的 localStorage 干扰 */
+/** 干净存档：清空升级等级与钱包，避免环境里的 localStorage 干扰 */
 const freshMeta = (): MetaProgress => {
   const meta = loadMeta();
   meta.upgrades = {};
   meta.wallet = 0;
   return meta;
+};
+
+const textOf = (id: string, lv: number): string => {
+  const def = META_UPGRADE_BY_ID.get(id);
+  if (!def) throw new Error(`unknown meta upgrade: ${id}`);
+  return metaUpgradeText(def, lv);
 };
 
 describe('局外升级累计加成', () => {
@@ -43,29 +50,38 @@ describe('局外升级累计加成', () => {
   });
 
   it('鉴宝文案按满级显示 +100%', () => {
-    expect(metaStatText('loot', 1, 100)).toBe('累计 宝物掉率 +100%');
-    expect(metaStatText('loot', 0.15, 15)).toBe('累计 宝物掉率 +15%');
+    expect(textOf('loot', 100)).toBe('宝物掉率 +100% · 每级 +1%（首领固定掉落不变）');
+    expect(textOf('loot', 15)).toBe('宝物掉率 +15% · 每级 +1%（首领固定掉落不变）');
   });
 });
 
 describe('局外升级文案', () => {
   it('百分比类按四舍五入显示', () => {
-    expect(metaStatText('hp', 0.06, 3)).toBe('累计 生命上限 +6%');
-    expect(metaStatText('cd', 0.05, 5)).toBe('累计 攻击间隔 −5%');
-    expect(metaStatText('dmgTaken', 0.03, 3)).toBe('累计 受伤 −3%');
+    expect(textOf('vitality', 3)).toBe('生命上限 +6% · 每级 +2%');
+    expect(textOf('haste', 5)).toBe('攻击间隔 −5% · 每级 −1%（下限 40%）');
+    expect(textOf('resist', 3)).toBe('受伤 −3% · 每级 −1%（上限 90%）');
+  });
+
+  it('0 级只显示每级效果，不出现 +0%', () => {
+    expect(textOf('vitality', 0)).toBe('生命上限 每级 +2%');
   });
 
   it('整张类显示整数', () => {
-    expect(metaStatText('card', 3, 3)).toBe('累计 开局属性卡 +3 张');
-    expect(metaStatText('revive', 2, 2)).toBe('累计 每局免死 2 次');
+    expect(textOf('legacy', 3)).toBe('开局属性卡 +3 张 · 每级 +1 张（卡池满后回血）');
+    expect(textOf('undying', 2)).toBe('每局免死 2 次 · 每级 +1 次（回血 35%）');
   });
 
   it('开局抽卡按等级拆成张数与概率', () => {
-    expect(metaStatText('startCard', 12, 12)).toBe('累计 开局抽卡 1 张 + 20% 概率');
-    expect(metaStatText('startCard', 7, 7)).toBe('累计 开局抽卡 0 张 + 70% 概率');
+    expect(textOf('headstart', 12)).toBe('开局抽卡 1 张 + 20% · 每级 10%（10 级必得 1 张）');
+    expect(textOf('headstart', 7)).toBe('开局抽卡 70% · 每级 10%（10 级必得 1 张）');
+  });
+
+  it('多选按等级折算保底与概率', () => {
+    expect(textOf('multipick', 0)).toBe('升级 4 选一 · 每级 10% 多抽 1 张（10 级保底）');
+    expect(textOf('multipick', 2)).toBe('升级 4 选一 + 20% 多抽 1 张 · 每级 10%（10 级保底）');
   });
 
   it('再生按累计值保留两位小数', () => {
-    expect(metaStatText('regen', 0.45, 3)).toBe('累计 每 4 秒回复 0.45 点生命');
+    expect(textOf('regen', 3)).toBe('每 4 秒回血 0.45 点 · 每级 +0.15 点');
   });
 });

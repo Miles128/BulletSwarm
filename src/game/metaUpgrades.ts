@@ -65,41 +65,59 @@ export function metaBonusTotals(meta: MetaProgress): MetaBonus {
 }
 
 /**
- * 累计加成的展示文案：数值口径来自 metaBonusTotals 的 sum；
- * startCard 需要等级本身（每 10 级多 1 张，余数按概率）。
+ * 局外升级卡片效果文案：当前累计 + 每级增量压成一句，属性名只出现一次。
+ * 0 级省略「+0%」，只展示每级效果；数值口径与 metaBonusTotals 一致。
  */
-export function metaStatText(stat: MetaStat, sum: number, lv: number): string {
-  const pct = Math.round(sum * 100);
-  switch (stat) {
+export function metaUpgradeText(def: MetaUpgradeDef, lv: number): string {
+  const per = Math.round(def.value * 100);
+  const cur = Math.round(def.value * lv * 100);
+  const merge = (label: string, curText: string, perText: string): string =>
+    lv > 0 ? `${label} ${curText} · 每级 ${perText}` : `${label} 每级 ${perText}`;
+  switch (def.stat) {
     case 'hp':
-      return `累计 生命上限 +${pct}%`;
+      return merge('生命上限', `+${cur}%`, `+${per}%`);
     case 'dmg':
-      return `累计 全局伤害 +${pct}%`;
+      return merge('全局伤害', `+${cur}%`, `+${per}%`);
     case 'speed':
-      return `累计 移动速度 +${pct}%`;
+      return merge('移动速度', `+${cur}%`, `+${per}%`);
     case 'xp':
-      return `累计 经验获取 +${pct}%`;
+      return merge('经验获取', `+${cur}%`, `+${per}%`);
     case 'cd':
-      return `累计 攻击间隔 −${pct}%`;
+      return merge('攻击间隔', `−${cur}%`, `−${per}%（下限 40%）`);
+    case 'dmgTaken':
+      return merge('受伤', `−${cur}%`, `−${per}%（上限 90%）`);
+    case 'loot':
+      return merge('宝物掉率', `+${cur}%`, `+${per}%（首领固定掉落不变）`);
     case 'card':
-      return `累计 开局属性卡 +${Math.round(sum)} 张`;
-    case 'startCard':
-      return `累计 开局抽卡 ${Math.floor(lv / 10)} 张 + ${(lv % 10) * 10}% 概率`;
+      return merge(
+        '开局属性卡',
+        `+${Math.round(def.value * lv)} 张`,
+        `+${Math.round(def.value)} 张（卡池满后回血）`
+      );
     case 'revive':
-      return `累计 每局免死 ${Math.round(sum)} 次`;
+      return merge(
+        '每局免死',
+        `${Math.round(def.value * lv)} 次`,
+        `+${Math.round(def.value)} 次（回血 35%）`
+      );
+    case 'startCard': {
+      const cards = Math.floor(lv / 10);
+      const chance = (lv % 10) * 10;
+      const curText =
+        cards > 0 ? `${cards} 张${chance > 0 ? ` + ${chance}%` : ''}` : `${chance}%`;
+      return merge('开局抽卡', curText, '10%（10 级必得 1 张）');
+    }
     case 'pick5': {
-      // 每 10 级折 1 张保底，余数按 10% 一档折算概率
+      if (lv <= 0) return `升级 ${OPTION_COUNT} 选一 · 每级 10% 多抽 1 张（10 级保底）`;
       const cards = OPTION_COUNT + Math.floor(lv / 10);
       const chance = (lv % 10) * 10;
-      return chance > 0
-        ? `累计 升级 ${cards} 选一 + ${chance}% 概率多 1 张`
-        : `累计 升级 ${cards} 选一`;
+      const curText = chance > 0 ? `${cards} 选一 + ${chance}% 多抽 1 张` : `${cards} 选一`;
+      return `升级 ${curText} · 每级 10%（10 级保底）`;
     }
-    case 'regen':
-      return `累计 每 4 秒回复 ${Math.round(sum * 100) / 100} 点生命`;
-    case 'dmgTaken':
-      return `累计 受伤 −${pct}%`;
-    case 'loot':
-      return `累计 宝物掉率 +${pct}%`;
+    case 'regen': {
+      const total = Math.round(def.value * lv * 100) / 100;
+      const step = Math.round(def.value * 100) / 100;
+      return merge('每 4 秒回血', `${total} 点`, `+${step} 点`);
+    }
   }
 }

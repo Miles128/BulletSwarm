@@ -7,7 +7,7 @@ import { characterUnlocked, threatProgress, threatScaling, ultimateCooldown } fr
 import { ULT_UNLOCK_COST } from '../game/constants';
 import { sfx } from '../audio/sfx';
 import { fmtNum, fmtTime } from './dom';
-import { CHARACTER_HUE, STAGE_FOES, STAGE_ITEMS, ULT_ART, spriteSpan } from './sprites';
+import { CHARACTER_HUE, ULT_ART, spriteSpan } from './sprites';
 import { achievementsPane } from './startAchievements';
 import { docsPane } from './startCodex';
 import { upgradePane } from './startUpgrades';
@@ -70,7 +70,7 @@ export class StartPanel {
     const unlockNeeds = (def: CharacterDef, m: MetaProgress, threat: number): string[] => {
       const need: string[] = [];
       if (m.lifetimeCoins < def.unlock) need.push(`累计 ${fmtNum(def.unlock)} 金币`);
-      if (threat < def.unlockThreat) need.push(`威胁 ${def.unlockThreat} 级`);
+      if (threat < def.unlockThreat) need.push(`威胁 Lv.${def.unlockThreat}`);
       return need;
     };
 
@@ -92,9 +92,13 @@ export class StartPanel {
         <span class="cicon" style="--h:${CHARACTER_HUE[def.id] ?? 0}deg">${art}</span>
         <span class="cmain">
           <b>${def.name}</b>
-          <i>${locked ? `${need.join(' · ')}解锁 · 起手 ${weaponName(def.weapon)}` : `起手 ${weaponName(def.weapon)} · ${def.desc}`}</i>
+          <i>${
+            locked
+              ? `起手 ${weaponName(def.weapon)} · 解锁：${need.join(' / ')}`
+              : `起手 ${weaponName(def.weapon)} · ${def.desc}`
+          }</i>
         </span>
-        <span class="ctag">${locked ? '未解锁' : on ? '已选' : ''}</span>
+        <span class="ctag">${locked || !on ? '' : '已选'}</span>
       </button>`;
     };
 
@@ -158,39 +162,12 @@ export class StartPanel {
       const curChar = characters.find((c) => c.id === sel) ?? characters[0];
       const curUlt = ultimates.find((u) => u.id === selUlt) ?? null;
       const cdLevel = curUlt ? (m.ultimateCdLevels[curUlt.id] ?? 0) : 0;
-      // 舞台漂浮怪：直接用局内贴图铺一层低透明度背景，营造弹幕海
-      const stageFoes = STAGE_FOES.map((f) => {
-        const art = spriteSpan(f.base);
-        return art
-          ? `<span class="stage-foe" style="left:${f.x}%;top:${f.y}%;width:${f.size}px;height:${f.size}px;--h:${f.hue}deg;--d:${f.dur}s;--dl:${f.delay}s">${art}</span>`
-          : '';
-      }).join('');
-      // 弹体与掉落物：金币、宝石、飞刀、火球在背景里缓缓流动
-      const stageItems = STAGE_ITEMS.map((it) => {
-        const art = spriteSpan(it.base);
-        return art
-          ? `<span class="stage-foe item" style="left:${it.x}%;top:${it.y}%;width:${it.size}px;height:${it.size}px;--d:${it.dur}s;--dl:${it.delay}s">${art}</span>`
-          : '';
-      }).join('');
-      // 标题上方的英雄展示：玩家居中带光环，两侧各两只小怪
-      const heroPlayer = spriteSpan('player', 'hero-player');
-      const heroStrip = heroPlayer
-        ? `<div class="hero-strip" aria-hidden="true">
-            ${spriteSpan('slime', 'hero-foe f1')}
-            ${spriteSpan('runner', 'hero-foe f2')}
-            <span class="hero-core">${spriteSpan('ring', 'hero-ring')}${heroPlayer}</span>
-            ${spriteSpan('tank', 'hero-foe f3')}
-            ${spriteSpan('bomber', 'hero-foe f4')}
-          </div>`
-        : '';
       this.overlay.element.innerHTML = `
         <div class="panel start-panel">
           <button class="start-settings" data-settings aria-label="设置" title="设置">
             <svg class="icon" aria-hidden="true"><use href="#i-gear" /></svg>
           </button>
-          ${stageFoes || stageItems ? `<div class="stage-art" aria-hidden="true">${stageFoes}${stageItems}</div>` : ''}
           <div class="start-head">
-            ${heroStrip}
             <h1>弹幕幸存者</h1>
             <div class="start-stats">
               <span class="st-wallet">钱包 <b>${spriteSpan('coin')}${fmtNum(m.wallet)}</b></span>
@@ -223,7 +200,7 @@ export class StartPanel {
                         ultimates
                           .map(
                             (def) =>
-                              `<span class="uchip empty">${
+                              `<span class="uchip empty" title="未解锁：${def.name}" aria-label="未解锁：${def.name}">${
                                 spriteSpan(ULT_ART[def.id]) || def.icon
                               }</span>`
                           )
@@ -231,14 +208,16 @@ export class StartPanel {
                   }</div>
                 </div>
                 <aside class="run-summary">
-                  <h4>本局配置</h4>
-                  <div class="sum-row"><span>角色</span><b class="cy" id="sum-char">${curChar.name}</b></div>
-                  <div class="sum-row"><span>起手武器</span><b id="sum-weapon">${weaponName(curChar.weapon)}</b></div>
-                  <div class="sum-row"><span>大招</span><b class="cy" id="sum-ult">${curUlt ? curUlt.name : '未解锁'}</b></div>
-                  <div class="sum-row"><span>冷却</span><b id="sum-cd">${curUlt ? fmtTime(ultimateCooldown(cdLevel)) : '—'}</b></div>
-                  <div class="sum-row"><span>威胁</span><b class="orange">Lv.${threat} · 生命/伤害 +${pct(
-                    ts.hp
-                  )}% · 刷怪速率 +${pct(ts.spawn)}%</b></div>
+                  <div class="sum-strip">
+                    <h4>本局配置</h4>
+                    <span class="sum-item"><span>角色</span><b class="cy" id="sum-char">${curChar.name}</b></span>
+                    <span class="sum-item"><span>起手武器</span><b id="sum-weapon">${weaponName(curChar.weapon)}</b></span>
+                    <span class="sum-item"><span>大招</span><b class="cy" id="sum-ult">${curUlt ? curUlt.name : '未解锁'}</b></span>
+                    <span class="sum-item"><span>冷却</span><b id="sum-cd">${curUlt ? fmtTime(ultimateCooldown(cdLevel)) : '—'}</b></span>
+                    <span class="sum-item"><span>威胁</span><b class="orange">Lv.${threat} · 生命/伤害 +${pct(
+                      ts.hp
+                    )}% · 刷怪速率 +${pct(ts.spawn)}%</b></span>
+                  </div>
                   <button class="btn-start" id="btn-start">开始游戏</button>
                   <div class="sum-hint">
                     <span class="hint-kb"><kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 冲刺 · <kbd>R</kbd> 大招</span>

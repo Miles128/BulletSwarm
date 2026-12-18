@@ -87,6 +87,8 @@ function describeDrops(kinds: readonly PickupKind[]): string {
 export interface DocSection {
   /** 锚点 id，最终渲染为 #cdx-<id> */
   id: string;
+  /** 导航分组：机制 / 图鉴 */
+  group: '机制' | '图鉴';
   /** 分节标题 */
   title: string;
   /** 标题右侧的小字补充 */
@@ -135,6 +137,7 @@ export function mechanicSections(threat: number): DocSection[] {
   return [
     {
       id: 'basic',
+      group: '机制',
       title: '基础玩法',
       note: `金币同时提供经验，经验满后暂停并 ${OPTION_COUNT} 选一升级；首只首领在 ${mins(
         BOSS_TIMES[0]
@@ -160,7 +163,7 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '稀有卡',
-          `混在普通卡池，单张 ${(RARE_CARD_CHANCE * 100).toFixed(1)}%；不可叠的卡抽到后永久移出卡池，部分需要威胁等级解锁。`
+          `混在普通卡池，单张 ${(RARE_CARD_CHANCE * 100).toFixed(1)}%；不可叠的卡抽到后永久移出卡池，其他卡的概率不受影响，部分需要威胁等级解锁。`
         ),
         row(
           '重抽',
@@ -182,6 +185,7 @@ export function mechanicSections(threat: number): DocSection[] {
     },
     {
       id: 'threat',
+      group: '机制',
       title: '威胁',
       count: `当前 Lv.${threat}`,
       body: rows(
@@ -223,9 +227,10 @@ export function mechanicSections(threat: number): DocSection[] {
     },
     {
       id: 'event',
+      group: '机制',
       title: '事件池',
       count: `每 ${gapMin}–${gapMax} 秒一次 · ${THREAT_EVENTS.length} 种地形事件`,
-      note: '普通与地形事件共用一个池，全部等概率；地形事件触发后进入各自冷却。',
+      note: '普通与地形事件共用一个池，全部等概率；地形事件触发后进入各自冷却，冷却期内该条目不会被再次抽到。',
       body: rows(
         row('普通事件', `合围、宝箱虫、多精英开局即可出现；空投补给在 ${mins(EVENT_SUPPLY_AT)} 分钟后加入。`),
         row('地形事件', `共 ${THREAT_EVENTS.length} 种，按跨局威胁等级逐个解锁；具体形态与预警见下方「地形事件」。`),
@@ -240,6 +245,7 @@ export function mechanicSections(threat: number): DocSection[] {
     },
     {
       id: 'elite',
+      group: '机制',
       title: '精英与掉落',
       body: rows(
         row(

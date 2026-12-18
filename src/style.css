@@ -1382,8 +1382,7 @@ body {
 }
 
 .char.locked .cmain b,
-.char.locked .cmain i,
-.char.locked .ctag {
+.char.locked .cmain i {
   color: var(--muted);
 }
 
@@ -1431,10 +1430,6 @@ body {
   font-weight: 700;
   color: var(--accent);
   white-space: nowrap;
-}
-
-.char.locked .ctag {
-  color: var(--coin);
 }
 
 .meta-line {
@@ -1565,18 +1560,17 @@ body {
   gap: 0.375rem;
 }
 
-/* 卡片三段栅格：图标+名称+价格 / 说明 / 累计加成，图标纵跨前两行避免撑高首行 */
+/* 卡片两行栅格：图标+名称+价格 / 效果；效果固定预留两行，所有按钮等高 */
 .mup {
   pointer-events: auto;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-areas:
     "icon name price"
-    "icon desc desc"
-    "sum sum sum";
+    "icon desc desc";
   align-items: center;
-  gap: 0.0625rem 0.5rem;
-  padding: 0.25rem 0.625rem;
+  gap: 0.1875rem 0.5rem;
+  padding: 0.375rem 0.625rem;
   text-align: left;
   background:
     var(--panel);
@@ -1642,15 +1636,12 @@ body {
   font-size: 0.9375rem;
   line-height: 1.25;
   color: var(--muted);
-}
-
-.mup .mt {
-  grid-area: sum;
-  font-style: normal;
-  font-size: 0.875rem;
-  line-height: 1.25;
-  font-weight: 700;
-  color: var(--accent);
+  /* 固定预留两行高度并最多显示两行，保证同组与跨组按钮尺寸一致 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.5em;
 }
 
 .mup .mc {
@@ -2480,16 +2471,7 @@ body.theme-pixel #app::after {
   border-radius: 0;
 }
 
-/* 阅读页把舞台内漂浮的怪也压暗：正文直接压在演示上，这些贴图会干扰阅读 */
-#overlay.start-dense .stage-art {
-  opacity: 0.3;
-}
-
-/* 阅读分页（强化 / 资料 / 成就）收起英雄展示、收紧标题，把高度让给内容区 */
-#overlay.start-dense .hero-strip {
-  display: none;
-}
-
+/* 阅读分页（强化 / 资料 / 成就）收紧标题，把高度让给内容区 */
 #overlay.start-dense .start-head h1 {
   font-size: 1.875rem;
   letter-spacing: 0.3125rem;
@@ -2540,42 +2522,7 @@ body.theme-pixel #app::after {
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
 }
 
-/* 背景漂浮怪：主界面已改成不透明整屏，这些装饰只会变成脏点，直接不画 */
-.stage-art {
-  display: none;
-}
-
-.stage-foe {
-  position: absolute;
-  opacity: 0.12;
-  filter: hue-rotate(var(--h, 0deg));
-  animation: foe-drift var(--d, 12s) ease-in-out infinite;
-  animation-delay: var(--dl, 0s);
-}
-
-.stage-foe .gspr {
-  width: 100%;
-  height: 100%;
-  filter: none;
-}
-
-/* 掉落物稍亮一点：金币 / 宝石 / 飞刀是「能玩」最直观的暗示 */
-.stage-foe.item {
-  opacity: 0.26;
-  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.5));
-}
-
-@keyframes foe-drift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) rotate(-3deg);
-  }
-  50% {
-    transform: translate3d(12px, -20px, 0) rotate(3deg);
-  }
-}
-
-/* 头部与内容压在漂浮层之上，保证文字始终清晰 */
+/* 头部与内容压在背景之上，保证文字始终清晰 */
 .start-head,
 .start-body {
   position: relative;
@@ -2584,91 +2531,6 @@ body.theme-pixel #app::after {
   width: 100%;
   max-width: 78rem;
   margin-inline: auto;
-}
-
-/* 标题上方的英雄展示：整屏界面下这排小贴图只会分散注意力，统一不显示 */
-.hero-strip {
-  display: none;
-}
-
-.hero-core {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 5.25rem;
-  height: 5.25rem;
-}
-
-.hero-core .hero-ring {
-  position: absolute;
-  inset: 0;
-  width: 5.25rem;
-  height: 5.25rem;
-  opacity: 0.45;
-  animation: ring-spin 12s linear infinite;
-}
-
-.hero-core .hero-player {
-  width: 3.75rem;
-  height: 3.75rem;
-  filter: drop-shadow(0 6px 16px rgba(79, 209, 197, 0.55));
-  animation: hero-bob 3s ease-in-out infinite;
-}
-
-.hero-foe {
-  width: 2.5rem;
-  height: 2.5rem;
-  opacity: 0.9;
-  animation: foe-bob 3.4s ease-in-out infinite;
-}
-
-.hero-foe.f1 {
-  margin-top: -0.875rem;
-  animation-delay: -0.6s;
-}
-
-.hero-foe.f2 {
-  margin-top: 0.625rem;
-  animation-delay: -1.4s;
-}
-
-.hero-foe.f3 {
-  margin-top: 0.5rem;
-  animation-delay: -2.1s;
-}
-
-.hero-foe.f4 {
-  margin-top: -0.75rem;
-  animation-delay: -0.2s;
-}
-
-@keyframes ring-spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@keyframes hero-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-7px);
-  }
-}
-
-@keyframes foe-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-9px);
-  }
 }
 
 /* 各类图标位里的贴图尺寸：贴着原有图标盒，不回退成字符时也不会错位 */
@@ -3159,7 +3021,7 @@ details.fold .fi .gspr {
   color: #ff5a5f;
 }
 
-/* 本局配置摘要：横排一行跟在角色 / 大招下方，开始按钮排在行尾；
+/* 本局配置摘要：一条横向信息带跟在角色 / 大招下方，开始按钮排在行尾；
    吸在面板底部常驻，保证「开始游戏」第一眼就能看到 */
 .run-summary {
   position: sticky;
@@ -3168,7 +3030,7 @@ details.fold .fi .gspr {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.25rem;
+  gap: 0.5rem 1rem;
   padding: 0.875rem 0.25rem 0.625rem;
   /* 实色底条：不做半透明磨砂，滚动时下面的卡片不会透上来 */
   background: #121019;
@@ -3185,29 +3047,37 @@ details.fold .fi .gspr {
   white-space: nowrap;
 }
 
-.sum-row {
+.sum-strip {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 34rem;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.5rem;
-  font-size: 1.1875rem;
+  gap: 0.25rem 1rem;
+  min-width: 0;
+}
+
+.sum-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  font-size: 1.0625rem;
   white-space: nowrap;
 }
 
-.sum-row span {
-  font-size: 1.0625rem;
+.sum-item span {
+  font-size: 0.96875rem;
   color: var(--muted);
 }
 
-.sum-row b {
+.sum-item b {
   font-variant-numeric: tabular-nums;
 }
 
-.sum-row b.cy {
+.sum-item b.cy {
   color: var(--accent);
 }
 
-.sum-row b.orange {
+.sum-item b.orange {
   color: #ff8a5c;
 }
 
@@ -3317,7 +3187,27 @@ body.touch .sum-hint .hint-touch {
   top: 0;
   display: flex;
   flex-direction: column;
+  gap: 0.375rem;
+}
+
+.codex-group {
+  display: flex;
+  flex-direction: column;
   gap: 0.125rem;
+}
+
+.codex-group + .codex-group {
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.codex-group-t {
+  padding: 0 0.625rem;
+  margin-bottom: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.0625rem;
+  color: #6f8798;
 }
 
 .codex-nav button {
@@ -3505,9 +3395,30 @@ details.fold .fstats b {
   .codex-nav {
     position: static;
     flex-direction: row;
+    align-items: center;
     overflow-x: auto;
-    gap: 0.375rem;
+    gap: 0.5rem;
     padding-bottom: 0.5rem;
+  }
+
+  .codex-group {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .codex-group + .codex-group {
+    padding-top: 0;
+    padding-left: 0.5rem;
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .codex-group-t {
+    padding: 0 0.125rem;
+    margin-bottom: 0;
+    white-space: nowrap;
   }
 
   .codex-nav button {
@@ -3557,31 +3468,6 @@ details.fold .fstats b {
 
   .start-head {
     padding-top: 0.5rem;
-  }
-
-  /* 窄屏缩小英雄展示，把高度让给内容 */
-  .hero-core {
-    width: 4.5rem;
-    height: 4.5rem;
-  }
-
-  .hero-core .hero-ring {
-    width: 4.5rem;
-    height: 4.5rem;
-  }
-
-  .hero-core .hero-player {
-    width: 3.25rem;
-    height: 3.25rem;
-  }
-
-  .hero-foe {
-    width: 2rem;
-    height: 2rem;
-  }
-
-  .hero-strip {
-    gap: 0.75rem;
   }
 }
 
@@ -3759,6 +3645,7 @@ body.touch .hud-bl {
 
 /* ---------- 资料页机制行 ---------- */
 .mech-p {
+  max-width: 70ch;
   margin: 0 0 0.5rem;
   font-size: 0.9375rem;
   line-height: 1.7;
@@ -3789,6 +3676,7 @@ body.touch .hud-bl {
 }
 
 .mech-row span {
+  max-width: 68ch;
   color: var(--muted);
 }
 
@@ -3804,32 +3692,8 @@ body.touch .hud-bl {
   }
 }
 
-/* 矮屏（笔记本小窗 / 横屏手机）压缩头部美术，把高度让给角色与大招列表 */
+/* 矮屏（笔记本小窗 / 横屏手机）压缩头部标题，把高度让给角色与大招列表 */
 @media (max-height: 820px) {
-  .hero-core {
-    width: 4rem;
-    height: 4rem;
-  }
-
-  .hero-core .hero-ring {
-    width: 4rem;
-    height: 4rem;
-  }
-
-  .hero-core .hero-player {
-    width: 2.875rem;
-    height: 2.875rem;
-  }
-
-  .hero-foe {
-    width: 2rem;
-    height: 2rem;
-  }
-
-  .hero-strip {
-    gap: 0.75rem;
-  }
-
   .start-head h1 {
     font-size: 2rem;
   }
@@ -4013,7 +3877,7 @@ body.touch .hud-bl {
     font-size: 15px;
   }
 
-  /* 顶栏钱包 / 累计 / 最佳 / 成就：收一档字号，保证四项挤在一行不换行 */
+  /* 顶栏钱包 / 威胁 / 累计 / 成就：收一档字号，四项同排展示，放不下时自然换行 */
   .start-stats {
     gap: 4px 6px;
     font-size: 12px;
@@ -4036,7 +3900,6 @@ body.touch .hud-bl {
 
   .mup .mn i,
   .mup .md,
-  .mup .mt,
   .mup .mc {
     font-size: 12px;
   }
@@ -4158,16 +4021,12 @@ body.touch .hud-bl {
 
   /* ---------- 移动端主界面瘦身：去掉抢注意力的装饰与重复信息 ---------- */
 
-  /* 未解锁角色卡不再重复写「未解锁」，解锁条件那行已经说明 */
-  .char.locked .ctag {
-    display: none;
-  }
-
   /* 角色列表折叠：只显示已解锁 + 前两个未解锁，其余点按钮展开 */
   .chars.folded .char[data-fold="1"] {
     display: none;
   }
 
+  /* 角色折叠按钮只在手机上出现 */
   .chars-more {
     display: block;
     width: 100%;
@@ -4181,15 +4040,11 @@ body.touch .hud-bl {
     cursor: pointer;
   }
 
-  /* 顶栏只留钱包与成就，「累计」在手机上收起来 */
-  .start-stats .st-lifetime {
-    display: none;
-  }
-
-  /* 底条只剩开始按钮与操作提示，不再列本局配置 */
+  /* 底条压成两行：摘要自动换行，开始按钮与操作提示在下方 */
   .run-summary {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
     gap: 4px;
     padding: 8px 4px 6px;
     /* 手机上是贴底的固定条，底色做实，避免下面滚动的卡片透上来 */
@@ -4198,10 +4053,19 @@ body.touch .hud-bl {
     backdrop-filter: none;
   }
 
-  /* 起手武器占满一行 */
-  .run-summary .btn-start,
-  .run-summary .sum-hint {
-    grid-column: 1 / -1;
+  .sum-strip {
+    flex: none;
+    gap: 2px 8px;
+    font-size: 12px;
+  }
+
+  .sum-item {
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .sum-item span {
+    font-size: 12px;
   }
 
   .btn-start {
@@ -4220,13 +4084,6 @@ body.touch .hud-bl {
   .btn-start::after {
     animation: none;
     opacity: 0;
-  }
-
-  .stage-foe,
-  .hero-player,
-  .hero-ring,
-  .hero-foe {
-    animation: none;
   }
 }
 
