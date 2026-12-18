@@ -52,7 +52,7 @@ npm run build   # tsc --noEmit + vite build
 | `src/game/meta.ts` / `metaUpgrades.ts` | 本地元进度、成就、钱包、局外升级价格与购买 |
 | `src/game/balance.ts` | 局末 DPS / 清怪曲线分析与调参建议 |
 | `src/game/theme.ts` | 四套预设 + 随机主题、调色板、持久化 |
-| `src/game/hiDpi.ts` | 画布按设备像素比渲染：后备缓冲放大到 CSS 尺寸 × min(DPR, 2)，由 `main.ts` 的 `postBoot` 接入 |
+| `src/game/hiDpi.ts` | 画布按设备像素比渲染：后备缓冲放大到 CSS 尺寸 × min(DPR, 3)，低帧时按 `degradePixelRatio()` 逐档降到底 1.5 保帧率；由 `main.ts` 的 `postBoot` 接入 |
 | `src/game/backdrop.ts` | 主题背景规格与绘制：纯色底 + 曲线 / 淡色块 / 小装饰，主层 512 与远层 384 无缝烘焙；`validateBackdrop` 校验对比度与数量上限 |
 | `src/game/constants.ts` | 全局平衡常量；`BOSS_*` 与事件参数分别由 `bossTuning.ts` / `eventTuning.ts` 从 JSON 读取后转出 |
 | `src/ui/ui.ts` | `Ui` 门面：元素缓存、按钮回调与各域委托，对外 API 不变 |
@@ -78,7 +78,7 @@ npm run build   # tsc --noEmit + vite build
 
 - **TypeScript strict**：不用 `any`、不关类型检查、不写 `@ts-ignore`。
 - **依赖克制**：除 Phaser 外不新增运行时依赖。
-- **零美术资源**：贴图一律在 `BootScene.drawTheme()` 用 `Graphics` 绘制；新贴图同步补 `theme.ts` 调色板，贴纸厚边加 `STICKER_HALO`。
+- **零美术资源**：贴图一律在 `BootScene.drawTheme()` 用 `Graphics` 绘制；新贴图同步补 `theme.ts` 调色板，贴纸厚边加 `STICKER_HALO`。贴图统一经 `make()` 按 `TEXTURE_SS = 2` 烘焙、由 `fitLogicalFrame()` 回填逻辑尺寸（2x 细节、逻辑尺寸上屏），新增贴图不要绕过 `make()` 直接 `generateTexture`。
 - **字体**：界面与局内飘字统一用 `src/assets/fusion-pixel.woff2`（缝合像素字体 12px，OFL-1.1），`@font-face` 在 `style.css`，字体族常量 `theme.ts` 的 `UI_FONT`；改字号时注意像素字体是等宽半角拉丁，长文案容易多折一行。
 - **字号落在 12px 网格**：像素字体设计尺寸 12px，3 倍屏下只有 4 的整数倍才不发虚，手机端字号统一取 12 / 16 / 20 / 24px（`style.css` 的 `@media (max-width: 560px)` 块）；新增手机端字号时不要再写 13/14/15px。
 - **界面尺寸用 rem**：`style.css` 的尺寸统一写 rem，根字号在文件顶部按屏幕宽度断点（16 / 15 / 14 / 13px），手机端整体缩放只改这一处；1px 细线、阴影、媒体查询断点与触控最小尺寸（44px）保持 px。
