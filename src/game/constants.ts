@@ -128,8 +128,10 @@ export const ENEMY_HP_MUL = 1.5;
 
 /** Boss 血量基准（0 分钟） */
 export const BOSS_BASE_HP = BOSS.body.baseHp;
-/** 血量增速：小怪与 Boss 共用，每过 1 分钟等比累乘 22% */
+/** Boss 血量增速：每过 1 分钟等比累乘 22% */
 export const BOSS_HP_PER_MIN = BOSS.body.hpPerMin;
+/** 小怪血量增速系数：0.9 表示每分钟增长速率取 Boss 曲线的 0.9 倍（约 1.196 倍 / 分钟） */
+export const ENEMY_HP_RAMP_SCALE = 0.9;
 /** Boss 技能伤害成长：每多一只 +12%，每过 1 分钟 +4% */
 export const BOSS_SKILL_DMG_PER_BOSS = BOSS.damage.skillPerBoss;
 export const BOSS_SKILL_DMG_PER_MIN = BOSS.damage.skillPerMin;

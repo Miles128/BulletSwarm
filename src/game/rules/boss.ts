@@ -22,7 +22,7 @@ export function bossBoltSpeed(playerSpeed: number): number {
   return playerSpeed * BOSS_ATK_SPEED_MUL;
 }
 
-/** Boss 血量：与小怪共用 hpGrowth 的每分钟等比累乘曲线；hpMul 已含威胁等级与诅咒加成 */
+/** Boss 血量：走 hpGrowth 的 Boss 曲线（ramp = 1）每分钟等比累乘；hpMul 已含威胁等级与诅咒加成 */
 export function bossHp(elapsed: number, hpMul = 1): number {
   return Math.round(BOSS_BASE_HP * hpGrowth(elapsed) * hpMul);
 }
