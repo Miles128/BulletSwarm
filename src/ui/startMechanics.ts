@@ -30,7 +30,8 @@ import {
   REVIVE_HEAL,
   REVIVE_IFRAME,
   REVIVE_MAX,
-  SPAWN_EARLY_BASE,
+  SPAWN_EARLY_HALF_LIFE,
+  SPAWN_EARLY_SCALE,
   TERRAIN_THREAT_COUNT,
   TERRAIN_THREAT_DMG,
   TERRAIN_THREAT_DMG_MAX,
@@ -191,7 +192,7 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '刷怪节奏',
-          `威胁 0 时开局 ${SPAWN_EARLY_BASE} 只/秒、10 分钟约 ${spawnRate(600).toFixed(1)} 只/秒（线性递增）；当前威胁开局约 ${spawnRate(0, threat).toFixed(2)} 只/秒、10 分钟约 ${spawnRate(600, threat).toFixed(1)} 只/秒。`
+          `开局约 ${spawnRate(0).toFixed(2)} 只/秒（原曲线的 ${Math.round(SPAWN_EARLY_SCALE * 100)}%），按 ${SPAWN_EARLY_HALF_LIFE} 秒半衰期衰减回线性曲线，10 分钟约 ${spawnRate(600).toFixed(1)} 只/秒；当前威胁开局约 ${spawnRate(0, threat).toFixed(2)} 只/秒。`
         ),
         row(
           '刷怪预算',

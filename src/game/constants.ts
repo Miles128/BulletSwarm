@@ -327,9 +327,13 @@ export const SPAWN_LINEAR_PER_MIN = 0.2;
 /**
  * 开局刷怪速率：基础 0.5 只/秒，再乘威胁的血量倍率（1 + 10%×等级），
  * 因此威胁 0 的开局速率就是 0.5 只/秒，威胁每级把它抬高 10%。
- * 高威胁局从第一分钟起出怪就更密，前期压力不再只由时间决定。
+ * 开局再乘 SPAWN_EARLY_SCALE（0.75），只压低开局段，
+ * 开局补足项按 SPAWN_EARLY_HALF_LIFE 秒半衰期衰减回原线性曲线，10 分钟速率不变。
  */
 export const SPAWN_EARLY_BASE = 0.5;
+export const SPAWN_EARLY_HALF_LIFE = 60;
+/** 开局速率的缩放：0.75 = 开局只跑原曲线的 75%，衰减项归零后回到原速率 */
+export const SPAWN_EARLY_SCALE = 0.75;
 
 /** 同屏上限基准：常规刷怪共用，威胁等级在此基础上每级继续抬升 */
 export const ENEMY_CAP_BASE = 500;

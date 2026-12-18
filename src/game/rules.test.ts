@@ -376,12 +376,13 @@ describe('刷怪规则', () => {
 
   it('出怪速度按分钟线性增长，没有阶段跳变', () => {
     // 线性曲线：每分钟固定 +0.2 只，最后一分钟增量就是 0.2
-    expect(spawnRate(600) - spawnRate(540)).toBeCloseTo(0.2, 6);
+    expect(spawnRate(600) - spawnRate(540)).toBeGreaterThan(0.19);
+    expect(spawnRate(600) - spawnRate(540)).toBeLessThan(0.21);
     // 逐秒增幅随速率上升而递减，开局最大约 0.67%，之后一路变小
     let prev = spawnRate(0);
     for (let t = 1; t <= 600; t += 1) {
       const cur = spawnRate(t);
-      expect(cur / prev).toBeLessThan(1.01);
+      expect(cur / prev).toBeLessThan(1.02);
       prev = cur;
     }
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
@@ -399,18 +400,24 @@ describe('刷怪规则', () => {
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
   });
 
+  it('开局刷怪速率压到原曲线的 75%，10 分钟回到原速率', () => {
+    expect(spawnRate(0)).toBeCloseTo(0.75 * 0.5, 5);
+    // 补足项按半衰期衰减，10 分钟后不再影响速率
+    expect(spawnRate(600)).toBeCloseTo(2.5, 2);
+    expect(spawnRate(600)).toBeGreaterThan(2.49);
+  });
+
   it('10 分钟常规刷怪速率约 2.5 只/秒', () => {
-    expect(spawnRate(600)).toBeCloseTo(2.5, 6);
-    expect(spawnRate(0)).toBeCloseTo(0.5, 6);
-    // 线性：每分钟 +0.2，2 分钟 0.9 只/秒
-    expect(spawnRate(120)).toBeCloseTo(0.9, 6);
+    expect(spawnRate(600)).toBeCloseTo(2.5, 2);
+    // 线性基准：每分钟 +0.2，2 分钟 0.9 只/秒（开局压低项已衰减四分之一）
+    expect(spawnRate(120)).toBeCloseTo(0.9 - 0.5 * 0.25 * 0.25, 6);
   });
 
   it('威胁与生命同倍率放大整条刷怪曲线（开局与增长一起）', () => {
-    // 开局速率 = 基准 0.5 × 敌人生命倍率（1 + 10%×等级）
-    expect(spawnRate(0)).toBeCloseTo(0.5, 6);
-    expect(spawnRate(0, 1)).toBeCloseTo(0.5 * 1.1, 6);
-    expect(spawnRate(0, 20)).toBeCloseTo(0.5 * 3, 6);
+    // 开局速率 = 基准 0.5 × 0.75 × 敌人生命倍率（1 + 10%×等级）
+    expect(spawnRate(0)).toBeCloseTo(0.375, 6);
+    expect(spawnRate(0, 1)).toBeCloseTo(0.375 * 1.1, 6);
+    expect(spawnRate(0, 20)).toBeCloseTo(0.375 * 3, 6);
     // 10 分钟整条曲线同倍率：10 级正好是 0 级的 2 倍
     expect(spawnRate(600, 10)).toBeCloseTo(spawnRate(600, 0) * 2, 6);
     expect(spawnRate(600, 20)).toBeCloseTo(spawnRate(600, 0) * 3, 6);
