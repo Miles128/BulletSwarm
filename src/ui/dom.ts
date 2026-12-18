@@ -35,7 +35,6 @@ export interface UiDom {
   kills: HTMLElement;
   coins: HTMLElement;
   dpsEl: HTMLElement;
-  hpsEl: HTMLElement;
   weaponsEl: HTMLElement;
   buffsEl: HTMLElement;
   dashEl: HTMLElement;
@@ -59,6 +58,9 @@ export interface UiDom {
   pauseBtn: HTMLButtonElement;
   ultBtn: HTMLButtonElement;
   dashBtn: HTMLButtonElement;
+  ultIco: HTMLElement;
+  ultCd: HTMLElement;
+  dashCd: HTMLElement;
 }
 
 export const queryDom = (): UiDom => ({
@@ -72,7 +74,6 @@ export const queryDom = (): UiDom => ({
   kills: $('kills'),
   coins: $('coins'),
   dpsEl: $('dps'),
-  hpsEl: $('hps'),
   weaponsEl: $('weapons'),
   buffsEl: $('buffs'),
   dashEl: $('dash'),
@@ -96,4 +97,7 @@ export const queryDom = (): UiDom => ({
   pauseBtn: $<HTMLButtonElement>('pause-btn'),
   ultBtn: $<HTMLButtonElement>('ult-btn'),
   dashBtn: $<HTMLButtonElement>('dash-btn'),
+  ultIco: $('ult-ico'),
+  ultCd: $('ult-cd'),
+  dashCd: $('dash-cd'),
 });

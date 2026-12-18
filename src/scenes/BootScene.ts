@@ -3,6 +3,13 @@ import { paintBackdrop } from '../game/backdrop';
 import { THEME_BY_ID, WEAPON_FX, loadTheme, stickerShadow } from '../game/theme';
 import type { ThemeDef, ThemeId } from '../game/theme';
 
+/**
+ * 烘焙倍率：贴图全部由 Graphics 矢量指令绘出，按 2 倍分辨率烘焙、再按逻辑尺寸上屏，
+ * 等于给位图做超采样——DPR 3 的手机上贴图不再被放大采样，边缘保持矢量级锐利。
+ * Canvas 渲染器不能按逻辑尺寸裁 2x 贴图，回退到它时退回 1 倍烘焙。
+ */
+const TEXTURE_SS = 2;
+
 /** 贴纸主题里需要补白色厚边 + 撞色投影的贴图 */
 const STICKER_HALO = [
   'player',
@@ -110,10 +117,16 @@ export default class BootScene extends Phaser.Scene {
       needBuild(base) ? `${buildPrefix}${theme.id}_${base}` : `${theme.id}_${base}`;
     /** 记录本主题生成过的贴图名，供像素化后处理遍历 */
     const bases: string[] = [];
+    const ss = scene.sys.game.renderer.type === Phaser.WEBGL ? TEXTURE_SS : 1;
     const make = (base: string, w: number, h: number): void => {
       bases.push(base);
-      g.generateTexture(key(base), w, h);
+      // 矢量指令整体放大 ss 倍再烘焙，贴图里就有 ss 倍像素可用
+      if (ss > 1) g.setScale(ss);
+      g.generateTexture(key(base), w * ss, h * ss);
+      g.setScale(1);
       g.clear();
+      // 需要二次加工（像素化 / 贴纸厚边）的贴图由后处理按自己的最终尺寸回填
+      if (!needBuild(base)) BootScene.fitLogicalFrame(scene, key(base), w, h);
     };
     const points = (list: [number, number][]): Phaser.Geom.Point[] =>
       list.map(([x, y]) => new Phaser.Geom.Point(x, y));
@@ -784,23 +797,45 @@ export default class BootScene extends Phaser.Scene {
     g.destroy();
 
     if (theme.sticker) {
-      for (const base of STICKER_HALO) BootScene.applyStickerHalo(scene, theme, base);
+      for (const base of STICKER_HALO) BootScene.applyStickerHalo(scene, theme, base, ss);
     } else if (theme.pixel) {
-      for (const base of bases) BootScene.pixelate(scene, theme.id, base);
+      for (const base of bases) BootScene.pixelate(scene, theme.id, base, ss);
     }
     BootScene.makeBackdrop(scene, theme);
   }
 
+  /**
+   * 把 2 倍烘焙的贴图按逻辑尺寸上屏：四边形缩到 1/ss，UV 仍铺满整张贴图。
+   * 这样显示尺寸、原点、判定范围都和原来一致，只是采样源多了 ss 倍细节。
+   */
+  private static fitLogicalFrame(
+    scene: Phaser.Scene,
+    key: string,
+    logicalWidth: number,
+    logicalHeight: number
+  ): void {
+    if (!scene.textures.exists(key)) return;
+    const frame = scene.textures.get(key).get();
+    frame.setSize(logicalWidth, logicalHeight);
+    frame.setUVs(logicalWidth, logicalHeight, 0, 0, 1, 1);
+  }
+
   /** 像素主题：先降采样再最近邻放大，得到硬边像素块，并关闭纹理平滑 */
-  private static pixelate(scene: Phaser.Scene, themeId: ThemeId, base: string): void {
+  private static pixelate(
+    scene: Phaser.Scene,
+    themeId: ThemeId,
+    base: string,
+    ss: number
+  ): void {
     const srcKey = `build_${themeId}_${base}`;
     if (!scene.textures.exists(srcKey)) return;
     const src = scene.textures.get(srcKey).getSourceImage() as HTMLCanvasElement;
     const w = src.width;
     const h = src.height;
-    const factor = Math.max(2, Math.round(Math.max(w, h) / 21));
-    const sw = Math.max(1, Math.round(w / factor));
-    const sh = Math.max(1, Math.round(h / factor));
+    // 像素块大小按逻辑尺寸算，烘焙倍率不影响观感
+    const factor = Math.max(2, Math.round(Math.max(w, h) / ss / 21));
+    const sw = Math.max(1, Math.round(w / ss / factor));
+    const sh = Math.max(1, Math.round(h / ss / factor));
     const small = document.createElement('canvas');
     small.width = sw;
     small.height = sh;
@@ -815,17 +850,24 @@ export default class BootScene extends Phaser.Scene {
     ctx.drawImage(small, 0, 0, sw, sh, 0, 0, w, h);
     tex.refresh();
     tex.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    if (ss > 1) BootScene.fitLogicalFrame(scene, `${themeId}_${base}`, w / ss, h / ss);
     scene.textures.remove(srcKey);
   }
 
   /** 给贴纸主题的贴图补白色厚边 + 撞色偏移投影，模拟手剪贴纸 */
-  private static applyStickerHalo(scene: Phaser.Scene, theme: ThemeDef, base: string): void {
+  private static applyStickerHalo(
+    scene: Phaser.Scene,
+    theme: ThemeDef,
+    base: string,
+    ss: number
+  ): void {
     const srcKey = `build_${theme.id}_${base}`;
     if (!scene.textures.exists(srcKey)) return;
     const src = scene.textures.get(srcKey).getSourceImage() as HTMLCanvasElement;
     const w = src.width;
     const h = src.height;
-    const pad = 6;
+    // 厚边与投影的像素量按烘焙倍率放大，观感上的粗细保持不变
+    const pad = 6 * ss;
     const tex = scene.textures.createCanvas(`${theme.id}_${base}`, w + pad * 2, h + pad * 2);
     if (!tex) return;
     const ctx = tex.getContext();
@@ -844,7 +886,7 @@ export default class BootScene extends Phaser.Scene {
     };
 
     // 先压一层撞色投影，再铺一圈白色厚边，最后叠原图
-    ctx.drawImage(silhouette(stickerShadow(theme)), pad + 3, pad + 4);
+    ctx.drawImage(silhouette(stickerShadow(theme)), pad + 3 * ss, pad + 4 * ss);
     const white = silhouette('#ffffff');
     const offsets: [number, number][] = [
       [-3, 0],
@@ -857,9 +899,12 @@ export default class BootScene extends Phaser.Scene {
       [2, 2],
       [0, 0],
     ];
-    for (const [dx, dy] of offsets) ctx.drawImage(white, pad + dx, pad + dy);
+    for (const [dx, dy] of offsets) ctx.drawImage(white, pad + dx * ss, pad + dy * ss);
     ctx.drawImage(src, pad, pad);
     tex.refresh();
+    if (ss > 1) {
+      BootScene.fitLogicalFrame(scene, `${theme.id}_${base}`, w / ss + 12, h / ss + 12);
+    }
     scene.textures.remove(srcKey);
   }
 
