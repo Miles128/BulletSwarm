@@ -10,7 +10,7 @@ import { createRunState } from '../game/runState';
 import type { MetaProgress, RunResult } from '../game/meta';
 import { recordRun } from '../game/meta';
 import { metaBonusTotals } from '../game/metaUpgrades';
-import { analyzeRun, loadBalanceLog, saveBalanceEntry, weaponSamples } from '../game/balance';
+import { analyzeRun, saveBalanceEntry, weaponSamples } from '../game/balance';
 import { ultimateUnlocked } from '../game/ultimates';
 import { BASE_HP, CD_MUL_FLOOR, REVIVE_HEAL, REVIVE_IFRAME, REVIVE_MAX } from '../game/constants';
 import { reviveCost, startCardDraws, threatLevel, threatTotalXp, characterStats } from '../game/rules';
@@ -303,18 +303,14 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
   const threatGain = meta.threatPoints - prevThreat;
   host.ui.setLowHp(0);
   toastAchievements(host, unlocked);
-  // 武器 DPS 与清怪速率分析：历史记录先读出来做对比，再把本局追加进存档
-  const history = loadBalanceLog();
-  const report = analyzeRun(
-    {
-      time: run.elapsed,
-      kills: run.kills,
-      killsByMinute: run.killsByMinute,
-      // 进化后按进化名展示，DPS 仍归属原武器
-      weapons: weaponSamples(host.weapons.list()),
-    },
-    history
-  );
+  // 武器 DPS 与清怪速率分析：把本局追加进历史存档
+  const report = analyzeRun({
+    time: run.elapsed,
+    kills: run.kills,
+    killsByMinute: run.killsByMinute,
+    // 进化后按进化名展示，DPS 仍归属原武器
+    weapons: weaponSamples(host.weapons.list()),
+  });
   saveBalanceEntry({
     at: Date.now(),
     time: run.elapsed,
@@ -322,7 +318,6 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
     killRate: report.killRate,
     killTimeline: report.killTimeline,
     weapons: report.weapons,
-    advices: report.advices,
   });
   const prevThreatLevel = threatLevel(threatTotalXp(prevMeta.threatPoints, prevMeta.threatXpRemainder));
   const nextThreatLevel = threatLevel(threatTotalXp(meta.threatPoints, meta.threatXpRemainder));

@@ -6,6 +6,7 @@ import {
   bossSkillDamage,
   chargeSpawnQuota,
   chargeBonusMul,
+  chargeStacksAt,
   circleRadiusMul,
   coinGain,
   curseRegenTick,
@@ -49,6 +50,7 @@ import {
   spawnRate,
   spawnTuning,
   surroundCount,
+  surroundGapLateral,
   surroundLayout,
   surroundOutline,
   threatLevel,
@@ -65,7 +67,6 @@ import {
   ultProjectileCount,
   vortexPullScale,
   vortexPullStep,
-  vortexTicks,
   vulnDamageMul,
 } from './rules';
 import {
@@ -485,12 +486,6 @@ describe('绞肉漩涡与破甲', () => {
     expect(vortexPullStep(330, 1, 0.1, 4)).toBe(0);
   });
 
-  it('总跳数按持续时间 / 结算间隔取整，至少 1 跳', () => {
-    expect(vortexTicks(1.2, 0.2)).toBe(6);
-    expect(vortexTicks(1.2, 0)).toBe(1);
-    expect(vortexTicks(0.1, 0.2)).toBe(1);
-  });
-
   it('破甲减益只在到期前放大伤害，到期后恢复 1 倍', () => {
     expect(vulnDamageMul(1.2, 1000, 500)).toBeCloseTo(1.2);
     expect(vulnDamageMul(1.2, 1000, 1000)).toBe(1);
@@ -836,6 +831,18 @@ describe('合围方圆混合布点', () => {
     expect(layout.points[0].x).toBeCloseTo(0, 4);
     expect(layout.points[0].y).toBeCloseTo(hh, 4);
   });
+
+  it('缺口通道钳制：前方通道内推到同侧边界，身后与通道外不动', () => {
+    expect(surroundGapLateral(100, 20, 100, 1)).toBe(100);
+    expect(surroundGapLateral(100, -20, 100, -1)).toBe(-100);
+    // 横向偏移已换边时按当前位置归侧，不跨过缺口瞬移
+    expect(surroundGapLateral(100, 20, 100, -1)).toBe(100);
+    expect(surroundGapLateral(100, 0, 100, -1)).toBe(-100);
+    expect(surroundGapLateral(100, 120, 100, 1)).toBe(120);
+    expect(surroundGapLateral(100, -120, 100, -1)).toBe(-120);
+    expect(surroundGapLateral(0, 20, 100, 1)).toBe(20);
+    expect(surroundGapLateral(-50, -20, 100, -1)).toBe(-20);
+  });
 });
 
 describe('武器升级轨', () => {
@@ -983,6 +990,14 @@ describe('本轮武器调整', () => {
     expect(WEAPON_BY_ID.get('frost')?.base.dmg).toBe(100);
   });
 
+  it('飞刀「扇面扩展」每级扇角 +20°（累加）并兼修伤害：满轨 100° → 180°、伤害 ×1.46', () => {
+    const def = WEAPON_BY_ID.get('dagger')!;
+    expect(def.base.arc).toBe(100);
+    const lv = resolveWeapon(def, [0, 0, 4]);
+    expect(lv.arc).toBe(180);
+    expect(lv.dmg).toBeCloseTo(240 * 1.1 ** 4, 5);
+  });
+
   it('散射「扇面」轨兼修伤害：满轨伤害 ×1.46、散射角 ×2.07', () => {
     const def = WEAPON_BY_ID.get('spread')!;
     const lv = resolveWeapon(def, [0, 4, 0]);
@@ -1011,19 +1026,27 @@ describe('本轮武器调整', () => {
     expect(dps(4) / dps(0)).toBeCloseTo(2.392, 3);
   });
 
-  it('导弹过载命中即满层：层数上限直接换算成伤害倍率', () => {
+  it('导弹过载：层数换算伤害倍率，未进化按飞行时间每 0.25 秒叠 1 层', () => {
     expect(chargeBonusMul(0)).toBe(1);
     expect(chargeBonusMul(undefined)).toBe(1);
     expect(chargeBonusMul(1)).toBeCloseTo(1.35, 5);
     expect(chargeBonusMul(4)).toBeCloseTo(2.4, 5);
+    expect(chargeStacksAt(0, 4)).toBe(0);
+    expect(chargeStacksAt(0.24, 4)).toBe(0);
+    expect(chargeStacksAt(0.25, 4)).toBe(1);
+    expect(chargeStacksAt(1, 4)).toBe(4);
+    expect(chargeStacksAt(9, 2)).toBe(2);
+    expect(chargeStacksAt(1, undefined)).toBe(0);
   });
 
-  it('导弹进化首击 ×1.5、飞行速度 ×2', () => {
+  it('导弹进化：首击 ×1.5、飞行速度 ×2、过载命中即满层', () => {
     const def = WEAPON_BY_ID.get('missile')!;
     const evo = EVOLUTION_BY_WEAPON.get('missile')!;
+    expect(resolveWeapon(def, [4, 4, 4]).chargeInstant).toBeUndefined();
     const lv = resolveWeapon(def, [0, 0, 0], evo.effects);
     expect(lv.firstHitMul).toBeCloseTo(1.5, 5);
     expect(lv.speed).toBeCloseTo(648, 5);
+    expect(lv.chargeInstant).toBe(true);
   });
 });
 

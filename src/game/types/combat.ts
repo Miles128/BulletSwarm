@@ -31,6 +31,8 @@ export interface WeaponLevel {
   chainDet?: number;
   /** 追踪导弹：蓄势层数上限 */
   chargeMax?: number;
+  /** 追踪导弹：过载命中即满层（仅进化后开启） */
+  chargeInstant?: boolean;
   /** 追踪导弹：命中后连追次数 */
   retarget?: number;
   /** 飞刀：整条直线无限穿透 */
@@ -206,6 +208,8 @@ export interface EvolutionEffects {
   fuseMul?: number;
   /** 追踪导弹：蓄势层数上限 */
   chargeMaxAdd?: number;
+  /** 追踪导弹：过载命中即满层（1 = 开启） */
+  chargeInstant?: number;
   /** 追踪导弹：命中后连追次数 */
   retargetAdd?: number;
   /** 飞刀：整条直线无限穿透（1 = 开启） */

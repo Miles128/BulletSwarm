@@ -39,6 +39,8 @@ export interface CardsHost {
   readonly player: Phaser.GameObjects.Image;
   /** 玩家光环：升级落地时触发一次放大脉冲 */
   readonly aura: PlayerAura;
+  /** 玩家本体回弹：与光环脉冲一起强化升级观感，不改判定 */
+  pulsePlayer: () => void;
   getRun(): RunState;
   updateHud(): void;
   resumeScene(): void;
@@ -256,6 +258,7 @@ function upgradeBurst(host: CardsHost, opt: UpgradeOption): void {
     host.fx.spark(px, py, i % 3 === 0 ? 0xffd166 : color, 1, 0.4);
   }
   host.fx.text(px, py - 46, `Lv.${run.level}`, '#ffd166', 1.4);
+  host.pulsePlayer();
   host.aura.celebrate();
 }
 

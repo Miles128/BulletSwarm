@@ -10,6 +10,7 @@ import {
   boomerangEngageRange,
   chainHopMul,
   chargeBonusMul,
+  chargeStacksAt,
   circleRadiusMul,
   damageFxIntensity,
   forkTargets,
@@ -441,9 +442,11 @@ export function explodeVolt(sys: WeaponsCore, x: number, y: number, radius: numb
   aoeDamage(sys, x, y, radius, dmg);
 }
 
-/** 导弹过载加成：命中即按层数上限全额生效（不依赖飞行时间），每层 +35% */
+/** 导弹过载加成：进化后命中即满层；未进化按飞行时间蓄势，每层 +35% */
 export function chargeBonus(_sys: WeaponsCore, p: Proj): number {
-  return chargeBonusMul(p.chargeMax);
+  if (!p.chargeMax || p.chargeMax <= 0) return 1;
+  const stacks = p.chargeInstant ? p.chargeMax : chargeStacksAt(p.chargeT ?? 0, p.chargeMax);
+  return chargeBonusMul(stacks);
 }
 
 /** 链式引爆：把连锁半径内的其他地雷引信直接归零 */
@@ -656,8 +659,9 @@ export function fireMissile(sys: WeaponsCore, lv: WeaponLevel): boolean {
   proj.homing = true;
   proj.turn = 4;
   proj.target = target;
-  // 蓄势：飞行中叠层加伤；连追：命中后转向下一个目标
+  // 蓄势：未进化时飞行中叠层加伤；连追：命中后转向下一个目标
   proj.chargeMax = lv.chargeMax ?? 0;
+  proj.chargeInstant = lv.chargeInstant;
   proj.retarget = lv.retarget ?? 0;
   // 进化「蜂群导弹」：首个目标吃额外伤害倍率，多出的连追次数由 retarget 提供
   proj.firstHitMul = lv.firstHitMul;

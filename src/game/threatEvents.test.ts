@@ -14,7 +14,6 @@ import {
   spreadGap,
   spreadMarks,
   stochasticRound,
-  terrainEventCount,
   terrainSizeMul,
 } from './threatEvents';
 import type { EventKindId } from './rules';
@@ -285,15 +284,8 @@ describe('地形事件随威胁等级成长', () => {
   });
 
   it('数量按期望值随机取整：小数部分作为进位概率', () => {
-    // 4 × (1 + 3 × 5%) = 4.6：60% 概率取 5
-    expect(terrainEventCount(4, 8, 5, () => 0.5)).toBe(5);
-    expect(terrainEventCount(4, 8, 5, () => 0.9)).toBe(4);
-    // 整数倍率不额外进位
-    expect(terrainEventCount(4, 5, 5, () => 0)).toBe(4);
     expect(stochasticRound(4.25, () => 0.3)).toBe(4);
     expect(stochasticRound(4.25, () => 0.2)).toBe(5);
-    // 低于解锁等级不倒扣
-    expect(terrainEventCount(6, 2, 3, () => 0)).toBe(6);
   });
 
   it('落点半径由点数与间距反推：相邻弦长恰好等于间距', () => {

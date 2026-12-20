@@ -157,10 +157,16 @@ export function damageFxIntensity(dmg: number): number {
   return Math.min(1.8, 0.6 + Math.log10(1 + Math.max(0, dmg)) * 0.2);
 }
 
-/** 导弹过载：命中瞬间按层数上限全额生效（不需要飞行时间蓄势），每层 +35% */
-export function chargeBonusMul(chargeMax: number | undefined): number {
-  if (!chargeMax || chargeMax <= 0) return 1;
-  return 1 + chargeMax * 0.35;
+/** 导弹过载：每层伤害 +35% */
+export function chargeBonusMul(stacks: number | undefined): number {
+  if (!stacks || stacks <= 0) return 1;
+  return 1 + stacks * 0.35;
+}
+
+/** 未进化导弹的飞行蓄势层数：每 0.25 秒 +1 层，不超过层数上限 */
+export function chargeStacksAt(chargeT: number, chargeMax: number | undefined): number {
+  if (!chargeMax || chargeMax <= 0) return 0;
+  return Math.min(chargeMax, Math.floor(Math.max(0, chargeT) / 0.25));
 }
 
 /** 金币面额结算：诅咒金币倍率 × 连杀加成，取整后至少 1 金币 */
@@ -190,12 +196,6 @@ export function vortexPullStep(pull: number, scale: number, dt: number, dist: nu
 export function vulnDamageMul(vulnMul: number, untilMs: number, nowMs: number): number {
   if (nowMs >= untilMs) return 1;
   return Math.max(1, vulnMul);
-}
-
-/** 漩涡总跳数：持续时间 / 结算间隔，至少 1 跳（用于强度推导与单测） */
-export function vortexTicks(dur: number, tick: number): number {
-  if (tick <= 0) return 1;
-  return Math.max(1, Math.round(dur / tick));
 }
 
 /**

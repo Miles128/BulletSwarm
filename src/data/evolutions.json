@@ -80,10 +80,11 @@
   {
     "weaponId": "missile",
     "name": "蜂群导弹",
-    "desc": "首个目标伤害 ×1.5，飞行速度 ×2",
+    "desc": "首个目标伤害 ×1.5，飞行速度 ×2，过载命中即满层",
     "effects": {
       "firstHitMul": 1.5,
-      "speedMul": 2
+      "speedMul": 2,
+      "chargeInstant": 1
     }
   },
   {

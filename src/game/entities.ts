@@ -3,6 +3,17 @@ import type { PickupKind } from './drops';
 import type { EventKindId } from './rules';
 import type { AffixId, EnemyKind, EvolutionEffects, WeaponDef, WeaponLevel } from './types';
 
+/** 合围事件怪专用：朝玩家合拢时保留缺口方向的通道不被合死 */
+export interface SurroundGapTag {
+  /** 缺口方向单位向量（从玩家指向缺口） */
+  ux: number;
+  uy: number;
+  /** 走廊半宽（含自身半径，像素） */
+  halfWidth: number;
+  /** 该敌人位于走廊哪一侧：+1 / -1 */
+  side: number;
+}
+
 export interface Enemy {
   spr: Phaser.GameObjects.Image;
   x: number;
@@ -81,6 +92,8 @@ export interface Enemy {
   /** 破甲减益：受到伤害的倍率（1 表示无减益）与到期毫秒时间戳 */
   vulnMul: number;
   vulnUntil: number;
+  /** 合围事件怪：缺口通道标签，越过玩家后清除恢复普通追击 */
+  surroundGap?: SurroundGapTag;
 }
 
 /** 敌方弹体：缓慢直线飞行，命中玩家或超时后回收 */
@@ -202,8 +215,11 @@ export interface Proj {
   firstHitUsed?: boolean;
   /** 飞刀链杀：击杀后还能追向下一个目标的次数 */
   chainKill?: number;
-  /** 追踪导弹：过载层数上限（命中即按上限全额生效） */
+  /** 追踪导弹：飞行蓄势计时与层数上限（未进化每 0.25 秒 +1 层） */
+  chargeT?: number;
   chargeMax?: number;
+  /** 追踪导弹：过载命中即满层（仅进化后开启） */
+  chargeInstant?: boolean;
   /** 追踪导弹：命中后还能转向下一个目标的次数 */
   retarget?: number;
   /** 回旋镖：折返段伤害加成比例 */
@@ -280,14 +296,6 @@ export interface Pickup {
   vx: number;
   vy: number;
   t: number;
-}
-
-export interface FloatText {
-  t: Phaser.GameObjects.Text;
-  life: number;
-  vy: number;
-  /** 基础字号倍率（暴击 / 连杀更大） */
-  s0: number;
 }
 
 export interface Spark {

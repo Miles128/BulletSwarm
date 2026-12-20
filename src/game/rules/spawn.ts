@@ -588,6 +588,17 @@ export function surroundLayout(
 }
 
 /**
+ * 合围缺口通道钳制：位于缺口正前方半平面（along>0）且横向落入通道内（|lat|<halfWidth）的敌人，
+ * 被推回自己所在的一侧，保证合拢时缺口始终保持可穿越宽度；越过玩家后不再干预。
+ */
+export function surroundGapLateral(along: number, lat: number, halfWidth: number, side: number): number {
+  if (halfWidth <= 0 || along <= 0 || Math.abs(lat) >= halfWidth) return lat;
+  // 推回当前所在的一侧，横向正好压在中轴时按出生侧兜底，避免被翻到对面
+  const dir = lat !== 0 ? Math.sign(lat) : side < 0 ? -1 : 1;
+  return dir * halfWidth;
+}
+
+/**
  * 多精英事件数量：威胁 0 固定 2 只，之后每 2 级威胁 +1 只，封顶 cfg.max。
  * 数量不再随局内时间成长——威胁等级是唯一的难度旋钮，高威胁局才会同时压上更多精英。
  */

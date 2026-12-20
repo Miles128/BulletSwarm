@@ -44,16 +44,6 @@ export function stochasticRound(value: number, rand: () => number = Math.random)
   return whole + (rand() < value - whole ? 1 : 0);
 }
 
-/** 地形事件数量：基础数量按威胁成长后以期望值随机取整 */
-export function terrainEventCount(
-  base: number,
-  threat: number,
-  unlockThreat: number,
-  rand: () => number = Math.random
-): number {
-  return Math.max(0, stochasticRound(base * terrainCountMul(threat, unlockThreat), rand));
-}
-
 /**
  * 均分圆周时让相邻弦长不小于 gap 所需的最小半径。
  * 用于取消落点上限：半径由「点数 + 间距」反推，数量越多环越大，间距不缩水。

@@ -304,9 +304,6 @@ export function pickCardCount(bonus: number, roll: () => number = Math.random): 
   return OPTION_COUNT + whole + (frac > 0 && roll() < frac ? 1 : 0);
 }
 
-/** 掉落卡牌抽到诅咒的概率 */
-export const INSTANT_CURSE_CHANCE = 0.05;
-
 /** 升级面板把一张普通卡替换为诅咒的概率 */
 export const PANEL_CURSE_CHANCE = 0.05;
 
@@ -346,18 +343,6 @@ function curseOption(curse: CurseDef, curseStacks: ReadonlyMap<string, number>):
     pips: st,
     total: curse.max,
   };
-}
-
-/** 掉落卡牌：只出一张、拾取即生效，5% 概率是诅咒 */
-export function drawSingleOption(state: UpgradeState, roll: () => number = Math.random): UpgradeOption {
-  if (roll() < INSTANT_CURSE_CHANCE) {
-    const avail = availableCurses(state.curseStacks);
-    if (avail.length > 0) {
-      return curseOption(avail[Math.floor(roll() * avail.length)], state.curseStacks);
-    }
-  }
-  const pool = buildUpgradePool(state, false);
-  return pool.length > 0 ? takeWeighted(pool, roll) : healOption(0);
 }
 
 /** 抽取不重复的升级卡（默认 4 张，局外「多选」最多 7 张），并按概率混入诅咒；allowCurse=false 时彻底剔除诅咒规则 */

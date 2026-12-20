@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { paintBackdrop } from '../game/backdrop';
 import { THEME_BY_ID, WEAPON_FX, loadTheme, stickerShadow } from '../game/theme';
-import type { ThemeDef, ThemeId } from '../game/theme';
+import type { Palette, ThemeDef, ThemeId } from '../game/theme';
+import { TIER_TINT } from '../game/playerAura';
 
 /**
  * 烘焙倍率：贴图全部由 Graphics 矢量指令绘出，按 2 倍分辨率烘焙、再按逻辑尺寸上屏，
@@ -13,6 +14,11 @@ const TEXTURE_SS = 2;
 /** 贴纸主题里需要补白色厚边 + 撞色投影的贴图 */
 const STICKER_HALO = [
   'player',
+  'player_1',
+  'player_2',
+  'player_3',
+  'player_4',
+  'player_5',
   'slime',
   'runner',
   'charger',
@@ -62,6 +68,188 @@ const COIN_HI = 0xfff6c9;
 const DRONE_EVO = 0xffdf9e;
 const DRONE_EVO_DARK = 0xb8862f;
 const DRONE_EVO_HI = 0xfff8e0;
+
+/** 玩家进阶形态贴图画布：中心 (48,48)，给翼 / 冠 / 环留出空间；本体中心与原 64px 画布一致 */
+const FORM_CENTER = 48;
+
+/**
+ * 玩家进阶形态（1~5 档）：中心本体 + 翼 / 尾冠 / 环，全部按当前主题调色板绘制。
+ * 只改变剪影与观感，判定半径由物理逻辑单算，不读贴图尺寸。
+ */
+function drawPlayerForm(g: Phaser.GameObjects.Graphics, p: Palette, tier: number, accent: number): void {
+  const c = FORM_CENTER;
+  const at = (list: [number, number][]): Phaser.Geom.Point[] =>
+    list.map(([dx, dy]) => new Phaser.Geom.Point(c + dx, c + dy));
+  const mirror = (list: [number, number][]): [number, number][] => list.map(([dx, dy]): [number, number] => [dx, -dy]);
+  const poly = (list: [number, number][], fill: number, lw = 3): void => {
+    const pts = at(list);
+    g.fillStyle(fill, 1).fillPoints(pts, true, true);
+    if (lw > 0) g.lineStyle(lw, p.outline, 1).strokePoints(pts, true, true);
+  };
+  const stroke = (list: [number, number][], lw = 2, alpha = 0.9): void => {
+    g.lineStyle(lw, accent, alpha).strokePoints(at(list), false, false);
+  };
+
+  const bodyR = tier === 1 ? 22 : tier === 2 ? 23 : tier === 3 ? 24 : tier === 4 ? 24 : 25;
+
+  // 背景环：4 档起贴在本体背后，5 档补外圈
+  if (tier === 4) {
+    g.lineStyle(3.5, accent, 0.85).strokeCircle(c, c, 34);
+  } else if (tier >= 5) {
+    g.lineStyle(3.5, accent, 0.85).strokeCircle(c, c, 36);
+    g.lineStyle(2, accent, 0.5).strokeCircle(c, c, 42);
+  }
+
+  // 尾冠三尖：3 档起出现在本体后侧，4 档补上下副刺
+  if (tier >= 3) {
+    poly(
+      [
+        [-12, -6],
+        [-44, 0],
+        [-12, 6],
+      ],
+      accent,
+      2.5
+    );
+    if (tier >= 4) {
+      const sideSpike: [number, number][] = [
+        [-14, -13],
+        [-34, -25],
+        [-21, -9],
+      ];
+      poly(sideSpike, accent, 2.5);
+      poly(mirror(sideSpike), accent, 2.5);
+    }
+  }
+
+  // 主翼：1 档小稳定翼，2 档后掠双翼，3 档继续加宽
+  if (tier === 1) {
+    const fin: [number, number][] = [
+      [-8, -18],
+      [-34, -22],
+      [-20, -8],
+    ];
+    poly(fin, p.playerAccent, 3);
+    poly(mirror(fin), p.playerAccent, 3);
+  } else {
+    const wing: [number, number][] =
+      tier === 2
+        ? [
+            [-8, -18],
+            [-36, -25],
+            [-24, -8],
+            [-14, -14],
+          ]
+        : [
+            [-8, -18],
+            [-37, -25],
+            [-25, -6],
+            [-13, -13],
+          ];
+    poly(wing, p.playerAccent, 3.2);
+    poly(mirror(wing), p.playerAccent, 3.2);
+    stroke([
+      [-12, -17],
+      [-31, -22],
+    ]);
+    stroke(
+      mirror([
+        [-12, -17],
+        [-31, -22],
+      ])
+    );
+  }
+
+  // 4 档第二对前翼，5 档第三对短翼：展开成四翼 / 六翼剪影
+  if (tier >= 4) {
+    const fore: [number, number][] = [
+      [-4, -19],
+      [-20, -36],
+      [-11, -17],
+      [-8, -12],
+    ];
+    poly(fore, p.playerAccent, 3);
+    poly(mirror(fore), p.playerAccent, 3);
+    stroke([
+      [-6, -18],
+      [-17, -31],
+    ]);
+    stroke(
+      mirror([
+        [-6, -18],
+        [-17, -31],
+      ])
+    );
+  }
+  if (tier >= 5) {
+    const shortWing: [number, number][] = [
+      [-1, -21],
+      [-6, -39],
+      [1, -22],
+    ];
+    poly(shortWing, accent, 2.5);
+    poly(mirror(shortWing), accent, 2.5);
+  }
+
+  // 本体：果冻球 + 高光，3 档起描边更粗，4 档起外套主题亮环
+  g.fillStyle(p.player, 1).fillCircle(c, c, bodyR);
+  g.lineStyle(tier >= 3 ? 4.5 : 4, p.outline, 1).strokeCircle(c, c, bodyR);
+  if (tier >= 4) g.lineStyle(2, accent, 0.9).strokeCircle(c, c, bodyR + 3);
+  g.fillStyle(p.playerAccent, 0.4).fillEllipse(c - bodyR * 0.38, c + bodyR * 0.45, bodyR * 1.05, bodyR * 0.36);
+  g.fillStyle(0xffffff, 0.6).fillEllipse(c - bodyR * 0.38, c - bodyR * 0.45, bodyR * 0.58, bodyR * 0.34);
+
+  // 胸口核心：前 3 档菱形，4 档起八角星
+  if (tier <= 3) {
+    const cr = tier === 1 ? 5 : tier === 2 ? 6 : 7;
+    poly(
+      [
+        [0, -cr],
+        [cr, 0],
+        [0, cr],
+        [-cr, 0],
+      ],
+      accent,
+      2
+    );
+    g.fillStyle(0xffffff, 0.85).fillCircle(c - cr * 0.3, c - cr * 0.3, Math.max(1.4, cr * 0.24));
+  } else {
+    const outer = tier === 4 ? 10 : 12;
+    const inner = outer * 0.45;
+    const star: [number, number][] = [];
+    for (let i = 0; i < 8; i++) {
+      const r = i % 2 === 0 ? outer : inner;
+      const a = (i / 8) * Math.PI * 2 - Math.PI / 2;
+      star.push([Math.cos(a) * r, Math.sin(a) * r]);
+    }
+    poly(star, accent, 2.2);
+    g.fillStyle(0xffffff, 0.9).fillCircle(c, c, tier === 5 ? 3.4 : 2.8);
+  }
+
+  // 朝向箭头：与本体一起旋转，3 档起加长并在内部叠一层形态色
+  const base = bodyR - 8;
+  const tip = bodyR + (tier >= 3 ? 6 : 4);
+  const half = tier >= 3 ? 8 : 7;
+  poly(
+    [
+      [tip, 0],
+      [base, -half],
+      [base, half],
+    ],
+    p.outline,
+    0
+  );
+  if (tier >= 3) {
+    poly(
+      [
+        [tip - 3, 0],
+        [base + 3, -3],
+        [base + 3, 3],
+      ],
+      accent,
+      0
+    );
+  }
+}
 
 /**
  * 所有美术都在运行时用 Graphics 生成，不依赖外部图片资源。
@@ -190,6 +378,12 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(0xffffff, 0.6).fillEllipse(23, 22, 13, 8);
     g.fillStyle(p.outline, 1).fillTriangle(58, 32, 46, 25, 46, 39);
     make('player', 64, 64);
+
+    // 玩家进阶形态：1~5 档各一张 96×96 剪影贴图，跟主题一起按需烘焙
+    for (let tier = 1; tier <= 5; tier++) {
+      drawPlayerForm(g, p, tier, TIER_TINT[tier] ?? 0xffd166);
+      make(`player_${tier}`, 96, 96);
+    }
 
     // 史莱姆：小圆 + 眼睛 + 腮红
     g.fillStyle(p.slime, 1).fillCircle(20, 21, 14);
@@ -794,6 +988,16 @@ export default class BootScene extends Phaser.Scene {
     // 通用冲击环
     g.lineStyle(4, p.ring, 0.9).strokeCircle(32, 32, 28);
     make('ring', 64, 64);
+
+    // 高阶玩家光环：四段弧线，旋转时可见；白色由 PlayerAura 统一 tint
+    g.lineStyle(4, 0xffffff, 1);
+    for (let i = 0; i < 4; i++) {
+      const start = (i * Math.PI) / 2 + 0.16;
+      g.beginPath();
+      g.arc(32, 32, 26, start, start + Math.PI / 2 - 0.5);
+      g.strokePath();
+    }
+    make('halo', 64, 64);
 
     g.destroy();
 
