@@ -1,10 +1,4 @@
-import {
-  ACHIEVEMENT_CATEGORIES,
-  ACHIEVEMENT_METRICS,
-  ACHIEVEMENT_TIERS,
-  META_STATS,
-  ULTIMATE_KINDS,
-} from '../types';
+import { ACHIEVEMENT_CATEGORIES, ACHIEVEMENT_METRICS, ACHIEVEMENT_TIERS, META_STATS, ULTIMATE_KINDS } from '../types';
 import type {
   AchievementCategory,
   AchievementDef,

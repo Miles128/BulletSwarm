@@ -203,8 +203,7 @@ export class Hud {
     let comboClass: string;
     if (s.combo >= 2) {
       comboText = `连杀 x${s.combo}`;
-      const tier =
-        s.combo >= 100 ? 'c4' : s.combo >= 50 ? 'c3' : s.combo >= 25 ? 'c2' : s.combo >= 10 ? 'c1' : '';
+      const tier = s.combo >= 100 ? 'c4' : s.combo >= 50 ? 'c3' : s.combo >= 25 ? 'c2' : s.combo >= 10 ? 'c1' : '';
       comboClass = `combo show ${tier}`;
     } else {
       comboText = '';
@@ -229,8 +228,7 @@ export class Hud {
         this.bossName = s.boss.name;
         dom.bossname.textContent = s.boss.name;
       }
-      const bossPct =
-        Math.round(Math.max(0, Math.min(1, s.boss.hp / s.boss.maxHp)) * 1000) / 1000;
+      const bossPct = Math.round(Math.max(0, Math.min(1, s.boss.hp / s.boss.maxHp)) * 1000) / 1000;
       if (bossPct !== this.bossPct) {
         this.bossPct = bossPct;
         dom.bossfill.style.transform = `scaleX(${bossPct})`;
@@ -248,11 +246,7 @@ export class Hud {
       }
       const active = s.ultimate.active > 0;
       const ready = s.ultimate.cd <= 0;
-      const suffix = active
-        ? `${s.ultimate.active.toFixed(1)}s`
-        : ready
-          ? ''
-          : `${Math.ceil(s.ultimate.cd)}s`;
+      const suffix = active ? `${s.ultimate.active.toFixed(1)}s` : ready ? '' : `${Math.ceil(s.ultimate.cd)}s`;
       if (s.ultimate.icon !== this.ultIco) {
         this.ultIco = s.ultimate.icon;
         dom.ultIco.textContent = s.ultimate.icon;

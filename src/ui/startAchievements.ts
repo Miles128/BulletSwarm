@@ -58,7 +58,7 @@ function achCard(def: AchievementDef, m: MetaProgress): string {
       : '';
   const nextName = maxLv > 1 && !maxed ? def.levels?.[lv]?.name : '';
   // 多级成就已获得的层级直接用作标题，未解锁时仍显示成就本名
-  const title = maxLv > 1 && lv > 0 ? def.levels?.[lv - 1]?.name ?? def.name : def.name;
+  const title = maxLv > 1 && lv > 0 ? (def.levels?.[lv - 1]?.name ?? def.name) : def.name;
   return `<div class="ach ${def.tier} ${lv > 0 ? 'on' : 'off'}">
     <div class="aicon">${spriteSpan(ACH_ART[def.category]) || def.icon}</div>
     <div class="amain">
@@ -76,8 +76,7 @@ export function achievementsPane(m: MetaProgress, achCat: AchievementCategory | 
   const chips = cats
     .map((c) => {
       const label = c === 'all' ? '全部' : ACH_CATEGORY_LABELS[c];
-      const count =
-        c === 'all' ? ACHIEVEMENTS.length : ACHIEVEMENTS.filter((a) => a.category === c).length;
+      const count = c === 'all' ? ACHIEVEMENTS.length : ACHIEVEMENTS.filter((a) => a.category === c).length;
       return `<button class="ach-chip ${achCat === c ? 'sel' : ''}" data-cat="${c}">${label}<b>${count}</b></button>`;
     })
     .join('');
@@ -85,9 +84,7 @@ export function achievementsPane(m: MetaProgress, achCat: AchievementCategory | 
   return `
     <div class="ach-top">
       <span>已满级 <b>${achievementMaxedCount(m)}/${ACHIEVEMENTS.length}</b></span>
-      <span>成就奖励 <b>${fmtNum(achievementEarned(m))}</b> / ${fmtNum(
-        achievementTotalReward()
-      )} 金币</span>
+      <span>成就奖励 <b>${fmtNum(achievementEarned(m))}</b> / ${fmtNum(achievementTotalReward())} 金币</span>
     </div>
     <div class="ach-chips">${chips}</div>
     <div class="ach-grid">${list.map((a) => achCard(a, m)).join('')}</div>`;

@@ -7,11 +7,7 @@ import { fail, numListOf, numOf, objOf } from './dataUtils';
  */
 
 /** 读取一组纯数字字段：键名固定，缺项或非数字都会在启动时报错 */
-function numGroup<K extends string>(
-  raw: unknown,
-  path: string,
-  keys: readonly K[]
-): Record<K, number> {
+function numGroup<K extends string>(raw: unknown, path: string, keys: readonly K[]): Record<K, number> {
   const o = objOf(raw, path);
   const out = {} as Record<K, number>;
   for (const key of keys) out[key] = numOf(o, key, path);
@@ -28,29 +24,13 @@ function parseBoss(raw: unknown) {
   const root = objOf(raw, 'bossSkills');
   const timeline = objOf(root.timeline, 'bossSkills.timeline');
 
-  const body = numGroup(root.body, 'bossSkills.body', [
-    'size',
-    'baseHp',
-    'hpPerMin',
-    'spawnRateMul',
-  ] as const);
+  const body = numGroup(root.body, 'bossSkills.body', ['size', 'baseHp', 'hpPerMin', 'spawnRateMul'] as const);
   const damage = numGroup(root.damage, 'bossSkills.damage', ['skillPerBoss', 'skillPerMin'] as const);
-  const chase = numGroup(root.chase, 'bossSkills.chase', [
-    'near',
-    'far',
-    'minMul',
-    'maxMul',
-    'farPerBoss',
-  ] as const);
+  const chase = numGroup(root.chase, 'bossSkills.chase', ['near', 'far', 'minMul', 'maxMul', 'farPerBoss'] as const);
   const move = numGroup(root.move, 'bossSkills.move', ['windupMul', 'slowFloor'] as const);
   const contact = numGroup(root.contact, 'bossSkills.contact', ['dmg', 'cd'] as const);
   const bolt = numGroup(root.bolt, 'bossSkills.bolt', ['interval', 'speedMul', 'dmg'] as const);
-  const enrage = numGroup(root.enrage, 'bossSkills.enrage', [
-    'time1',
-    'time2',
-    'speed',
-    'cd',
-  ] as const);
+  const enrage = numGroup(root.enrage, 'bossSkills.enrage', ['time1', 'time2', 'speed', 'cd'] as const);
   const slam = numGroup(root.slam, 'bossSkills.slam', ['radius', 'cd', 'dmg'] as const);
   const charge = numGroup(root.charge, 'bossSkills.charge', [
     'windup',
@@ -62,21 +42,8 @@ function parseBoss(raw: unknown) {
     'chainWindup',
     'chainDmgMul',
   ] as const);
-  const ring = numGroup(root.ring, 'bossSkills.ring', [
-    'windup',
-    'cd',
-    'count',
-    'dmg',
-    'speedMul',
-  ] as const);
-  const fan = numGroup(root.fan, 'bossSkills.fan', [
-    'windup',
-    'cd',
-    'dmg',
-    'count',
-    'step',
-    'speedMul',
-  ] as const);
+  const ring = numGroup(root.ring, 'bossSkills.ring', ['windup', 'cd', 'count', 'dmg', 'speedMul'] as const);
+  const fan = numGroup(root.fan, 'bossSkills.fan', ['windup', 'cd', 'dmg', 'count', 'step', 'speedMul'] as const);
   const rift = numGroup(root.rift, 'bossSkills.rift', [
     'windup',
     'cd',

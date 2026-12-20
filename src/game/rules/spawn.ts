@@ -2,26 +2,67 @@ import { ENEMIES } from '../config';
 import { EVENT_TUNING } from '../eventTuning';
 import type { EnemyDef, EnemyKindId, EventKindId } from '../types';
 import { bossHp } from './boss';
-import { BOSS_CONTACT_DMG, BOSS_SIZE, BOSS_THREAT_HP_PER_LV, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, FIRST_EVENT_AT_BASE, FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_STEP, SPAWN_BASE, SPAWN_LINEAR_PER_MIN, SURROUND_GAP_MAX, SURROUND_GAP_MIN, SURROUND_GAP_SPACING, THREAT_HP, THREAT_SPAWN_CAP, ENEMY_HP_PER_MIN } from '../constants';
-
+import {
+  BOSS_CONTACT_DMG,
+  BOSS_SIZE,
+  BOSS_THREAT_HP_PER_LV,
+  ELITE_COINS,
+  ELITE_DMG,
+  ELITE_HP,
+  ELITE_INTERVAL_MIN,
+  ELITE_RADIUS,
+  EVENT_SUPPLY_AT,
+  ELITE_SIZE,
+  ELITE_SPEED,
+  ELITE_THREAT_RATE,
+  ELITE_XP,
+  ENEMY_CAP_BASE,
+  ENEMY_DISPLAY_SCALE,
+  ENEMY_HP_MUL,
+  ENEMY_SIZE_MAX,
+  ENEMY_SIZE_MIN,
+  ENEMY_SIZE_REF_HP,
+  ENEMY_SLIME_THREAT_DECAY,
+  ENEMY_UNLOCK_THREAT_PUSH,
+  ENEMY_WEIGHT_THREAT,
+  HIGH_THREAT_RAMP_SECONDS,
+  NEW_WEAPON_SHARE_HALF_LIFE,
+  NEW_WEAPON_SHARE_FLOOR,
+  NEW_WEAPON_SHARE_START,
+  SPAWN_BIAS_DRIFT,
+  SPAWN_BIAS_MAX,
+  SPAWN_BIAS_MIN,
+  SPAWN_BIAS_PERIOD,
+  SPAWN_BIAS_SPREAD_END,
+  SPAWN_BIAS_SPREAD_START,
+  SPAWN_BIAS_WOBBLE,
+  SPAWN_BIAS_WOBBLE_SPEED,
+  FIRST_EVENT_AT_BASE,
+  FIRST_EVENT_AT_FLOOR,
+  FIRST_EVENT_AT_STEP,
+  SPAWN_BASE,
+  SPAWN_LINEAR_PER_MIN,
+  SURROUND_GAP_MAX,
+  SURROUND_GAP_MIN,
+  SURROUND_GAP_SPACING,
+  THREAT_HP,
+  THREAT_SPAWN_CAP,
+  ENEMY_HP_PER_MIN,
+} from '../constants';
 
 /**
  * 常规刷怪时间表：解锁时间与权重全部来自 enemies.json 的 unlockAt / weight，
  * 数组顺序同时作为威胁权重偏移的序号；调整刷怪配比只需改数据文件。
  */
-const ENEMY_UNLOCKS: readonly { at: number; id: EnemyKindId; w: number }[] = ENEMIES.flatMap(
-  (e) => (e.unlockAt === undefined || e.weight === undefined ? [] : [{ at: e.unlockAt, id: e.id, w: e.weight }])
+const ENEMY_UNLOCKS: readonly { at: number; id: EnemyKindId; w: number }[] = ENEMIES.flatMap((e) =>
+  e.unlockAt === undefined || e.weight === undefined ? [] : [{ at: e.unlockAt, id: e.id, w: e.weight }]
 );
 
 /** 怪种的最低威胁等级：数据层单一来源，0 表示不限制 */
-const ENEMY_MIN_THREAT = new Map<EnemyKindId, number>(
-  ENEMIES.map((e) => [e.id, e.minThreat ?? 0])
-);
+const ENEMY_MIN_THREAT = new Map<EnemyKindId, number>(ENEMIES.map((e) => [e.id, e.minThreat ?? 0]));
 
 /** 怪种占用的刷怪预算份数：权重是预算份额，大怪一只吃掉多份，实际只数要按份数折算 */
-const ENEMY_SLOT_COST = new Map<EnemyKindId, number>(
-  ENEMIES.map((e) => [e.id, Math.max(1, e.slotCost ?? 1)])
-);
+const ENEMY_SLOT_COST = new Map<EnemyKindId, number>(ENEMIES.map((e) => [e.id, Math.max(1, e.slotCost ?? 1)]));
 
 /** 高威胁怪的额外权重：每超出最低等级 1 级 +15%，最多 1.4 倍 */
 export const highThreatWeight = (threat: number, minThreat: number): number =>
@@ -30,8 +71,7 @@ export const highThreatWeight = (threat: number, minThreat: number): number =>
 /**
  * 高威胁怪的出场抑制：开局按时间线性放开权重，避免对局一开始就混编高威胁怪。
  */
-export const highThreatRamp = (elapsed: number): number =>
-  Math.min(1, Math.max(0, elapsed) / HIGH_THREAT_RAMP_SECONDS);
+export const highThreatRamp = (elapsed: number): number => Math.min(1, Math.max(0, elapsed) / HIGH_THREAT_RAMP_SECONDS);
 
 /**
  * 当前时间点可刷的怪种与权重。
@@ -43,9 +83,7 @@ export function enemyTable(elapsed: number, threat = 0): { id: EnemyKindId; w: n
   const lv = Math.max(0, threat);
   const t = Math.max(0, elapsed) * (1 + lv * ENEMY_UNLOCK_THREAT_PUSH);
   const ramp = highThreatRamp(elapsed);
-  const table: { id: EnemyKindId; w: number }[] = [
-    { id: 'slime', w: 1 / (1 + lv * ENEMY_SLIME_THREAT_DECAY) },
-  ];
+  const table: { id: EnemyKindId; w: number }[] = [{ id: 'slime', w: 1 / (1 + lv * ENEMY_SLIME_THREAT_DECAY) }];
   for (let i = 0; i < ENEMY_UNLOCKS.length; i++) {
     const row = ENEMY_UNLOCKS[i];
     if (t <= row.at) continue;
@@ -57,18 +95,14 @@ export function enemyTable(elapsed: number, threat = 0): { id: EnemyKindId; w: n
     table.push({
       id: row.id,
       w:
-        row.w *
-        (1 + lv * ENEMY_WEIGHT_THREAT * (i + 1)) *
-        highThreatWeight(lv, minThreat) *
-        (minThreat > 0 ? ramp : 1),
+        row.w * (1 + lv * ENEMY_WEIGHT_THREAT * (i + 1)) * highThreatWeight(lv, minThreat) * (minThreat > 0 ? ramp : 1),
     });
   }
   return table;
 }
 
 /** 常规刷怪的配额份数：省略按 1 计，高威胁 / 大体型怪一只占多份 */
-export const slotCostOf = (def: { slotCost?: number }): number =>
-  Math.max(1, def.slotCost ?? 1);
+export const slotCostOf = (def: { slotCost?: number }): number => Math.max(1, def.slotCost ?? 1);
 
 /** 按份数抵扣刷怪配额：一只占 N 份，后续刷新就要多等 N-1 个间隔 */
 export const chargeSpawnQuota = (acc: number, step: number, cost: number): number =>
@@ -143,10 +177,7 @@ export function spawnRate(elapsed: number, threat = 0): number {
  * 威胁 20 级起固定 0.5 分钟，让高威胁局更早迎来第一次冲击。
  */
 export function firstEventAt(threat = 0): number {
-  return Math.max(
-    FIRST_EVENT_AT_FLOOR,
-    FIRST_EVENT_AT_BASE - FIRST_EVENT_AT_STEP * Math.max(0, threat)
-  );
+  return Math.max(FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_BASE - FIRST_EVENT_AT_STEP * Math.max(0, threat));
 }
 
 /**
@@ -189,13 +220,7 @@ export interface SpawnQuotaResult {
  * acc 允许为负：高威胁怪按份数抵扣配额后留下的欠账要继续还，欠账期间不会刷怪。
  * 单帧最多刷 maxPerFrame 只，且不超过当前空位，满员前不会突破同屏上限。
  */
-export function spawnQuotaStep(
-  acc: number,
-  dt: number,
-  step: number,
-  room: number,
-  maxPerFrame = 4
-): SpawnQuotaResult {
+export function spawnQuotaStep(acc: number, dt: number, step: number, room: number, maxPerFrame = 4): SpawnQuotaResult {
   if (room <= 0) return { acc: 0, spawns: 0 };
   const stepNow = Math.max(1e-6, step);
   let left = acc + Math.max(0, dt);
@@ -290,16 +315,13 @@ export function enemySpawnStats(input: EnemySpawnInput): EnemySpawnStats {
   const size = boss ? BOSS_SIZE : elite ? ELITE_SIZE : enemySize(def.hp);
   const lv = Math.max(0, threat);
   // hpMul 含小怪威胁倍率 1.1^lv；首领改用独立的 1.2^lv，其余诅咒乘区保留
-  const bossHpMul =
-    hpMul * (Math.pow(BOSS_THREAT_HP_PER_LV, lv) / Math.pow(1 + THREAT_HP, lv));
+  const bossHpMul = hpMul * (Math.pow(BOSS_THREAT_HP_PER_LV, lv) / Math.pow(1 + THREAT_HP, lv));
   return {
     // 首领血量按出场时间累乘成长，并叠加诅咒与 1.2^威胁 的生命倍率
     hp: boss
       ? bossHp(elapsed, bossHpMul)
       : Math.round((elite ? ELITE_HP : def.hp) * hpScale * hpMul * (eventScale?.hpMul ?? 1)),
-    speed: boss
-      ? playerSpeed * speedMul
-      : (elite ? ELITE_SPEED : def.speed) * speedMul * (input.affixSpeedMul ?? 1),
+    speed: boss ? playerSpeed * speedMul : (elite ? ELITE_SPEED : def.speed) * speedMul * (input.affixSpeedMul ?? 1),
     dmg: boss
       ? Math.max(1, Math.round(BOSS_CONTACT_DMG))
       : (elite ? ELITE_DMG : def.dmg) + dmgAdd + (eventScale?.dmgAdd ?? 0),
@@ -409,10 +431,7 @@ export function surroundCount(elapsed: number, threat = 0): number {
 export function surroundChargerRatio(elapsed: number): number {
   const t = Math.max(0, elapsed);
   const { chargerStartAt, chargerFullAt, chargerMaxRatio } = EVENT_TUNING.surround;
-  const progress = Math.min(
-    1,
-    Math.max(0, (t - chargerStartAt) / (chargerFullAt - chargerStartAt))
-  );
+  const progress = Math.min(1, Math.max(0, (t - chargerStartAt) / (chargerFullAt - chargerStartAt)));
   return progress * chargerMaxRatio;
 }
 
@@ -445,12 +464,7 @@ const SURROUND_CURVE_STEPS = 512;
  * roundness=0 为贴着矩形边缘的方形，1 为外接圆（半径 = 矩形半对角线），
  * 中间值是半径在方形与圆形之间线性混合的圆角形。
  */
-function surroundRadialPoint(
-  theta: number,
-  rx: number,
-  ry: number,
-  roundness: number
-): { x: number; y: number } {
+function surroundRadialPoint(theta: number, rx: number, ry: number, roundness: number): { x: number; y: number } {
   const c = Math.abs(Math.cos(theta));
   const s = Math.abs(Math.sin(theta));
   const rSq = Math.min(c > 1e-9 ? rx / c : Infinity, s > 1e-9 ? ry / s : Infinity);
@@ -498,12 +512,7 @@ function buildSurroundCurve(rx: number, ry: number, roundness: number): Surround
 }
 
 /** 合围缺口宽度：随敌人间距缩放，并夹在上下限之间 */
-export function surroundGapWidth(
-  count: number,
-  halfW: number,
-  halfH: number,
-  roundness: number
-): number {
+export function surroundGapWidth(count: number, halfW: number, halfH: number, roundness: number): number {
   const hw = Math.max(0, halfW);
   const hh = Math.max(0, halfH);
   const n = Math.floor(count);
@@ -511,10 +520,7 @@ export function surroundGapWidth(
   const total = buildSurroundCurve(hw, hh, roundness).total;
   if (total <= 0) return 0;
   const spacing = total / n;
-  return Math.min(
-    total * 0.5,
-    Math.min(SURROUND_GAP_MAX, Math.max(SURROUND_GAP_MIN, spacing * SURROUND_GAP_SPACING))
-  );
+  return Math.min(total * 0.5, Math.min(SURROUND_GAP_MAX, Math.max(SURROUND_GAP_MIN, spacing * SURROUND_GAP_SPACING)));
 }
 
 /** 预警用轮廓：沿混合形状画出带缺口的折线，缺口中心与刷怪缺口一致 */

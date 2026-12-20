@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS, CHARACTER_BY_ID } from '../config';
 import { CD_MUL_FLOOR } from '../constants';
 import type { CharacterDef } from '../types';
-import {
-  CHAR_SCORE_PER_THREAT,
-  characterScore,
-  characterStats,
-  characterUnlocked,
-} from './characters';
+import { CHAR_SCORE_PER_THREAT, characterScore, characterStats, characterUnlocked } from './characters';
 
 /** 无被动基准角色：单测里按需覆盖字段构造 */
 const BASE: CharacterDef = {
@@ -95,10 +90,7 @@ describe('跨局威胁加成', () => {
     expect(up.weaponMods.frost?.dmgMul).toBeCloseTo(base.weaponMods.frost?.dmgMul ?? 0);
     // 缩放后的净效应分 = 原始分 + 5 × 等级差
     const scaled: CharacterDef = { ...frost, ...up };
-    expect(characterScore(scaled)).toBeCloseTo(
-      characterScore(frost) + CHAR_SCORE_PER_THREAT * 2,
-      0
-    );
+    expect(characterScore(scaled)).toBeCloseTo(characterScore(frost) + CHAR_SCORE_PER_THREAT * 2, 0);
   });
 
   it('没有任何正收益的角色不吃威胁加成', () => {

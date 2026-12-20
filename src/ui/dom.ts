@@ -3,8 +3,7 @@ import { TRACK_LEVELS } from '../game/constants';
 /** 按 id 取 DOM，全部界面元素在启动时一次性缓存 */
 export const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
-export const fmtTime = (t: number): string =>
-  `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+export const fmtTime = (t: number): string => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 
 /** 金币量级较大（成就单条 3000~10000），统一千分位展示 */
 export const fmtNum = (n: number): string => n.toLocaleString('zh-CN');

@@ -162,7 +162,6 @@ describe('威胁特殊事件调度', () => {
     expect(specialEventPool(2, all).map((d) => d.id)).toEqual(['a']);
     expect(specialEventPool(3, all).map((d) => d.id)).toEqual(['a', 'b']);
   });
-
 });
 
 describe('地火喷口命中', () => {
@@ -272,9 +271,7 @@ describe('多落点事件的错开摆放', () => {
   });
 
   it('数量为 0 时不产生落点', () => {
-    expect(
-      spreadMarks({ cx: 0, cy: 0, count: 0, gap: () => 100, minDist: 10, maxDist: 20 })
-    ).toEqual([]);
+    expect(spreadMarks({ cx: 0, cy: 0, count: 0, gap: () => 100, minDist: 10, maxDist: 20 })).toEqual([]);
   });
 });
 

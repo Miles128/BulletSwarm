@@ -1,14 +1,7 @@
 import Phaser from 'phaser';
 import type { CoinDrop, Enemy, Pickup } from './entities';
 import type { AttractConfig, PickupKind } from './drops';
-import {
-  SUPPLY_DROPS,
-  coinDropPlan,
-  coinPouchValue,
-  pickGemStat,
-  specialDrops,
-  stepDrop,
-} from './drops';
+import { SUPPLY_DROPS, coinDropPlan, coinPouchValue, pickGemStat, specialDrops, stepDrop } from './drops';
 import { ObjectPool, hideSprite } from './pool';
 import { coinGain, comboXpBonus } from './rules';
 import { GEM_BONUS, HEAL_MIN, HEAL_RATIO, MEDKIT_HEAL_RATIO } from './constants';
@@ -328,12 +321,7 @@ export class LootSystem {
       this.host.fx.text(player.x, player.y - 28, `属性已满 +${heal}`, '#7bd88f');
     } else {
       this.host.applyStatUpgrade({ ...up, value: GEM_BONUS });
-      this.host.fx.text(
-        player.x,
-        player.y - 28,
-        `${up.name} +${Math.round(GEM_BONUS * 100)}%`,
-        '#c4b5fd'
-      );
+      this.host.fx.text(player.x, player.y - 28, `${up.name} +${Math.round(GEM_BONUS * 100)}%`, '#c4b5fd');
     }
     this.host.fx.ring(player.x, player.y, 60, 0xa78bfa);
     this.host.updateHud();

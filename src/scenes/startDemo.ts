@@ -292,10 +292,7 @@ export class StartDemo {
       }
       if (hit >= 0) this.killFoe(hit);
       const out =
-        shot.spr.x < v.left - 60 ||
-        shot.spr.x > v.right + 60 ||
-        shot.spr.y < v.top - 60 ||
-        shot.spr.y > v.bottom + 60;
+        shot.spr.x < v.left - 60 || shot.spr.x > v.right + 60 || shot.spr.y < v.top - 60 || shot.spr.y > v.bottom + 60;
       if (hit >= 0 || shot.life <= 0 || out) {
         this.dispose(shot.spr);
         this.shots.splice(i, 1);
@@ -341,8 +338,8 @@ export class StartDemo {
     }
     if (!target) return;
     const ang = Math.atan2(target.spr.y - this.hy, target.spr.x - this.hx);
-    const spr = this.host.scene
-      .add.image(this.hx, this.hy, this.host.tex('dagger'))
+    const spr = this.host.scene.add
+      .image(this.hx, this.hy, this.host.tex('dagger'))
       .setScrollFactor(0)
       .setDepth(10)
       .setRotation(ang)
@@ -362,11 +359,7 @@ export class StartDemo {
     const v = this.viewBounds();
     const base = FOE_TEX[Phaser.Math.Between(0, FOE_TEX.length - 1)];
     const scale = Phaser.Math.FloatBetween(0.72, 1) * (HEAVY.has(base) ? 0.82 : 1);
-    const spr = scene.add
-      .image(0, 0, this.host.tex(base))
-      .setScrollFactor(0)
-      .setDepth(9)
-      .setScale(scale);
+    const spr = scene.add.image(0, 0, this.host.tex(base)).setScrollFactor(0).setDepth(9).setScale(scale);
     if (warm || Math.random() < 0.5) {
       // 首屏铺场，以及后续一半的怪：直接落在画面内的半路上
       // 大屏视野宽度是手机的几倍，全靠边缘刷怪会长时间看不见怪
@@ -390,8 +383,7 @@ export class StartDemo {
     }
     this.foes.push({
       spr,
-      speed:
-        Phaser.Math.FloatBetween(30, 46) * (HEAVY.has(base) ? 0.78 : 1) * (THREAT.has(base) ? 1.12 : 1),
+      speed: Phaser.Math.FloatBetween(30, 46) * (HEAVY.has(base) ? 0.78 : 1) * (THREAT.has(base) ? 1.12 : 1),
       radius: spr.displayWidth * 0.36,
       phase: Math.random() * Math.PI * 2,
       turn: TURNING.has(base),
@@ -418,8 +410,8 @@ export class StartDemo {
   }
 
   private dropCoin(x: number, y: number): void {
-    const spr = this.host.scene
-      .add.image(x, y, this.host.tex('coin'))
+    const spr = this.host.scene.add
+      .image(x, y, this.host.tex('coin'))
       .setScrollFactor(0)
       .setDepth(8)
       .setScale(0.8)

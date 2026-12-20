@@ -1,0 +1,387 @@
+/* ---------- 手机竖屏：HUD 与开始页的紧凑排布 ---------- */
+
+/*
+ * rem 缩放解决「整体偏大」，但顶部五块统计并排会挤满整行、
+ * 和设置 / 暂停按钮叠在一起，这里重新排一次位置与尺寸。
+ * 触控控件（设置、暂停、冲刺、大招）保留物理像素，不跟着 rem 一起缩。
+ * 字号一律取 12 / 16 / 20 / 24px：像素字体设计尺寸是 12px，
+ * 3 倍屏下只有 4 的整数倍才落在物理像素网格上，否则笔画会被抗锯齿糊掉。
+ */
+@media (max-width: 560px) {
+  /*
+   * 局内信息整体压到 80%：四角信息块与连杀用 zoom 缩小，
+   * 贴角定位保持不变，缩完仍然贴着屏幕边缘。
+   * 这里不用 transform：zoom 会按最终字号重新排版光栅化，像素字体比等比缩放更清楚。
+   * 触控按钮不参与缩放，物理尺寸单独收一档，保证依然点得准。
+   */
+  .hud-tl,
+  .hud-tr,
+  .hud-bl {
+    zoom: 0.8;
+  }
+
+  /* zoom 连 left / top / bottom 偏移一起缩掉，四角位置乘回 1/0.8 才和缩放前贴在同一处 */
+  body.touch .hud-tl {
+    left: calc((0.875rem + env(safe-area-inset-left)) * 1.25);
+    top: calc((0.875rem + env(safe-area-inset-top)) * 1.25);
+  }
+
+  body.touch .hud-tr {
+    right: calc((0.875rem + env(safe-area-inset-right)) * 1.25);
+    top: calc((60px + env(safe-area-inset-top)) * 1.25);
+  }
+
+  body.touch .hud-bl {
+    left: calc((0.625rem + env(safe-area-inset-left)) * 1.25);
+    /* 缩放后要停在摇杆上方，别压到圆盘 */
+    bottom: calc((9.6rem + env(safe-area-inset-bottom)) * 1.25);
+  }
+
+  body.touch .hud-tl {
+    width: 44vw;
+    gap: 0.375rem;
+  }
+
+  .lvl {
+    font-size: 12px;
+  }
+
+  .bar {
+    height: 0.75rem;
+  }
+
+  /* 血条数字贴边显示，12px 既够小又落在像素字体网格上 */
+  .hp span {
+    font-size: 12px;
+  }
+
+  .hud-buffs {
+    font-size: 12px;
+    gap: 0 0.375rem;
+    padding: 0.125rem 0.375rem;
+  }
+
+  /* 统计改成右上角一列窄条，给设置 / 暂停和中间连杀区腾出位置 */
+  body.touch .hud-tr {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 0.125rem;
+    max-width: none;
+  }
+
+  .stat {
+    min-width: 0;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 0.375rem;
+    padding: 0.0625rem 0.375rem;
+    border-radius: 0.5rem;
+    /* 手机上同样不画底板 */
+    background: none;
+    box-shadow: none;
+  }
+
+  .stat .k {
+    font-size: 12px;
+  }
+
+  .stat b {
+    font-size: 12px;
+  }
+
+  /* 设置与暂停并排贴右上角，尺寸固定，避免触摸目标被 rem 缩小 */
+  body.touch .sfx-btn {
+    top: calc(0.875rem + env(safe-area-inset-top));
+    width: 36px;
+    height: 36px;
+  }
+
+  body.touch .pause-btn {
+    top: calc(0.875rem + env(safe-area-inset-top));
+    right: calc(0.875rem + 44px + env(safe-area-inset-right));
+  }
+
+  body.touch .start-settings {
+    width: 36px;
+    height: 36px;
+  }
+
+  body.touch .dash-btn {
+    right: calc(0.75rem + env(safe-area-inset-right));
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    font-size: 12px;
+  }
+
+  body.touch .ult-btn {
+    right: calc(0.75rem + env(safe-area-inset-right));
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    width: 54px;
+    height: 54px;
+    padding: 0;
+  }
+
+  /* 摇杆在竖屏手机上再收一档，少挡一点画面 */
+  body.touch .joystick {
+    width: 104px;
+    height: 104px;
+  }
+
+  .hud-bl {
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+    gap: 0.25rem;
+  }
+
+  .wchip {
+    gap: 0.25rem;
+    padding: 0.1875rem 0.375rem 0.1875rem 0.1875rem;
+  }
+
+  .wchip .ic {
+    width: 20px;
+    height: 20px;
+    font-size: 12px;
+  }
+
+  .pips i {
+    width: 4px;
+    height: 4px;
+  }
+
+  .combo {
+    font-size: 20px;
+  }
+
+  /* 开始页：标题、页签、卡片全部收一档，一屏能看到更多内容 */
+  .start-head h1 {
+    font-size: 24px;
+    letter-spacing: 3px;
+    text-indent: 3px;
+  }
+
+  /* 分段控件在手机上铺满一整行，三个按钮等宽 */
+  .start-tabs {
+    width: 100%;
+    gap: 3px;
+    margin-top: 8px;
+    padding: 3px;
+  }
+
+  .start-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 0;
+    font-size: 15px;
+  }
+
+  /* 顶栏钱包 / 威胁 / 累计 / 成就：收一档字号，四项同排展示，放不下时自然换行 */
+  .start-stats {
+    gap: 4px 6px;
+    font-size: 12px;
+  }
+
+  .btn-start {
+    min-width: 8rem;
+    padding: 10px 20px;
+    font-size: 16px;
+  }
+
+  .start-body {
+    padding: 4px 2px 0;
+  }
+
+  /* 强化分栏的卡片同样落到 12 / 16px 档，右上角价格与累计加成保持一行 */
+  .mup .mn {
+    font-size: 16px;
+  }
+
+  .mup .mn i,
+  .mup .md,
+  .mup .mc {
+    font-size: 12px;
+  }
+
+  .mup .mi {
+    font-size: 12px;
+  }
+
+  .panel.start-panel {
+    padding: max(0.5rem, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .chars {
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .char {
+    gap: 8px;
+    padding: 8px 9px;
+    border-radius: 10px;
+  }
+
+  .char .cicon {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+
+  .char .cmain b {
+    font-size: 16px;
+  }
+
+  .char .cmain i {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .char .ctag {
+    font-size: 12px;
+  }
+
+  .ult-grid {
+    gap: 4px;
+  }
+
+  .ult {
+    gap: 2px;
+    padding: 6px;
+    border-radius: 8px;
+  }
+
+  .ult .uname {
+    font-size: 16px;
+  }
+
+  .ult .udesc {
+    font-size: 12px;
+  }
+
+  .ult .ucd {
+    font-size: 12px;
+  }
+
+  /* 升级四选一：单列 + 收紧卡片，四张卡一屏放得下 */
+  .cards {
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .card {
+    padding: 10px;
+    border-radius: 10px;
+  }
+
+  .card .icon {
+    width: 30px;
+    height: 30px;
+    margin: 6px 0 5px;
+    font-size: 16px;
+  }
+
+  .card .name {
+    margin-bottom: 3px;
+    font-size: 16px;
+  }
+
+  .card .desc {
+    font-size: 12px;
+    min-height: 0;
+  }
+
+  .card .meta,
+  .card .tag,
+  .card .key {
+    font-size: 12px;
+  }
+
+  .panel h1 {
+    font-size: 20px;
+  }
+
+  /* 选择器要比上面的 .panel h1 更具体，标题才能留在 24px 档 */
+  .panel .start-head h1 {
+    font-size: 24px;
+  }
+
+  .panel .sub {
+    margin-bottom: 10px;
+    font-size: 12px;
+  }
+
+  .btn {
+    padding: 9px 22px;
+    font-size: 16px;
+  }
+
+  /* ---------- 移动端主界面瘦身：去掉抢注意力的装饰与重复信息 ---------- */
+
+  /* 角色列表折叠：只显示已解锁 + 前两个未解锁，其余点按钮展开 */
+  .chars.folded .char[data-fold='1'] {
+    display: none;
+  }
+
+  /* 角色折叠按钮只在手机上出现 */
+  .chars-more {
+    display: block;
+    width: 100%;
+    margin: -4px 0 10px;
+    padding: 0.5rem 0.75rem;
+    font: 600 12px/1.4 var(--ui-font);
+    color: var(--accent);
+    background: #1f1b2e;
+    border: 1px solid #3a3350;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+
+  /* 底条压成两行：摘要自动换行，开始按钮与操作提示在下方 */
+  .run-summary {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 8px 4px 6px;
+    /* 手机上是贴底的固定条，底色做实，避免下面滚动的卡片透上来 */
+    background: #121019;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .sum-strip {
+    flex: none;
+    gap: 2px 8px;
+    font-size: 12px;
+  }
+
+  .sum-item {
+    gap: 4px;
+    font-size: 12px;
+  }
+
+  .sum-item span {
+    font-size: 12px;
+  }
+
+  .btn-start {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .sum-hint {
+    margin-top: 2px;
+    text-align: center;
+  }
+}
+
+/* 系统开启「减弱动态效果」时停掉开始键的循环高光 */
+@media (prefers-reduced-motion: reduce) {
+  .btn-start::after {
+    animation: none;
+    opacity: 0;
+  }
+}

@@ -80,7 +80,6 @@ const BULWARK = (ENEMY_BY_ID.get('bulwark') as EnemyDef | undefined)?.bulwark;
 const STALKER_HUNT = (ENEMY_BY_ID.get('stalker') as EnemyDef | undefined)?.hunt;
 const FLAME_AURA = (ENEMY_BY_ID.get('flame') as EnemyDef | undefined)?.aura;
 
-
 export function createBehaviors(sys: BehaviorCore): Record<EnemyKind, EnemyBehavior> {
   return {
     slime: {},
@@ -372,7 +371,7 @@ function updateFlame(sys: BehaviorCore, e: Enemy, dt: number): void {
   e.castT = Math.max(0, e.castT - dt);
   if (e.castT > 0) return;
   e.castT = a.slagCd;
-  if (countSlag(sys, ) >= a.slagMax) return;
+  if (countSlag(sys) >= a.slagMax) return;
   sys.hazards.push({
     // 复用圆形持续危险区：预警后每 0.5 秒结算一次
     kind: 'poison',
@@ -391,7 +390,7 @@ function updateFlame(sys: BehaviorCore, e: Enemy, dt: number): void {
 }
 
 /** 同屏熔渣数量：上限由火焰兽数据控制 */
-function countSlag(sys: BehaviorCore, ): number {
+function countSlag(sys: BehaviorCore): number {
   let n = 0;
   for (const h of sys.hazards) if (h.slag) n++;
   return n;
@@ -469,17 +468,6 @@ export function fireEnemyBolt(sys: BehaviorCore, e: Enemy, r: RangedConfig): voi
   const angle = Math.atan2(p.y - e.y, p.x - e.x);
   const speed = r.projSpeed * rangedPressure(sys.host.elapsed()).projSpeedMul;
   const { dmgAdd } = spawnTuning(sys.host.elapsed());
-  sys.spawnEnemyProj(
-    e.x,
-    e.y,
-    angle,
-    speed,
-    r.projDmg + dmgAdd + e.dmgBonus,
-    r.projRadius,
-    r.fireRange / speed,
-    1.15
-  );
+  sys.spawnEnemyProj(e.x, e.y, angle, speed, r.projDmg + dmgAdd + e.dmgBonus, r.projRadius, r.fireRange / speed, 1.15);
   sys.host.fx.ring(e.x, e.y, 26, 0xb06bff);
 }
-
-

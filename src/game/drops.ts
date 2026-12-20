@@ -41,20 +41,14 @@ export interface AttractConfig {
  * 推进一个掉落物的运动，返回是否进入拾取距离。
  * 在 magnetAfter 秒内自由漂移并阻尼，之后或进入磁吸范围时飞向目标。
  */
-export function stepDrop(
-  item: DropBody,
-  dt: number,
-  target: { x: number; y: number },
-  cfg: AttractConfig
-): boolean {
+export function stepDrop(item: DropBody, dt: number, target: { x: number; y: number }, cfg: AttractConfig): boolean {
   item.t += dt;
   const dx = target.x - item.x;
   const dy = target.y - item.y;
   const d = Math.hypot(dx, dy) || 1;
 
   if (item.t > cfg.magnetAfter || d < cfg.radius) {
-    const speed =
-      (cfg.baseSpeed + (cfg.radius - Math.min(cfg.radius, d)) * cfg.speedGain) * (cfg.speedMul ?? 1);
+    const speed = (cfg.baseSpeed + (cfg.radius - Math.min(cfg.radius, d)) * cfg.speedGain) * (cfg.speedMul ?? 1);
     item.x += (dx / d) * speed * dt;
     item.y += (dy / d) * speed * dt;
   } else {
@@ -148,10 +142,7 @@ export function specialDrops(
     if (rateMul < 1 && roll() > rateMul) return [];
     return [
       { kind: 'gem', dx: 0, dy: 0 },
-      ...ringDrops(
-        ['chest', pickDropKind(TREASURE_DROP_WEIGHTS, roll), pickDropKind(TREASURE_DROP_WEIGHTS, roll)],
-        18
-      ),
+      ...ringDrops(['chest', pickDropKind(TREASURE_DROP_WEIGHTS, roll), pickDropKind(TREASURE_DROP_WEIGHTS, roll)], 18),
     ];
   }
   const out: SpecialDrop[] = [];

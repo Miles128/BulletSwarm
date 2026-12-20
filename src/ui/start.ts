@@ -75,12 +75,7 @@ export class StartPanel {
     };
 
     /** 角色横卡：图标 + 名称 / 说明 + 选中标记，未解锁置灰并提示解锁条件；folded 卡在手机上折叠 */
-    const charCard = (
-      def: CharacterDef,
-      m: MetaProgress,
-      threat: number,
-      folded: boolean
-    ): string => {
+    const charCard = (def: CharacterDef, m: MetaProgress, threat: number, folded: boolean): string => {
       const need = unlockNeeds(def, m, threat);
       const locked = need.length > 0;
       const on = def.id === sel;
@@ -155,9 +150,7 @@ export class StartPanel {
       const { level: threat } = threatProgress(threatTotalXp(m.threatPoints, m.threatXpRemainder));
       const ts = threatScaling(threat);
       const pct = (mul: number): number => Math.round((mul - 1) * 100);
-      const unlockedChars = characters.filter((c) =>
-        characterUnlocked(c, m.lifetimeCoins, threat)
-      ).length;
+      const unlockedChars = characters.filter((c) => characterUnlocked(c, m.lifetimeCoins, threat)).length;
       const unlockedUlts = ultimates.filter((u) => m.ultimateUnlocks.includes(u.id));
       const curChar = characters.find((c) => c.id === sel) ?? characters[0];
       const curUlt = ultimates.find((u) => u.id === selUlt) ?? null;
@@ -284,9 +277,7 @@ export class StartPanel {
       });
       // 资料页左侧锚点：点击滚动到分节，滚动时高亮当前分节
       const bodyEl = this.overlay.element.querySelector<HTMLElement>('.start-body');
-      const navBtns = Array.from(
-        this.overlay.element.querySelectorAll<HTMLButtonElement>('.codex-nav button')
-      );
+      const navBtns = Array.from(this.overlay.element.querySelectorAll<HTMLButtonElement>('.codex-nav button'));
       const secEls = Array.from(this.overlay.element.querySelectorAll<HTMLElement>('.cdx-sec'));
       const markSec = (id: string): void => {
         navBtns.forEach((b) => b.classList.toggle('sel', b.dataset.sec === id));
@@ -320,13 +311,11 @@ export class StartPanel {
         btn.onclick = () => {
           if (btn.disabled) return;
           sel = btn.dataset.id ?? sel;
-          this.overlay.element
-            .querySelectorAll<HTMLButtonElement>('.char')
-            .forEach((b) => {
-              b.classList.toggle('sel', b === btn);
-              const tag = b.querySelector<HTMLElement>('.ctag');
-              if (tag) tag.textContent = b === btn ? '已选' : '';
-            });
+          this.overlay.element.querySelectorAll<HTMLButtonElement>('.char').forEach((b) => {
+            b.classList.toggle('sel', b === btn);
+            const tag = b.querySelector<HTMLElement>('.ctag');
+            if (tag) tag.textContent = b === btn ? '已选' : '';
+          });
           const picked = characters.find((c) => c.id === sel);
           const sumChar = document.getElementById('sum-char');
           const sumWeapon = document.getElementById('sum-weapon');

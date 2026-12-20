@@ -10,7 +10,7 @@ import { createRunState } from '../game/runState';
 import type { MetaProgress, RunResult } from '../game/meta';
 import { recordRun } from '../game/meta';
 import { metaBonusTotals } from '../game/metaUpgrades';
-import { analyzeRun, averageKillRate, loadBalanceLog, saveBalanceEntry, weaponScore } from '../game/balance';
+import { analyzeRun, loadBalanceLog, saveBalanceEntry, weaponSamples } from '../game/balance';
 import { ultimateUnlocked } from '../game/ultimates';
 import { BASE_HP, CD_MUL_FLOOR, REVIVE_HEAL, REVIVE_IFRAME, REVIVE_MAX } from '../game/constants';
 import { reviveCost, startCardDraws, threatLevel, threatTotalXp, characterStats } from '../game/rules';
@@ -179,10 +179,7 @@ export function runSnapshot(host: RunFlowHost, victory: boolean): RunResult {
 /** 成就解锁文字提示：局内实时解锁与局末结算共用 */
 export function toastAchievements(host: RunFlowHost, list: AchievementDef[]): void {
   for (const a of list) {
-    host.ui.toast(
-      `成就解锁 · ${a.name}${a.reward > 0 ? ` +${a.reward.toLocaleString('zh-CN')} 金币` : ''}`,
-      'ach'
-    );
+    host.ui.toast(`成就解锁 · ${a.name}${a.reward > 0 ? ` +${a.reward.toLocaleString('zh-CN')} 金币` : ''}`, 'ach');
   }
 }
 
@@ -248,10 +245,7 @@ function reviveAfterDeath(host: RunFlowHost, cost: number): void {
   for (let i = 0; i < 18; i++) {
     host.fx.spark(host.player.x, host.player.y, 0x7bdff2, 1.1, 0.4);
   }
-  host.ui.showBanner(
-    '复活',
-    `花费 ${cost} 金币 · 回复 ${Math.round(REVIVE_HEAL * 100)}% 生命 · 短暂无敌`
-  );
+  host.ui.showBanner('复活', `花费 ${cost} 金币 · 回复 ${Math.round(REVIVE_HEAL * 100)}% 生命 · 短暂无敌`);
   sfx.play('levelup');
   run.over = false;
   host.setRunning(true);
@@ -269,13 +263,7 @@ function victory(host: RunFlowHost): void {
   host.fx.ring(host.player.x, host.player.y, 260, 0xffd166);
   for (let i = 0; i < 30; i++) {
     const c = i % 3 === 0 ? 0xffd166 : host.fx.randomSparkColor();
-    host.fx.spark(
-      host.player.x,
-      host.player.y,
-      c,
-      1 + Math.random() * 0.6,
-      0.5 + Math.random() * 0.3
-    );
+    host.fx.spark(host.player.x, host.player.y, c, 1 + Math.random() * 0.6, 0.5 + Math.random() * 0.3);
   }
   finishRun(host, true);
 }
@@ -323,20 +311,11 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
       kills: run.kills,
       killsByMinute: run.killsByMinute,
       // 进化后按进化名展示，DPS 仍归属原武器
-      weapons: host.weapons.list().map((w) => ({
-        id: w.def.id,
-        icon: w.def.icon,
-        name: w.evoName ?? w.def.name,
-        dmg: w.dealt,
-        time: w.time,
-        score: weaponScore(w.trackLv, !!w.evo),
-        cards: w.trackLv.reduce((n, lv) => n + lv, 0),
-        evolved: w.evoName !== undefined,
-      })),
+      weapons: weaponSamples(host.weapons.list()),
     },
     history
   );
-  const log = saveBalanceEntry({
+  saveBalanceEntry({
     at: Date.now(),
     time: run.elapsed,
     kills: run.kills,
@@ -370,9 +349,6 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
     weapons: report.weapons,
     killRate: report.killRate,
     killTimeline: report.killTimeline,
-    advices: report.advices,
-    recorded: log.length,
-    avgKillRate: averageKillRate(log),
     // 方案 A：本局剩余金币的 50% 结转进钱包
     carry,
     wallet: meta.wallet,

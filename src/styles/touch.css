@@ -1,0 +1,234 @@
+/* ---------- 触屏操作：点屏移动 + 右下冲刺 / 大招 ---------- */
+
+/* 触屏控件默认隐藏，只有 body.touch（粗指针设备）才显示，桌面端保持纯键盘 */
+.dash-btn {
+  display: none;
+}
+
+body.touch {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+body.touch button {
+  -webkit-touch-callout: none;
+}
+
+/* 刘海 / 挖孔机横屏时给覆盖层留出安全区，四选一与结算卡不会被切边 */
+body.touch #overlay {
+  padding: calc(10px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right))
+    calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+}
+
+/* 冲刺：右下角常驻圆钮，冷却读秒，就绪高亮 */
+body.touch .dash-btn {
+  position: absolute;
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(1.125rem + env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 4.625rem;
+  height: 4.625rem;
+  padding: 0;
+  font: 700 0.9375rem/1.25 var(--ui-font);
+  color: var(--muted);
+  background: var(--hud-panel-strong);
+  border: 0;
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+body.touch .dash-btn.ready {
+  color: var(--accent);
+  background: rgba(79, 209, 197, 0.22);
+  box-shadow: 0 0 0 3px rgba(79, 209, 197, 0.18);
+}
+
+body.touch .dash-btn:active {
+  transform: scale(0.94);
+}
+
+/* 大招挪到右手拇指区，排在冲刺键上方，尺寸与冲刺键一致 */
+body.touch .ult-btn {
+  left: auto;
+  right: calc(1rem + env(safe-area-inset-right));
+  bottom: calc(6.5rem + env(safe-area-inset-bottom));
+  transform: none;
+  width: 4.625rem;
+  height: 4.625rem;
+  padding: 0;
+}
+
+body.touch .ult-btn:active {
+  transform: scale(0.95);
+}
+
+/* 触屏下冲刺状态在按钮上，底部文字条让位给大招按钮 */
+body.touch .hud-bc {
+  display: none;
+}
+
+body.touch .hud-tl {
+  left: calc(0.875rem + env(safe-area-inset-left));
+  top: calc(0.875rem + env(safe-area-inset-top));
+}
+
+body.touch .hud-tr {
+  right: calc(0.875rem + env(safe-area-inset-right));
+  top: calc(0.875rem + env(safe-area-inset-top));
+}
+
+body.touch .sfx-btn {
+  right: calc(0.875rem + env(safe-area-inset-right));
+  width: 2.875rem;
+  height: 2.875rem;
+}
+
+/* 触屏顶部让位给时间 / 击杀 / 金币：DPS 留给复盘面板 */
+body.touch .hud-tr .stat:nth-child(2) {
+  display: none;
+}
+
+/* 触屏没有数字键与 R 键，键位角标与提示一并隐藏 */
+body.touch .card .key,
+body.touch .kb-hint {
+  display: none;
+}
+
+/* 触屏下按钮变大，暂停按钮跟着下移避免与设置按钮挤在一起 */
+body.touch .pause-btn {
+  top: 8.75rem;
+}
+
+/* 触屏上的可点目标统一抬高到手指友好尺寸；用物理像素，不跟随 rem 缩放 */
+body.touch .btn,
+body.touch .start-tab {
+  min-height: 44px;
+}
+
+body.touch .panel {
+  max-height: 88dvh;
+}
+
+/* 开始页是整屏界面，不吃触屏面板的高度上限 */
+body.touch .panel.start-panel {
+  max-height: none;
+  height: 100%;
+}
+
+/* ---------- 浮动虚拟摇杆（空白处落点即圆盘） ---------- */
+
+/* 桌面端不出现，只有触屏设备显示 */
+.joystick {
+  display: none;
+}
+
+body.touch .joystick {
+  position: absolute;
+  left: 0;
+  top: 0;
+  /* 浮动摇杆：平时隐藏，手指按在空白处时由 JS 定位到落点并加 .on */
+  display: none;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 44%, rgba(10, 19, 26, 0.46), rgba(10, 19, 26, 0.26) 72%);
+  box-shadow:
+    inset 0 0 0 1px rgba(147, 169, 184, 0.3),
+    0 0 16px -8px rgba(0, 0, 0, 0.85);
+  transform: translate(-50%, -50%);
+  /* 输入统一由画布接收，圆盘只负责显示，不拦截手指事件 */
+  pointer-events: none;
+  will-change: left, top;
+}
+
+body.touch .joystick.on {
+  display: grid;
+}
+
+/* 摇杆头：偏移由 JS 写 transform，松手回中 */
+body.touch .js-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, rgba(150, 245, 236, 0.82), rgba(79, 209, 197, 0.34) 74%);
+  box-shadow:
+    0 0 14px -3px rgba(79, 209, 197, 0.7),
+    inset 0 0 0 1px rgba(185, 246, 239, 0.45);
+}
+
+/* 摇杆占了左下角，武器芯片整体上移让位 */
+body.touch .hud-bl {
+  bottom: calc(8.75rem + env(safe-area-inset-bottom));
+}
+
+/* 横屏手机高度紧张：冲刺与大招整体缩小，避免挤占视野 */
+@media (max-height: 520px) {
+  body.touch .dash-btn {
+    width: 3.875rem;
+    height: 3.875rem;
+    font-size: 0.875rem;
+  }
+
+  body.touch .ult-btn {
+    bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* ---------- 资料页机制行 ---------- */
+.mech-p {
+  max-width: 70ch;
+  margin: 0 0 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.mech-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.mech-row {
+  display: grid;
+  grid-template-columns: 12.75rem minmax(0, 1fr);
+  gap: 0.625rem;
+  padding: 0.4375rem 0.625rem;
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  background: var(--hud-panel-soft);
+  border: 0;
+  border-radius: 0.5625rem;
+}
+
+.mech-row b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mech-row span {
+  max-width: 68ch;
+  color: var(--muted);
+}
+
+@media (max-width: 640px) {
+  .mech-row {
+    grid-template-columns: 1fr;
+    gap: 0.125rem;
+  }
+
+  .start-tab {
+    padding: 0.4375rem 0.875rem;
+    font-size: 1.125rem;
+  }
+}
+
+/* 矮屏（笔记本小窗 / 横屏手机）压缩头部标题，把高度让给角色与大招列表 */
+@media (max-height: 820px) {
+  .start-head h1 {
+    font-size: 2rem;
+  }
+}

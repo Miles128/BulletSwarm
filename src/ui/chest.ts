@@ -34,11 +34,7 @@ export class ChestReveal {
 
     const count = r.upgrade ? 1 : Math.max(1, r.cards);
     const tone = r.upgrade ? 'upgrade' : r.cards > 0 ? 'cards' : 'empty';
-    const text = r.upgrade
-      ? `鉴得属性卡 · ${r.statName}`
-      : r.cards > 0
-        ? `鉴得 ${r.cards} 张升级卡`
-        : '空箱，无所得';
+    const text = r.upgrade ? `鉴得属性卡 · ${r.statName}` : r.cards > 0 ? `鉴得 ${r.cards} 张升级卡` : '空箱，无所得';
 
     const cards = Array.from(
       { length: count },
@@ -64,12 +60,15 @@ export class ChestReveal {
 
     const list = Array.from(el.querySelectorAll<HTMLElement>('.reel-card'));
     list.forEach((card, i) => {
-      this.later(() => {
-        card.classList.add('settle');
-        sfx.play('chestStop');
-        // 最后一张定格时收掉转盘 tick
-        if (i === list.length - 1) window.clearInterval(this.ticker);
-      }, SPIN_MS + i * CARD_STOP_GAP);
+      this.later(
+        () => {
+          card.classList.add('settle');
+          sfx.play('chestStop');
+          // 最后一张定格时收掉转盘 tick
+          if (i === list.length - 1) window.clearInterval(this.ticker);
+        },
+        SPIN_MS + i * CARD_STOP_GAP
+      );
     });
 
     const settled = SPIN_MS + (list.length - 1) * CARD_STOP_GAP;

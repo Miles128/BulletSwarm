@@ -59,9 +59,7 @@ describe('升级卡池', () => {
     expect(kinds.filter((k) => k === 'stat')).toHaveLength(UPGRADES.length);
     expect(kinds).toContain('leech');
     expect(kinds).toContain('rare');
-    expect(kinds.every((k) => k === 'new' || k === 'stat' || k === 'leech' || k === 'rare')).toBe(
-      true
-    );
+    expect(kinds.every((k) => k === 'new' || k === 'stat' || k === 'leech' || k === 'rare')).toBe(true);
   });
 
   it('威胁每提升 1 级多解锁 1 把武器，未达门槛的武器不进入卡池', () => {
@@ -93,9 +91,7 @@ describe('升级卡池', () => {
     expect(first).toHaveLength(1);
     expect(first[0].opt.desc).toContain('击杀回复 0.2%');
     expect(first[0].opt.total).toBe(8);
-    expect(buildUpgradePool(state({ leechStacks: 8 })).some((p) => p.opt.kind === 'leech')).toBe(
-      false
-    );
+    expect(buildUpgradePool(state({ leechStacks: 8 })).some((p) => p.opt.kind === 'leech')).toBe(false);
   });
 
   it('每把武器只按升级轨出卡，一条轨一张', () => {
@@ -115,9 +111,7 @@ describe('升级卡池', () => {
   });
 
   it('武器没有持有上限，持有初始 5 把后仍会出现未拥有的新武器', () => {
-    const weapons = WEAPONS.filter((w) => w.unlockThreat <= 0).map(
-      (w) => weapon(w.id, [0, 0, 0])
-    );
+    const weapons = WEAPONS.filter((w) => w.unlockThreat <= 0).map((w) => weapon(w.id, [0, 0, 0]));
     const pool = buildUpgradePool(state({ weapons }));
     const newIds = pool.filter((p) => p.opt.kind === 'new').map((p) => p.opt.id);
     // 威胁 0 时的 5 把已全部持有，因此没有新武器卡
@@ -165,24 +159,17 @@ describe('升级卡池', () => {
     const [a, b] = maxed(def.id);
     const pool = buildUpgradePool(state({ weapons: [weapon(def.id, [a, b])] }));
     const cards = pool.filter((p) => p.opt.kind === 'weapon');
-    expect(cards.map((c) => c.opt.id)).toEqual(
-      def.tracks.slice(2).map((t) => `${def.id}:${t.id}`)
-    );
+    expect(cards.map((c) => c.opt.id)).toEqual(def.tracks.slice(2).map((t) => `${def.id}:${t.id}`));
     const kinds = new Set(pool.map((p) => p.opt.kind));
     expect(kinds).toEqual(new Set(['weapon', 'new', 'stat', 'leech', 'rare']));
   });
 
   it('池为空时用恢复卡补足 4 张', () => {
-    const weapons = WEAPONS.map((w) =>
-      weapon(w.id, maxed(w.id))
-    );
+    const weapons = WEAPONS.map((w) => weapon(w.id, maxed(w.id)));
     const statStacks = new Map(UPGRADES.map((u) => [u.id, u.max]));
     // 威胁 0 唯一解锁的稀有卡已拿满，卡池才是真正的空池
     const rareStacks = new Map<string, number>([['scavenger', 1]]);
-    const picks = drawUpgradeOptions(
-      state({ weapons, statStacks, rareStacks, leechStacks: 8 }),
-      () => 0.5
-    );
+    const picks = drawUpgradeOptions(state({ weapons, statStacks, rareStacks, leechStacks: 8 }), () => 0.5);
     expect(picks).toHaveLength(4);
     expect(picks.every((p) => p.kind === 'heal')).toBe(true);
   });
@@ -203,13 +190,8 @@ describe('升级抽卡', () => {
 
   it('四张卡里没有武器相关卡时，用剩余武器卡保底替换一张', () => {
     // 除飞刀外全部满级：没有新武器卡，只剩飞刀三条未满的轨
-    const owned = WEAPONS.filter((w) => w.id !== 'dagger').map((w) =>
-      weapon(w.id, maxed(w.id))
-    );
-    const picks = drawUpgradeOptions(
-      state({ weapons: [...owned, weapon('dagger', [3, 3, 3])] }),
-      () => 0.99
-    );
+    const owned = WEAPONS.filter((w) => w.id !== 'dagger').map((w) => weapon(w.id, maxed(w.id)));
+    const picks = drawUpgradeOptions(state({ weapons: [...owned, weapon('dagger', [3, 3, 3])] }), () => 0.99);
     expect(picks.some((p) => p.kind === 'weapon')).toBe(true);
   });
 
@@ -276,9 +258,7 @@ describe('升级抽卡', () => {
 describe('掉落卡牌单抽', () => {
   it('只出一张卡，且来自当前卡池', () => {
     const opt = drawSingleOption(state(), seq([0.5]));
-    expect(buildUpgradePool(state()).some((p) => p.opt.id === opt.id && p.opt.kind === opt.kind)).toBe(
-      true
-    );
+    expect(buildUpgradePool(state()).some((p) => p.opt.id === opt.id && p.opt.kind === opt.kind)).toBe(true);
     expect(opt.kind).not.toBe('heal');
   });
 

@@ -66,10 +66,7 @@ export interface DisabledWeaponHost {
 }
 
 /** 停用武器的特效状态：恢复时挂回武器系统，并在 reset() 里清空 */
-export function createDisabledFx(): Pick<
-  DisabledWeaponHost,
-  'beams' | 'beamT' | 'arcT' | 'arcData' | 'burnZones'
-> {
+export function createDisabledFx(): Pick<DisabledWeaponHost, 'beams' | 'beamT' | 'arcT' | 'arcData' | 'burnZones'> {
   return { beams: [], beamT: 0, arcT: 0, arcData: { r: 0, a0: 0, a1: 0 }, burnZones: [] };
 }
 

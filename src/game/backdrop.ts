@@ -81,11 +81,7 @@ function hexToRgb(hex: string): [number, number, number] {
 export function backdropContrast(bg: string, color: number, alpha: number): number {
   const [r, g, b] = hexToRgb(bg);
   const mix = (base: number, c: number): number => Math.abs(base + (c - base) * alpha - base);
-  return Math.max(
-    mix(r, (color >> 16) & 255),
-    mix(g, (color >> 8) & 255),
-    mix(b, color & 255)
-  );
+  return Math.max(mix(r, (color >> 16) & 255), mix(g, (color >> 8) & 255), mix(b, color & 255));
 }
 
 /** 校验一份背景规格，返回问题列表；空数组表示合法 */
@@ -155,12 +151,7 @@ export function paintBackdrop(
   ctx.restore();
 }
 
-function paintShape(
-  ctx: CanvasRenderingContext2D,
-  shape: BackdropShape,
-  ox: number,
-  oy: number
-): void {
+function paintShape(ctx: CanvasRenderingContext2D, shape: BackdropShape, ox: number, oy: number): void {
   switch (shape.kind) {
     case 'wave':
       paintWave(ctx, shape, ox);
@@ -171,13 +162,7 @@ function paintShape(
       ctx.lineCap = 'round';
       ctx.setLineDash(shape.dash > 0 ? [shape.dash, shape.dash * 1.6] : []);
       ctx.beginPath();
-      ctx.arc(
-        ox + shape.cx,
-        oy + shape.cy,
-        shape.r,
-        (shape.from * Math.PI) / 180,
-        (shape.to * Math.PI) / 180
-      );
+      ctx.arc(ox + shape.cx, oy + shape.cy, shape.r, (shape.from * Math.PI) / 180, (shape.to * Math.PI) / 180);
       ctx.stroke();
       ctx.setLineDash([]);
       break;
@@ -214,11 +199,7 @@ function paintShape(
   }
 }
 
-function paintWave(
-  ctx: CanvasRenderingContext2D,
-  shape: Extract<BackdropShape, { kind: 'wave' }>,
-  ox: number
-): void {
+function paintWave(ctx: CanvasRenderingContext2D, shape: Extract<BackdropShape, { kind: 'wave' }>, ox: number): void {
   ctx.strokeStyle = rgba(shape.color, shape.alpha);
   ctx.lineWidth = shape.width;
   ctx.lineCap = 'round';

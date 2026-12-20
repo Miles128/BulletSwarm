@@ -1,0 +1,1049 @@
+/* ---------- 开始页整体排布 ---------- */
+/*
+ * 头部信息固定、中间内容区独立滚动、底部开始按钮常驻，
+ * 避免大招与局外强化变多后按钮被挤到滚动区外看不见。
+ */
+.panel.start-panel {
+  /* 整屏界面：铺满视口，头部固定、内容区独立滚动 */
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  display: flex;
+  flex-direction: column;
+  /* 无边界：面板本身没有描边、圆角、投影，也不裁切 */
+  overflow: visible;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(1.375rem, env(safe-area-inset-right))
+    max(0.75rem, env(safe-area-inset-bottom)) max(1.375rem, env(safe-area-inset-left));
+  text-align: left;
+  /* 画布已经是暗底，这里只补一层很薄的冷色，怪与弹幕照样透出来 */
+  background:
+    radial-gradient(70% 34% at 50% 0%, rgba(255, 210, 63, 0.1), rgba(8, 7, 14, 0) 70%),
+    linear-gradient(180deg, rgba(10, 9, 18, 0.1), rgba(6, 6, 12, 0.22));
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  /* 街机撞色：暗紫黑底 + 金黄主色，数据各自一个色相 */
+  --text: #fff8ee;
+  --muted: #9a94b8;
+  --panel: #1c1a2b;
+  --panel-2: #15131f;
+  /* 悬浮态只抬一级亮度，选中态才用强调色 */
+  --panel-hi: #26223a;
+  --border: #2e2a44;
+  --chip-bg: #121019;
+  --hud-panel: rgba(28, 26, 43, 0.86);
+  --hud-panel-soft: rgba(28, 26, 43, 0.8);
+  --btn-ink: #241800;
+  --accent: #ffd23f;
+  --coin: #ffd23f;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+/* 阅读分页（强化 / 资料 / 成就）收紧标题，把高度让给内容区 */
+#overlay.start-dense .start-head h1 {
+  font-size: 1.875rem;
+  letter-spacing: 0.3125rem;
+  text-indent: 0.3125rem;
+}
+
+.start-head {
+  flex: 0 0 auto;
+  /* 整屏界面下标题直接落在顶部安全区内，不再用负边距上抬 */
+  margin-top: 0;
+  padding: 0.5rem 0.375rem 0;
+  text-align: center;
+}
+
+/* 标题走渐变字 + 外发光，末字多余字距用 text-indent 抵掉保持居中 */
+.start-head h1 {
+  margin: 0;
+  font-size: 2.5rem;
+  line-height: 1.28;
+  /* 渐变裁字 + drop-shadow 会按边框盒栅格化，留一点内边距免得字顶被切 */
+  padding: 0.12em 0 0.04em;
+  font-weight: 800;
+  letter-spacing: 0.4375rem;
+  text-indent: 0.4375rem;
+  color: #ffe9a8;
+  /* 用 text-shadow 做外发光：drop-shadow 会按边框盒栅格化把字顶切掉 */
+  text-shadow:
+    0 2px 14px rgba(255, 210, 63, 0.45),
+    0 1px 0 rgba(90, 55, 0, 0.65);
+}
+
+/* 支持渐变裁字的浏览器切成从白到金的渐变标题，不支持的保留上面纯色兜底 */
+@supports (-webkit-background-clip: text) {
+  .start-head h1 {
+    background: linear-gradient(180deg, #ffffff 6%, #ffe9a8 52%, #ffd23f 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+/* ---------- 主界面美术元素（复用局内贴图） ---------- */
+
+/* 贴图元素：背景图上屏，尺寸由各自容器决定 */
+.gspr {
+  display: inline-block;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: contain;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+/* 头部与内容压在背景之上，保证文字始终清晰 */
+.start-head,
+.start-body {
+  position: relative;
+  z-index: 1;
+  /* 全屏界面下内容仍按阅读宽度居中，超宽屏不会被拉成一条长走廊 */
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+}
+
+/* 各类图标位里的贴图尺寸：贴着原有图标盒，不回退成字符时也不会错位 */
+.char .cicon .gspr {
+  width: 2.5rem;
+  height: 2.5rem;
+  filter: hue-rotate(var(--h, 0deg)) drop-shadow(0 2px 5px rgba(0, 0, 0, 0.45));
+}
+
+.uchip .ui .gspr {
+  width: 1.6875rem;
+  height: 1.6875rem;
+  filter: none;
+}
+
+.ult .uicon .gspr {
+  width: 1.625rem;
+  height: 1.625rem;
+  filter: none;
+}
+
+.mup .mi .gspr {
+  width: 1.875rem;
+  height: 1.875rem;
+  filter: none;
+}
+
+.ach .aicon .gspr {
+  width: 2.625rem;
+  height: 2.625rem;
+  filter: none;
+}
+
+details.fold .fi .gspr {
+  width: 1.25rem;
+  height: 1.25rem;
+  filter: none;
+}
+
+/* 顶栏状态合并成一行：数值 + 「·」分隔，不再逐个描边 */
+.start-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.375rem;
+  font-size: 1.15625rem;
+  color: var(--muted);
+}
+
+.start-stats > * {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 分隔点跟随右侧条目，换行时不会在行尾留下孤零零的「·」 */
+.start-stats > * + *::before {
+  content: '·';
+  margin-right: 0.5rem;
+  color: #3c5568;
+  font-weight: 400;
+}
+
+.start-stats b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 顶栏成就入口：按钮形态但保持文字观感；下划线只画在数值上，避免和分隔点糊成一串 */
+.start-stats .stat-link {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.start-stats .stat-link b {
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.1875rem;
+}
+
+/* 三分栏：漂浮胶囊标签，去掉横贯全宽的底部分割线 */
+.start-tabs {
+  /* iOS 分段控件：一条深色底槽 + 三个等宽按钮，选中项实色填充 */
+  display: flex;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0.25rem;
+  margin: 0.75rem auto 0;
+  padding: 0.25rem;
+  background: var(--panel-2);
+  border-radius: 999px;
+}
+
+.start-tab {
+  min-width: 7rem;
+  padding: 0.5rem 1.5rem;
+  font: 700 1.1875rem/1 var(--ui-font);
+  color: var(--muted);
+  background: transparent;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    color 0.12s,
+    background 0.12s,
+    box-shadow 0.12s;
+}
+
+.start-tab:hover:not(.sel) {
+  color: var(--text);
+}
+
+.start-tab.sel {
+  color: var(--btn-ink);
+  /* 实色渐变胶囊：不做半透明强调底 */
+  background: linear-gradient(180deg, #ffd23f, #ff9f1c);
+  box-shadow: 0 10px 24px -16px rgba(255, 210, 63, 0.9);
+}
+
+.start-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.5rem 0.375rem 0.125rem;
+}
+
+/* 内容区滚动条收窄成一条淡光，避免粗灰条割裂舞台 */
+.start-body::-webkit-scrollbar {
+  width: 0.5rem;
+}
+
+.start-body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.start-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.start-pane {
+  display: none;
+  text-align: left;
+}
+
+/* 整屏界面：每个分栏至少撑满内容区，配置条自动落在屏幕最底部 */
+.start-pane.active {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+/* ---------- 开始页成就图鉴 ---------- */
+.ach-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+  font-size: 1.15625rem;
+  color: var(--muted);
+}
+
+.ach-top b {
+  color: var(--text);
+}
+
+.ach-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3125rem;
+  margin-bottom: 0.5rem;
+}
+
+.ach-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+  padding: 0.3125rem 0.75rem;
+  font: 600 1.09375rem/1 var(--ui-font);
+  color: var(--muted);
+  background: var(--panel);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.ach-chip b {
+  font-size: 0.96875rem;
+  color: var(--text);
+  opacity: 0.7;
+}
+
+.ach-chip.sel {
+  color: var(--btn-ink);
+  background: var(--accent);
+}
+
+.ach-chip.sel b {
+  color: var(--btn-ink);
+}
+
+.ach-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem;
+}
+
+.ach {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  background: var(--panel);
+  border: 0;
+  border-radius: 0.75rem;
+}
+
+.ach.off {
+  /* 未完成的成就同样不做整体半透明，压暗底色即可 */
+  background: var(--panel-2);
+}
+
+.ach.on {
+  background:
+    linear-gradient(180deg, rgba(255, 209, 102, 0.16), rgba(255, 209, 102, 0.04)),
+    linear-gradient(180deg, rgba(13, 25, 35, 0.86), rgba(9, 17, 24, 0.82));
+}
+
+.ach .aicon {
+  display: grid;
+  place-items: center;
+  width: 3.125rem;
+  height: 3.125rem;
+  font-size: 1.5625rem;
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.ach.bronze .aicon {
+  color: #d99a6c;
+}
+
+.ach.silver .aicon {
+  color: #b9c6d4;
+}
+
+.ach.gold .aicon {
+  color: #ffd166;
+}
+
+.ach.legend .aicon {
+  color: #ff8a5c;
+}
+
+.ach .aname {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font: 700 1.28125rem/1.2 var(--ui-font);
+  color: var(--text);
+}
+
+.ach .aok {
+  padding: 0.1875rem 0.375rem;
+  font: 700 0.90625rem/1 var(--ui-font);
+  font-style: normal;
+  color: var(--btn-ink);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.ach .adesc {
+  margin-top: 0.1875rem;
+  font-size: 1.09375rem;
+  color: var(--muted);
+}
+
+.abar {
+  height: 0.25rem;
+  margin-top: 0.375rem;
+  overflow: hidden;
+  background: var(--hud-panel-soft);
+  border-radius: 999px;
+}
+
+.abar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.anum {
+  margin-top: 0.1875rem;
+  font-size: 0.96875rem;
+  color: var(--muted);
+}
+
+.areward {
+  font: 700 1.09375rem/1.3 var(--ui-font);
+  color: #ffd166;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.areward span {
+  display: block;
+  font-size: 0.90625rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ach.off .areward {
+  color: var(--muted);
+}
+
+.stat-link {
+  color: var(--accent);
+  text-decoration: underline dotted;
+  text-underline-offset: 0.1875rem;
+  cursor: pointer;
+}
+
+.stat-link:hover {
+  color: var(--text);
+}
+
+/* 出战页：角色与大招整行铺开，本局配置改为下方横排 */
+.play-grid {
+  /* 单列纵向流：列表在上，配置条靠 margin-top: auto 落在屏幕底部 */
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  align-items: stretch;
+  flex: 1 1 auto;
+}
+
+/* 配置条贴住整屏界面的底边 */
+.play-grid .run-summary {
+  margin-top: auto;
+}
+
+.sec-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.5rem;
+  font-size: 1.28125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+/* 小节标题前的发光短条：给平铺的列表一个视觉锚点 */
+.sec-title::before,
+.mup-title::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 0.25rem;
+  height: 1.0625rem;
+  border-radius: 0.125rem;
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(255, 210, 63, 0.85);
+}
+
+.sec-title .cnt {
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.sec-title .spacer {
+  flex: 1;
+}
+
+/* 折叠与跳转入口做成小按钮，不再是一行文字链接 */
+.chars-more,
+.sec-title .go {
+  padding: 0.375rem 0.75rem;
+  font: 600 1rem/1 var(--ui-font);
+  color: var(--accent);
+  background: #1f1b2e;
+  border: 1px solid #3a3350;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    color 0.12s,
+    border-color 0.12s;
+}
+
+.chars-more:hover,
+.sec-title .go:hover {
+  color: var(--btn-ink);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* 已解锁大招：一行胶囊，点选即换装 */
+.ult-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4375rem;
+}
+
+.uchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  padding: 0.4375rem 0.875rem 0.4375rem 0.4375rem;
+  font: 600 1.1875rem/1 var(--ui-font);
+  color: var(--text);
+  /* 大招固定走青绿一档，与金黄主色形成第二色相 */
+  background: #10302e;
+  border: 1px solid #1e4a46;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    background 0.12s,
+    box-shadow 0.12s;
+}
+
+.uchip .ui {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.5625rem;
+  background: radial-gradient(circle at 32% 26%, rgba(79, 209, 197, 0.34), rgba(79, 209, 197, 0.06) 72%);
+  color: #b9f6ef;
+  font-size: 1.0625rem;
+  font-weight: 800;
+}
+
+.uchip i {
+  font-style: normal;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.uchip:hover:not(.sel) {
+  background: #16403d;
+}
+
+.uchip.sel {
+  /* 选中满色块 + 深色字，不叠半透明 */
+  background: #4fd1c5;
+  border-color: #4fd1c5;
+  color: #062522;
+}
+
+.uchip.sel i {
+  color: rgba(6, 37, 34, 0.7);
+}
+
+.uchip.empty {
+  cursor: default;
+  color: var(--muted);
+  /* 未解锁的大招同样给出图像，只是压成灰阶 */
+  background: #15131f;
+  border-color: #2e2a44;
+  padding: 0.4375rem;
+}
+
+.uchip.empty .gspr {
+  width: 2.25rem;
+  height: 2.25rem;
+  filter: grayscale(1) brightness(0.75);
+  opacity: 0.85;
+}
+
+/* 顶栏的三个数字各带色相：钱包金、威胁红、成就金 */
+.start-stats .st-wallet b {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.start-stats .st-wallet .gspr {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.start-stats .st-threat b {
+  color: #ff5a5f;
+}
+
+/* 本局配置摘要：一条横向信息带跟在角色 / 大招下方，开始按钮排在行尾；
+   吸在面板底部常驻，保证「开始游戏」第一眼就能看到 */
+.run-summary {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.875rem 0.25rem 0.625rem;
+  /* 实色底条：不做半透明磨砂，滚动时下面的卡片不会透上来 */
+  background: #121019;
+  border: 0;
+  border-radius: 0;
+}
+
+.run-summary h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.0625rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sum-strip {
+  display: flex;
+  flex: 1 1 34rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  min-width: 0;
+}
+
+.sum-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  font-size: 1.0625rem;
+  white-space: nowrap;
+}
+
+.sum-item span {
+  font-size: 0.96875rem;
+  color: var(--muted);
+}
+
+.sum-item b {
+  font-variant-numeric: tabular-nums;
+}
+
+.sum-item b.cy {
+  color: var(--accent);
+}
+
+.sum-item b.orange {
+  color: #ff8a5c;
+}
+
+.btn-start {
+  pointer-events: auto;
+  position: relative;
+  overflow: hidden;
+  order: 0;
+  min-width: 11.875rem;
+  margin-left: auto;
+  padding: 0.8125rem 1.625rem;
+  font: 800 1.4375rem/1 var(--ui-font);
+  color: var(--btn-ink);
+  background: linear-gradient(135deg, #ff8a3d 0%, #ff5f1f 46%, #ff3d5e 100%);
+  border: 0;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  box-shadow:
+    0 16px 32px -16px rgba(255, 95, 31, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -2px 0 rgba(43, 16, 0, 0.22);
+  transition:
+    transform 0.12s,
+    filter 0.12s,
+    box-shadow 0.12s;
+}
+
+/* 高光扫过：静置时缓慢经过，明确「这是可以按的开始键」 */
+.btn-start::after {
+  content: '';
+  position: absolute;
+  top: -10%;
+  bottom: -10%;
+  left: -60%;
+  width: 42%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-18deg);
+  animation: start-shine 4.2s ease-in-out infinite;
+}
+
+@keyframes start-shine {
+  0%,
+  62% {
+    left: -60%;
+  }
+  100% {
+    left: 122%;
+  }
+}
+
+.btn-start:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+  box-shadow:
+    0 22px 40px -18px rgba(255, 95, 31, 1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -2px 0 rgba(43, 16, 0, 0.22);
+}
+
+.btn-start:active {
+  transform: scale(0.985);
+}
+
+/* 操作提示做成键帽，一眼看出这局靠键盘 / 触屏操作 */
+.sum-hint {
+  order: 2;
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 1rem;
+  color: #6f8798;
+}
+
+.sum-hint kbd {
+  display: inline-block;
+  min-width: 1.25rem;
+  margin: 0 0.1875rem;
+  padding: 0.125rem 0.4375rem;
+  font: 700 0.9375rem/1.4 var(--ui-font);
+  color: var(--text);
+  text-align: center;
+  background: var(--panel-2);
+  border-radius: 0.375rem;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* 操作提示按设备切换：桌面讲键位，触屏讲手势 */
+.sum-hint .hint-touch {
+  display: none;
+}
+
+body.touch .sum-hint .hint-kb {
+  display: none;
+}
+
+body.touch .sum-hint .hint-touch {
+  display: inline;
+}
+
+/* 资料页：左锚点导航 + 右侧分节内容 */
+.codex-layout {
+  display: grid;
+  grid-template-columns: 9.25rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.codex-nav {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.codex-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.codex-group + .codex-group {
+  padding-top: 0.5rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.codex-group-t {
+  padding: 0 0.625rem;
+  margin-bottom: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.0625rem;
+  color: #6f8798;
+}
+
+.codex-nav button {
+  padding: 0.4375rem 0.625rem;
+  text-align: left;
+  font: 600 0.9375rem/1.35 var(--ui-font);
+  color: var(--muted);
+  background: none;
+  /* 无边界：去掉左侧竖线，靠填色区分选中项 */
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.codex-nav button:hover {
+  color: var(--text);
+  background: var(--panel);
+}
+
+.codex-nav button.sel {
+  color: var(--accent);
+  background: rgba(79, 209, 197, 0.12);
+}
+
+.codex-content {
+  min-width: 0;
+}
+
+.cdx-sec {
+  padding-bottom: 1.125rem;
+}
+
+.cdx-sec > h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.25rem;
+  font-size: 1.28125rem;
+  color: var(--text);
+}
+
+.cdx-sec > h3 .cnt {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: #6f8798;
+}
+
+.cdx-h4 {
+  margin: 0.625rem 0 0.375rem;
+  font-size: 0.96875rem;
+  font-weight: 600;
+  letter-spacing: 0.0625rem;
+  color: #7f97a7;
+}
+
+.cdx-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem;
+  margin-bottom: 0.5rem;
+}
+
+/* 折叠卡：资料页所有条目的统一形态 */
+details.fold {
+  padding: 0.5rem 0.6875rem;
+  background: var(--panel);
+  border: 0;
+  border-radius: 0.625rem;
+}
+
+details.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.09375rem;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+details.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.fold > summary::after {
+  content: '▾';
+  margin-left: auto;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  transition: transform 0.12s;
+}
+
+details.fold[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+details.fold .fi {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 0.375rem;
+  background: var(--chip-bg);
+  color: var(--accent);
+  font-size: 0.90625rem;
+}
+
+details.fold .ftag {
+  margin-left: 0.125rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+details.fold .fbody {
+  margin-top: 0.4375rem;
+  padding-top: 0.5625rem;
+  /* 无边界：分隔线改成向右淡出的柔光，不再是一条通栏虚线 */
+  border-top: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0)) no-repeat top / 100% 1px;
+  font-size: 0.9375rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+details.fold .fstats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3125rem 0.75rem;
+  margin-top: 0.3125rem;
+}
+
+details.fold .fstats b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 武器折叠卡内的升级轨 */
+.wtrack {
+  margin-top: 0.375rem;
+  padding-top: 0.4375rem;
+  /* 同 .fbody：用淡出柔光分隔，避免出现横贯的虚线边界 */
+  border-top: 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0)) no-repeat top / 100% 1px;
+}
+
+.wtname {
+  display: block;
+  margin-bottom: 0.125rem;
+  font-size: 0.9375rem;
+  color: var(--text);
+}
+
+.wlv {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.125rem 0 0 0.625rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.wlv i {
+  flex: none;
+  font-style: normal;
+  color: var(--accent);
+}
+
+@media (max-width: 860px) {
+  .mup-groups,
+  .mup-grid,
+  .cdx-grid,
+  .ach-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .codex-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .codex-nav {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    overflow-x: auto;
+    gap: 0.5rem;
+    padding-bottom: 0.5rem;
+  }
+
+  .codex-group {
+    flex: 0 0 auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .codex-group + .codex-group {
+    padding-top: 0;
+    padding-left: 0.5rem;
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.12);
+  }
+
+  .codex-group-t {
+    padding: 0 0.125rem;
+    margin-bottom: 0;
+    white-space: nowrap;
+  }
+
+  .codex-nav button {
+    flex: 0 0 auto;
+    padding: 0.375rem 0.6875rem;
+    border: 0;
+    background: var(--panel);
+    border-radius: 999px;
+  }
+
+  .codex-nav button.sel {
+    background: rgba(79, 209, 197, 0.24);
+  }
+
+  .start-tab {
+    padding: 0.5rem 1rem;
+    font-size: 1.125rem;
+  }
+}
+
+@media (max-width: 680px) {
+  .ult-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ult-btn {
+    bottom: 3.125rem;
+  }
+
+  .panel h1 {
+    font-size: 1.625rem;
+  }
+
+  /* 窄屏主界面标题跟随移动端字号，避免大字号撑破一行 */
+  .start-head h1 {
+    font-size: 1.8125rem;
+    letter-spacing: 0.25rem;
+    text-indent: 0.25rem;
+  }
+
+  /* 窄屏收紧舞台内边距，给内容留出更多横向空间 */
+  .panel.start-panel {
+    padding: max(0.5rem, env(safe-area-inset-top)) max(0.875rem, env(safe-area-inset-right))
+      max(0.625rem, env(safe-area-inset-bottom)) max(0.875rem, env(safe-area-inset-left));
+    border-radius: 0;
+  }
+
+  .start-head {
+    padding-top: 0.5rem;
+  }
+}

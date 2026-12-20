@@ -118,7 +118,7 @@ export function spawnEnemy(
   at?: { x: number; y: number },
   eventScale?: { hpMul: number; dmgAdd: number },
   angle?: number
-): void {
+): Enemy {
   const def = ENEMY_BY_ID.get(kindId) as EnemyDef;
   const boss = kindId === 'boss';
   const elapsed = env.host.elapsed();
@@ -160,7 +160,7 @@ export function spawnEnemy(
 
   if (affix) spr.setTint(affix.color);
 
-  env.enemies.push({
+  const enemy: Enemy = {
     spr,
     x,
     y,
@@ -215,9 +215,10 @@ export function spawnEnemy(
     phantomPts: [],
     vulnMul: 1,
     vulnUntil: 0,
-  });
+  };
+  env.enemies.push(enemy);
 
-  if (boss) env.setBoss(env.enemies[env.enemies.length - 1]);
+  if (boss) env.setBoss(enemy);
   else if (elite) {
     sfx.play('elite');
     // 带词缀的精英额外用横幅点名；事件波里的精英已由事件预警提示，不重复刷屏
@@ -231,6 +232,7 @@ export function spawnEnemy(
     }
   }
   if (kindId === 'treasure') sfx.play('coin');
+  return enemy;
 }
 
 /** 攻击计时初值：错开同批刷出的同类，避免整群同步开火 */
@@ -253,4 +255,3 @@ export function updateBossSpawn(env: SpawnEnv): void {
   env.host.banner(`警告 · 首领降临`, `第 ${env.state.bossIdx} 只首领出现`);
   sfx.play('elite');
 }
-

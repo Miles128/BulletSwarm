@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  BOSS_TERRAIN_EVENT,
-  BOSS_ULTIMATE_SKILLS,
-  BS,
-  bossSkillDeck,
-  bossUltimateCooldownMul,
-} from './bossSkills';
+import { BOSS_TERRAIN_EVENT, BOSS_ULTIMATE_SKILLS, BS, bossSkillDeck, bossUltimateCooldownMul } from './bossSkills';
 
 const BASE = [BS.CHARGE_WINDUP, BS.RING_WINDUP, BS.FAN_WINDUP, BS.RIFT_WINDUP];
 const TIER2 = [BS.METEOR_WINDUP, BS.SWEEP_WINDUP];
@@ -36,14 +30,7 @@ describe('Boss 技能牌组', () => {
   });
 
   it('第 6 只起加入滚石碾过，四类地形大招全部独立', () => {
-    expect(bossSkillDeck(6, true)).toEqual([
-      ...BASE,
-      ...TIER2,
-      ...TIER3,
-      ...TIER4,
-      ...TIER5,
-      ...TIER6,
-    ]);
+    expect(bossSkillDeck(6, true)).toEqual([...BASE, ...TIER2, ...TIER3, ...TIER4, ...TIER5, ...TIER6]);
     expect(bossSkillDeck(9, true)).toEqual(bossSkillDeck(6, true));
   });
 

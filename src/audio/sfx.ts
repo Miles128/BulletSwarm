@@ -121,8 +121,7 @@ class Sfx {
   unlock(): void {
     if (!this.ctx) {
       const Ctor =
-        window.AudioContext ??
-        (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return;
       this.ctx = new Ctor();
       this.master = this.ctx.createGain();
@@ -359,14 +358,7 @@ class Sfx {
     }
   }
 
-  private tone(o: {
-    f: number;
-    to?: number;
-    d: number;
-    type?: OscillatorType;
-    v?: number;
-    delay?: number;
-  }): void {
+  private tone(o: { f: number; to?: number; d: number; type?: OscillatorType; v?: number; delay?: number }): void {
     const ctx = this.ctx;
     if (!ctx || !this.master) return;
     const t0 = ctx.currentTime + (o.delay ?? 0);

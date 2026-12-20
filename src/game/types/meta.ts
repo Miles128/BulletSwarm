@@ -34,15 +34,7 @@ export interface MetaUpgradeDef {
 }
 
 /** 局内大招：每局装备 1 个，冷却由局外升级缩短 */
-export const ULTIMATE_KINDS = [
-  'frenzy',
-  'rush',
-  'ironwall',
-  'smite',
-  'timelapse',
-  'sanctuary',
-  'execute',
-] as const;
+export const ULTIMATE_KINDS = ['frenzy', 'rush', 'ironwall', 'smite', 'timelapse', 'sanctuary', 'execute'] as const;
 
 export type UltimateKindId = (typeof ULTIMATE_KINDS)[number];
 
@@ -90,14 +82,7 @@ export interface CharacterDef {
 }
 
 /** 成就分类：只用于开始页成就面板的分组筛选 */
-export const ACHIEVEMENT_CATEGORIES = [
-  'survival',
-  'combat',
-  'build',
-  'challenge',
-  'collection',
-  'evolution',
-] as const;
+export const ACHIEVEMENT_CATEGORIES = ['survival', 'combat', 'build', 'challenge', 'collection', 'evolution'] as const;
 export type AchievementCategory = (typeof ACHIEVEMENT_CATEGORIES)[number];
 
 /** 成就品阶：只影响卡片配色与奖励梯度 */

@@ -1,8 +1,3 @@
-
-
-
-
-
 import type { EvolutionEffects, WeaponDef, WeaponLevel } from '../types';
 
 /** 按连乘叠加的增益字段 */
@@ -56,11 +51,7 @@ export function accumulateEffects(list: readonly EvolutionEffects[]): EvolutionE
 }
 
 /** 按各升级轨已投入的等级数解析出武器当前生效数值（只在升级时调用，避免每帧分配） */
-export function resolveWeapon(
-  def: WeaponDef,
-  trackLv: readonly number[],
-  evo?: EvolutionEffects
-): WeaponLevel {
+export function resolveWeapon(def: WeaponDef, trackLv: readonly number[], evo?: EvolutionEffects): WeaponLevel {
   const picked: EvolutionEffects[] = [];
   def.tracks.forEach((track, i) => picked.push(...track.levels.slice(0, trackLv[i] ?? 0)));
   if (evo) picked.push(evo);

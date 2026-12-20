@@ -113,16 +113,7 @@ export interface WeaponDef {
 }
 
 /** 属性卡可作用的属性键：与 GameScene.applyStatUpgrade 的 switch 分支一一对应 */
-export const UPGRADE_STATS = [
-  'dmg',
-  'atkSpeed',
-  'area',
-  'crit',
-  'critDmg',
-  'pierce',
-  'hp',
-  'dmgTaken',
-] as const;
+export const UPGRADE_STATS = ['dmg', 'atkSpeed', 'area', 'crit', 'critDmg', 'pierce', 'hp', 'dmgTaken'] as const;
 
 export type UpgradeStat = (typeof UPGRADE_STATS)[number];
 

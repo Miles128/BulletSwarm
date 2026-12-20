@@ -1,0 +1,643 @@
+/* ---------- 开始页角色横卡 ---------- */
+
+.chars {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+/* 折叠开关只在手机上出现，桌面端角色列表本来就是全量展示 */
+.chars-more {
+  display: none;
+}
+
+/* 宽屏角色卡排三列，整屏界面里单卡不会被拉成一条长条 */
+@media (min-width: 1024px) {
+  .chars {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.char {
+  pointer-events: auto;
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.6875rem 0.8125rem;
+  text-align: left;
+  /* 只用一块统一底色区分层级，不再描边也不再叠高光 */
+  background: var(--panel);
+  border: 0;
+  border-radius: 0.875rem;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  transition:
+    transform 0.12s,
+    background 0.12s,
+    box-shadow 0.12s;
+}
+
+.char:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: var(--panel-hi);
+}
+
+/* 选中的角色：整块实色底，不做半透明叠色，压住底下的演示也不会透光 */
+.char.sel {
+  /* 选中换成金黄渐变底 + 一圈金色描边，和分段控件同一语言 */
+  background: linear-gradient(150deg, #3a2b12, #241a10);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 63, 0.75);
+}
+
+.char.locked {
+  /* 未解锁不再整体半透明：压暗底色 + 弱化文字，卡片保持不透明 */
+  background: var(--panel-2);
+  cursor: not-allowed;
+}
+
+.char.locked .cmain b,
+.char.locked .cmain i {
+  color: var(--muted);
+}
+
+/* 图鉴里的未解锁卡片：同样用压暗底色代替整体半透明，信息保留完整，方便规划升级路线 */
+.fold.locked {
+  background: var(--panel-2);
+  filter: grayscale(0.6);
+}
+
+.char .cicon {
+  width: 3rem;
+  height: 3rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.875rem;
+  /* 角色图背后一块按角色色相走的实色凹槽，图像本身不再只是一个小圆点 */
+  background: radial-gradient(circle at 34% 24%, rgba(255, 210, 63, 0.3), rgba(255, 210, 63, 0.04) 74%), #120f1a;
+  border: 1px solid rgba(255, 210, 63, 0.28);
+  color: #ffe9a8;
+  font-size: 1.34375rem;
+  font-weight: 800;
+  text-shadow: 0 0 12px rgba(255, 210, 63, 0.6);
+}
+
+.char .cmain b {
+  display: block;
+  font-size: 1.28125rem;
+}
+
+.char .cmain i {
+  display: block;
+  margin-top: 0.1875rem;
+  font-style: normal;
+  font-size: 1rem;
+  line-height: 1.5;
+  color: var(--muted);
+  /* 解锁条件整词换行，不在「威胁」这种词中间断开 */
+  word-break: keep-all;
+}
+
+.char .ctag {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.meta-line {
+  font-size: 0.9375rem;
+  color: var(--muted);
+  margin-bottom: 0.625rem;
+}
+
+.meta-line b {
+  color: var(--text);
+}
+
+/* 威胁进度卡：橙色光带从左侧晕开，右端淡尽，没有描边也没有左竖条 */
+.threat-card {
+  padding: 0.4375rem 0.875rem;
+  margin-bottom: 0.4375rem;
+  background: linear-gradient(90deg, rgba(255, 138, 92, 0.2), rgba(255, 138, 92, 0) 88%);
+  border: 0;
+  border-radius: 0.75rem;
+}
+
+.threat-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.625rem;
+  margin-bottom: 0.3125rem;
+}
+
+.threat-head b {
+  font-size: 1.125rem;
+  color: #ff8a5c;
+  white-space: nowrap;
+}
+
+.threat-head span {
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.tbar {
+  height: 0.375rem;
+  overflow: hidden;
+  background: var(--bar-bg);
+  border-radius: 999px;
+}
+
+.tbar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ff8a5c, #ffd166);
+  border-radius: 999px;
+}
+
+.tbadges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.3125rem;
+}
+
+.tbadge {
+  padding: 0.125rem 0.5rem;
+  font-size: 0.90625rem;
+  font-weight: 700;
+  color: #ffb089;
+  background: rgba(255, 138, 92, 0.1);
+  border: 0;
+  border-radius: 999px;
+}
+
+.tbadge.neutral {
+  color: var(--muted);
+  background: var(--chip-bg);
+  font-weight: 500;
+}
+
+.wallet {
+  color: var(--coin);
+}
+
+/* ---------- 局外强化面板 ---------- */
+
+.mup-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 0.25rem;
+}
+
+/* 强化分组：生存 / 输出 / 经济三栏并排，每组一列卡片，整页压进一屏 */
+.mup-groups {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.625rem;
+  margin-bottom: 0.25rem;
+}
+
+.mup-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.mup-group > h4 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.375rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.0625rem;
+  color: #7f97a7;
+}
+
+.mup-group > h4::after {
+  content: '';
+  flex: 1;
+  height: 0.0625rem;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.mup-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.375rem;
+}
+
+/* 卡片两行栅格：图标+名称+价格 / 效果；效果固定预留两行，所有按钮等高 */
+.mup {
+  pointer-events: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    'icon name price'
+    'icon desc desc';
+  align-items: center;
+  gap: 0.1875rem 0.5rem;
+  padding: 0.375rem 0.625rem;
+  text-align: left;
+  background: var(--panel);
+  border: 0;
+  border-radius: 0.625rem;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+  transition:
+    transform 0.12s,
+    background 0.12s,
+    box-shadow 0.12s;
+}
+
+.mup:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03)),
+    linear-gradient(180deg, rgba(15, 29, 40, 0.88), rgba(10, 19, 27, 0.84));
+}
+
+.mup:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.mup.maxed {
+  opacity: 0.72;
+  background:
+    linear-gradient(180deg, rgba(79, 209, 197, 0.12), rgba(79, 209, 197, 0.03)),
+    linear-gradient(180deg, rgba(13, 25, 35, 0.84), rgba(9, 17, 24, 0.8));
+}
+
+.mup .mi {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 1.875rem;
+  height: 1.875rem;
+  border-radius: 0.5rem;
+  background: radial-gradient(circle at 32% 26%, rgba(79, 209, 197, 0.34), rgba(79, 209, 197, 0.06) 72%);
+  color: #b9f6ef;
+  font-size: 0.9375rem;
+  font-weight: 800;
+}
+
+.mup .mn {
+  grid-area: name;
+  font-size: 1.0625rem;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mup .mn i {
+  margin-left: 0.3125rem;
+  font-style: normal;
+  font-size: 0.9375rem;
+  color: var(--accent);
+}
+
+.mup .md {
+  grid-area: desc;
+  font-style: normal;
+  font-size: 0.9375rem;
+  line-height: 1.25;
+  color: var(--muted);
+  /* 固定预留两行高度并最多显示两行，保证同组与跨组按钮尺寸一致 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 2.5em;
+}
+
+.mup .mc {
+  grid-area: price;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--coin);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.mup.maxed .mc {
+  color: var(--muted);
+}
+
+@media (max-width: 680px) {
+  .mup-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- 升级卡：诅咒 / 进化 / 重抽 ---------- */
+
+.card.curse {
+  background: linear-gradient(180deg, rgba(255, 107, 107, 0.14), rgba(29, 18, 24, 0.92)), #1d1218;
+  box-shadow: 0 0 22px -6px rgba(255, 107, 107, 0.5);
+}
+
+.card.curse .tag {
+  color: #ff9f9f;
+  background: #2a1016;
+}
+
+.card.curse:hover,
+.card.curse:focus-visible {
+  box-shadow: 0 0 30px -4px rgba(255, 107, 107, 0.75);
+}
+
+/* 新武器卡：亮色外发光，和属性 / 武器强化卡明显区分 */
+.card.new {
+  background: linear-gradient(180deg, rgba(70, 216, 255, 0.16), rgba(14, 38, 53, 0.92)), var(--new-weapon-bg);
+  box-shadow: 0 0 24px -6px rgba(70, 216, 255, 0.55);
+}
+
+.card.new .tag {
+  color: var(--new-weapon);
+  background: var(--new-weapon-tag-bg);
+}
+
+.card.new .icon {
+  color: var(--new-weapon);
+  background: rgba(70, 216, 255, 0.14);
+}
+
+.card.new:hover,
+.card.new:focus-visible {
+  box-shadow: 0 0 32px -4px rgba(70, 216, 255, 0.75);
+}
+
+/* 稀有卡：金色外发光，出现概率极低，视觉上要一眼看到 */
+.card.rare {
+  background: linear-gradient(180deg, rgba(255, 209, 102, 0.16), rgba(42, 33, 16, 0.92)), #2a2110;
+  box-shadow: 0 0 26px -6px rgba(255, 209, 102, 0.6);
+}
+
+.card.rare .tag {
+  color: #ffd166;
+  background: #3a2c10;
+}
+
+.card.rare .icon {
+  color: #ffd166;
+  background: rgba(255, 209, 102, 0.14);
+}
+
+.card.rare:hover,
+.card.rare:focus-visible {
+  box-shadow: 0 0 34px -4px rgba(255, 209, 102, 0.8);
+}
+
+.reroll {
+  pointer-events: auto;
+  margin-top: 0.875rem;
+  padding: 0.5625rem 1.125rem;
+  border-radius: 0.625rem;
+  border: 0;
+  background: var(--panel-2);
+  color: var(--text);
+  font: 600 0.9375rem/1 var(--ui-font);
+  cursor: pointer;
+}
+
+.reroll:hover:not(:disabled) {
+  background: rgba(255, 209, 102, 0.16);
+  color: var(--coin);
+}
+
+.reroll:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.newach {
+  margin: 0.875rem 0 0;
+  font-size: 0.875rem;
+  color: var(--coin);
+}
+
+/* 结算页武器伤害排行：紧凑单行条形 */
+.dmglist {
+  margin: 0.75rem 0 0;
+  text-align: left;
+}
+
+.dmg-title {
+  margin-bottom: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* 武器统计抬头：左侧标题 + 右侧排序口径切换 */
+.dmg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dsort {
+  display: flex;
+  gap: 4px;
+}
+
+.dsort-btn {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition:
+    color 0.12s ease-out,
+    border-color 0.12s ease-out;
+}
+
+.dsort-btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.dmg-key {
+  margin: 2px 0 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dmgrow {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.dmgrow .ic {
+  width: 1.125rem;
+  height: 1.125rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.3125rem;
+  background: var(--chip-bg);
+  color: var(--accent);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.dmgrow .nm {
+  width: 4.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dmgrow .dbar {
+  flex: 1;
+  height: 0.375rem;
+  background: var(--bar-bg);
+  border-radius: 0.1875rem;
+  overflow: hidden;
+}
+
+.dmgrow .dbar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease-out;
+}
+
+.dmgrow b {
+  min-width: 3.75rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.dmgrow .dps {
+  min-width: 3.625rem;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.dmgrow .dps i {
+  font-style: normal;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.dmgrow .score {
+  min-width: 2.625rem;
+  text-align: right;
+  font-size: 0.75rem;
+  color: #ffd166;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 升级总量：与评分相邻，走弱化色；强度 = DPS ÷ 评分同样弱化，避免抢走 DPS 的视觉重心 */
+.dmgrow .up {
+  min-width: 2.25rem;
+  text-align: right;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dmgrow .pw {
+  min-width: 2.5rem;
+  text-align: right;
+  font-size: 0.8125rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dmgrow .uptime {
+  width: 2.375rem;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 结算页清怪速率：每分钟一根柱，柱高按本局峰值归一 */
+.killrate {
+  margin: 0.75rem 0 0;
+  text-align: left;
+}
+
+.kchart {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.1875rem;
+  height: 3.5rem;
+  padding-top: 0.125rem;
+}
+
+.kcol {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.kcol i {
+  display: block;
+  width: 100%;
+  min-height: 0.125rem;
+  background: var(--accent);
+  border-radius: 0.1875rem 0.1875rem 0 0;
+}
+
+.kcol span {
+  font-size: 0.6875rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.panel .stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 680px) {
+  /* 窄屏也保持一排两个：单卡改成「图标占左侧两行 + 说明/标记在右」的紧凑排布 */
+  .chars {
+    gap: 0.375rem;
+  }
+
+  .char {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.25rem 0.5rem;
+    padding: 0.5rem 0.5625rem;
+  }
+
+  .char .cicon {
+    grid-row: 1 / span 2;
+  }
+
+  .char .ctag {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .panel .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

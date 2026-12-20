@@ -5,10 +5,25 @@ import { EVO_CHAIN_FORK_RANGE, EVO_CHAIN_FORK_RATIO, HIT_QUERY_PAD } from './con
 import { spreadGap, spreadMarks } from './threatEvents';
 import { WEAPON_FX } from './theme';
 import { EVO_GOLD, WEAPON_EVO_COLOR, WEAPON_HIT_COLOR } from './tables/weaponVisuals';
-import { advanceOmniShot, chainHopMul, chargeBonusMul, circleRadiusMul, damageFxIntensity, forkTargets, homingTargetWins, mineDmgScale, mineSpawnPoints, mineSpreadAngles, orbitContactNew, orbitRadiusMul } from './rules';
+import {
+  advanceOmniShot,
+  boomerangEngageRange,
+  chainHopMul,
+  chargeBonusMul,
+  circleRadiusMul,
+  damageFxIntensity,
+  forkTargets,
+  homingTargetWins,
+  mineDmgScale,
+  mineSpawnPoints,
+  mineSpreadAngles,
+  orbitContactNew,
+  orbitRadiusMul,
+} from './rules';
 import type { ObjectPool } from './pool';
 import { sfx } from '../audio/sfx';
-import type { BurstFx, BurstPart, BurstPartKind, FrostEcho, WeaponsHost } from './weapons';
+import type { BurstFx, FrostEcho, WeaponsHost } from './weapons';
+import { fireParts, mineParts, frostParts, frostEchoParts, mineDropParts } from './weaponsFx';
 
 /** 闪电特效寿命（秒）：主弧与分叉共用 */
 export const LIGHTNING_FX_TIME = 0.22;
@@ -52,7 +67,14 @@ export function attackBurst(sys: WeaponsCore, w: WeaponState, lv: WeaponLevel): 
 }
 
 /** 正面扇形内最近的敌人：飞刀只打身前，身后敌人不索敌；Boss 在扇形内时优先锁 Boss */
-export function nearestEnemyInArc(sys: WeaponsCore, x: number, y: number, range: number, facing: number, half: number): Enemy | null {
+export function nearestEnemyInArc(
+  sys: WeaponsCore,
+  x: number,
+  y: number,
+  range: number,
+  facing: number,
+  half: number
+): Enemy | null {
   let best: Enemy | null = null;
   let bestBoss = false;
   let bestD = Number.POSITIVE_INFINITY;
@@ -154,7 +176,18 @@ export function fireFireball(sys: WeaponsCore, lv: WeaponLevel): boolean {
     const off = count > 1 ? (i - (count - 1) / 2) * 0.1 : 0;
     const ang = base + off;
     // 爆炸半径属于 AOE：全局射程卡只按提升量的 25% 折算
-    spawnProj(sys, 'fireball', ang, lv, lv.dmg, 0, 9, (lv.aoe ?? 80) * circleRadiusMul(sys.host.areaMul()), speed, life);
+    spawnProj(
+      sys,
+      'fireball',
+      ang,
+      lv,
+      lv.dmg,
+      0,
+      9,
+      (lv.aoe ?? 80) * circleRadiusMul(sys.host.areaMul()),
+      speed,
+      life
+    );
     const proj = sys.projs[sys.projs.length - 1];
     // 进化「陨石雨」：落点型火球改为自引导追踪，接触目标即爆
     if (lv.homing) {
@@ -200,7 +233,8 @@ export function projColor(_sys: WeaponsCore, texture: string): number {
 }
 
 /** 从玩家位置沿角度开火 */
-export function spawnProj(sys: WeaponsCore, 
+export function spawnProj(
+  sys: WeaponsCore,
   texture: string,
   angle: number,
   lv: WeaponLevel,
@@ -213,7 +247,8 @@ export function spawnProj(sys: WeaponsCore,
   boomerang = false
 ): void {
   const p = sys.host.playerPos();
-  spawnProjAt(sys, 
+  spawnProjAt(
+    sys,
     texture,
     p.x + Math.cos(angle) * 22,
     p.y + Math.sin(angle) * 22,
@@ -233,7 +268,8 @@ export function spawnProj(sys: WeaponsCore,
 const BOOMERANG_ART_RADIUS = 14.4;
 
 /** 从任意坐标开火：无人机与导弹分裂都走这里 */
-export function spawnProjAt(sys: WeaponsCore, 
+export function spawnProjAt(
+  sys: WeaponsCore,
   texture: string,
   x: number,
   y: number,
@@ -273,7 +309,7 @@ export function spawnProjAt(sys: WeaponsCore,
               : // 回旋镖：贴图缩放跟随判定半径，做到"看到的宽度就是打到的宽度"
                 texture === 'boomerang'
                 ? radius / BOOMERANG_ART_RADIUS
-              : 1.25
+                : 1.25
     )
     .setBlendMode(sys.host.blendMode());
 
@@ -315,285 +351,6 @@ export function aoeDamage(sys: WeaponsCore, x: number, y: number, radius: number
       sys.hit(e, dmg);
     }
   });
-}
-
-/** 爆炸粒子默认值：配方里只覆盖需要的字段 */
-function part(kind: BurstPartKind, init: Partial<BurstPart>): BurstPart {
-  return {
-    kind,
-    color: 0xffffff,
-    ang: 0,
-    sp: 0,
-    drag: 3,
-    size: 3,
-    delay: 0,
-    spin: 0,
-    life: 0.3,
-    alpha: 1,
-    r0: 0,
-    r1: 0,
-    len: 0,
-    dist0: 0,
-    inward: false,
-    ...init,
-  };
-}
-
-/** 随机向外发射：方向与速度互相独立，碎屑不会排成整齐辐条 */
-function outward(spMin: number, spMax: number): { ang: number; sp: number } {
-  return { ang: Math.random() * Math.PI * 2, sp: spMin + Math.random() * (spMax - spMin) };
-}
-
-/** 火球 A · 爆燃：白闪 + 火团 + 柔边火带 + 星火 + 原地热雾 */
-function fireParts(u: number, base: number): BurstPart[] {
-  const out: BurstPart[] = [];
-  // 热雾垫在最底层，慢慢散开
-  for (let i = 0; i < 6; i++) {
-    const v = outward(20 * u, 60 * u);
-    out.push(
-      part('glow', {
-        ...v,
-        r0: 10 * u,
-        r1: (34 + Math.random() * 16) * u,
-        life: 0.7,
-        drag: 1.2,
-        color: base,
-        alpha: 0.16,
-      })
-    );
-  }
-  out.push(part('glow', { r0: 12 * u, r1: 58 * u, life: 0.32, color: base, alpha: 0.5 }));
-  out.push(
-    part('halo', { r0: 16 * u, r1: 62 * u, size: 13 * u, life: 0.34, color: WEAPON_FX.trailFire, alpha: 0.9 })
-  );
-  out.push(part('glow', { r0: 16 * u, r1: 46 * u, life: 0.14, color: 0xfff6d8, alpha: 0.95 }));
-  out.push(part('glow', { r0: 5 * u, r1: 26 * u, life: 0.24, color: WEAPON_FX.fireHi, alpha: 0.95 }));
-  for (let i = 0; i < 18; i++) {
-    const v = outward(120 * u, 280 * u);
-    out.push(
-      part('spark', {
-        ...v,
-        size: (4 + Math.random() * 4) * u,
-        drag: 3.6,
-        life: 0.28 + Math.random() * 0.18,
-        spin: -9 + Math.random() * 18,
-        color: i % 3 === 0 ? WEAPON_FX.fireHi : base,
-        alpha: 0.95,
-      })
-    );
-  }
-  return out;
-}
-
-/** 地雷 A · 钢片破片：白闪 + 柔边钢环 + 十字冲击 + 旋转钢片 + 火星，无上飘烟 */
-function mineParts(u: number): BurstPart[] {
-  const steel = WEAPON_FX.mineSteel;
-  const accent = WEAPON_FX.mineAccent;
-  const out: BurstPart[] = [];
-  for (let i = 0; i < 5; i++) {
-    const v = outward(16 * u, 48 * u);
-    out.push(
-      part('glow', {
-        ...v,
-        r0: 10 * u,
-        r1: (30 + Math.random() * 14) * u,
-        life: 0.55,
-        drag: 1.3,
-        color: 0x7a8b99,
-        alpha: 0.14,
-      })
-    );
-  }
-  out.push(part('halo', { r0: 12 * u, r1: 54 * u, size: 10 * u, life: 0.28, color: steel, alpha: 0.88 }));
-  out.push(part('cross', { len: 52 * u, size: 13 * u, life: 0.24, color: 0xcfe0f0, alpha: 0.95 }));
-  for (let i = 0; i < 4; i++) {
-    out.push(
-      part('streak', {
-        ang: Math.PI / 4 + (i * Math.PI) / 2,
-        len: 36 * u,
-        size: 4 * u,
-        life: 0.22,
-        color: accent,
-        alpha: 0.95,
-      })
-    );
-  }
-  out.push(part('glow', { r0: 8 * u, r1: 30 * u, life: 0.12, color: 0xfff4d6, alpha: 0.9 }));
-  for (let i = 0; i < 14; i++) {
-    const v = outward(150 * u, 330 * u);
-    out.push(
-      part('plate', {
-        ...v,
-        size: (4 + Math.random() * 4) * u,
-        drag: 4.4,
-        life: 0.26 + Math.random() * 0.2,
-        spin: -16 + Math.random() * 32,
-        color: i % 3 === 0 ? accent : 0xdbe8f5,
-        alpha: 0.95,
-      })
-    );
-  }
-  for (let i = 0; i < 8; i++) {
-    const v = outward(90 * u, 200 * u);
-    out.push(
-      part('spark', {
-        ...v,
-        size: (4 + Math.random() * 3) * u,
-        drag: 3.8,
-        life: 0.2 + Math.random() * 0.14,
-        spin: -9 + Math.random() * 18,
-        color: accent,
-        alpha: 0.95,
-      })
-    );
-  }
-  return out;
-}
-
-/** 冰霜 C · 绝对零度：冰粒向内吸 + 中心闪 + 柔边冰环 + 冰晶 + 外圈雪花 */
-function frostParts(u: number): BurstPart[] {
-  const frost = WEAPON_FX.frost;
-  const hi = WEAPON_FX.frostHi;
-  const out: BurstPart[] = [];
-  // 先吸冰粒：从外圈向内收，落点集中在中心
-  for (let i = 0; i < 18; i++) {
-    out.push(
-      part('dot', {
-        ang: Math.random() * Math.PI * 2,
-        dist0: (64 + Math.random() * 24) * u,
-        sp: (140 + Math.random() * 110) * u,
-        drag: 2.8,
-        inward: true,
-        size: (2 + Math.random() * 1.6) * u,
-        life: 0.24 + Math.random() * 0.14,
-        color: i % 3 === 0 ? 0xffffff : frost,
-        alpha: 0.95,
-      })
-    );
-  }
-  out.push(part('glow', { r0: 12 * u, r1: 80 * u, life: 0.5, delay: 0.05, color: WEAPON_FX.frostField, alpha: 0.14 }));
-  out.push(part('halo', { r0: 18 * u, r1: 86 * u, size: 12 * u, life: 0.42, delay: 0.05, color: 0xbfe9ff, alpha: 0.9 }));
-  out.push(part('glow', { r0: 6 * u, r1: 40 * u, life: 0.16, delay: 0.05, color: 0xffffff, alpha: 0.9 }));
-  out.push(
-    part('snow', { r0: 10 * u, r1: 58 * u, size: 2.6 * u, life: 0.46, delay: 0.05, spin: 1.3, color: hi, alpha: 0.85 })
-  );
-  for (let i = 0; i < 12; i++) {
-    const v = outward(110 * u, 240 * u);
-    out.push(
-      part('shard', {
-        ...v,
-        size: (3.5 + Math.random() * 3.5) * u,
-        drag: 3.6,
-        life: 0.28 + Math.random() * 0.16,
-        delay: 0.07,
-        spin: -7 + Math.random() * 14,
-        color: i % 2 === 0 ? hi : frost,
-        alpha: 0.95,
-      })
-    );
-  }
-  for (let i = 0; i < 8; i++) {
-    out.push(
-      part('snow', {
-        ang: (i / 8) * Math.PI * 2 + 0.15,
-        dist0: 68 * u,
-        r0: 4 * u,
-        r1: 12 * u,
-        size: 1.4 * u,
-        life: 0.42,
-        delay: 0.08 + Math.random() * 0.1,
-        spin: 1.1,
-        color: 0xbfe9ff,
-        alpha: 0.7,
-      })
-    );
-  }
-  for (let i = 0; i < 6; i++) {
-    const v = outward(12 * u, 40 * u);
-    out.push(
-      part('glow', {
-        ...v,
-        r0: 14 * u,
-        r1: (42 + Math.random() * 24) * u,
-        life: 0.9,
-        delay: 0.05,
-        drag: 0.9,
-        color: WEAPON_FX.frostField,
-        alpha: 0.12,
-      })
-    );
-  }
-  return out;
-}
-
-/** 冰霜回响：少量冰晶向外飞散，冰带收缩由 drawFrostNova 负责 */
-function frostEchoParts(u: number): BurstPart[] {
-  const out: BurstPart[] = [];
-  for (let i = 0; i < 10; i++) {
-    const v = outward(90 * u, 200 * u);
-    out.push(
-      part('shard', {
-        ...v,
-        size: (3 + Math.random() * 3) * u,
-        drag: 3.4,
-        life: 0.3,
-        spin: -8 + Math.random() * 16,
-        color: i % 2 === 0 ? WEAPON_FX.frostHi : WEAPON_FX.frost,
-        alpha: 0.95,
-      })
-    );
-  }
-  return out;
-}
-
-/** 布雷瞬间：钢尘外溅 + 一小圈琥珀火星 + 钢片，提示雷已落地 */
-function mineDropParts(u: number): BurstPart[] {
-  const steel = WEAPON_FX.mineSteel;
-  const accent = WEAPON_FX.mineAccent;
-  const out: BurstPart[] = [];
-  out.push(part('glow', { r0: 4 * u, r1: 18 * u, life: 0.18, color: steel, alpha: 0.5 }));
-  for (let i = 0; i < 8; i++) {
-    const v = outward(30 * u, 90 * u);
-    out.push(
-      part('dot', {
-        ...v,
-        size: (1.6 + Math.random() * 1.4) * u,
-        drag: 4,
-        life: 0.22 + Math.random() * 0.12,
-        color: i % 2 === 0 ? steel : 0xdbe8f5,
-        alpha: 0.7,
-      })
-    );
-  }
-  for (let i = 0; i < 5; i++) {
-    const v = outward(60 * u, 140 * u);
-    out.push(
-      part('spark', {
-        ...v,
-        size: (2 + Math.random() * 2) * u,
-        drag: 3.6,
-        life: 0.18 + Math.random() * 0.1,
-        spin: -8 + Math.random() * 16,
-        color: accent,
-        alpha: 0.9,
-      })
-    );
-  }
-  for (let i = 0; i < 3; i++) {
-    out.push(
-      part('plate', {
-        ang: (i / 3) * Math.PI * 2 + Math.random() * 0.4,
-        sp: (40 + Math.random() * 40) * u,
-        size: 2.5 * u,
-        drag: 4.5,
-        life: 0.24,
-        spin: -10 + Math.random() * 20,
-        color: 0xdbe8f5,
-        alpha: 0.85,
-      })
-    );
-  }
-  return out;
 }
 
 /** 记录一次性 AOE 形状，交给 draw() 逐帧衰减绘制 */
@@ -778,7 +535,16 @@ export function chainFork(sys: WeaponsCore, from: Enemy, lv: WeaponLevel, hitSet
 }
 
 /** 冰霜脉冲本体：范围伤害 + 减速。echo 为 true 时使用向内收缩的回响表现 */
-export function frostPulse(sys: WeaponsCore, x: number, y: number, radius: number, dmg: number, slow: number, slowDur: number, echo = false): void {
+export function frostPulse(
+  sys: WeaponsCore,
+  x: number,
+  y: number,
+  radius: number,
+  dmg: number,
+  slow: number,
+  slowDur: number,
+  echo = false
+): void {
   if (echo) {
     // 回响：冰带从真实半径向内收，冰晶倒飞，与主脉冲的向外扩张形成反向读法
     pushBurst(sys, 'frostEcho', x, y, radius, 0.32);
@@ -820,13 +586,27 @@ export function fireFrost(sys: WeaponsCore, lv: WeaponLevel): boolean {
 }
 
 export function fireBoomerang(sys: WeaponsCore, lv: WeaponLevel): boolean {
-  // 不索敌：始终朝玩家朝向的反方向掷出，折返时扫回身前
+  const p = sys.host.playerPos();
+  // 射程 2 倍范围内没有敌人时不开火，避免空场空掷；有目标时仍不索敌，朝玩家朝向反方向掷出
+  if (!sys.nearestEnemy(p.x, p.y, boomerangEngageRange(lv.range, sys.host.areaMul()))) return false;
   const base = sys.host.facing() + Math.PI;
   const count = lv.count ?? 1;
   const speed = lv.speed ?? 540;
   const life = (2 * lv.range * sys.host.areaMul()) / speed;
   for (let i = 0; i < count; i++) {
-    spawnProj(sys, 'boomerang', base + (i - (count - 1) / 2) * 0.4, lv, lv.dmg, 99, lv.width ?? 18, 0, speed, life, true);
+    spawnProj(
+      sys,
+      'boomerang',
+      base + (i - (count - 1) / 2) * 0.4,
+      lv,
+      lv.dmg,
+      99,
+      lv.width ?? 18,
+      0,
+      speed,
+      life,
+      true
+    );
     const proj = sys.projs[sys.projs.length - 1];
     // 回旋重斩：折返段加伤；接镖：回手时压缩剩余冷却
     proj.returnBonus = lv.secondHit ?? 0;
@@ -847,14 +627,7 @@ export function fireMine(sys: WeaponsCore, lv: WeaponLevel): boolean {
   const dmg = lv.dmg * mineDmgScale(count);
   const chainDet = lv.chainDet ?? 0;
   // 第一颗雷落在「按朝向回推一秒」的身后雷体圆内，跑动时正好留在脚后
-  const first = mineSpawnPoints(
-    p.x,
-    p.y,
-    sys.host.facing(),
-    sys.host.playerSpeed(),
-    1,
-    MINE_BODY_RADIUS
-  )[0];
+  const first = mineSpawnPoints(p.x, p.y, sys.host.facing(), sys.host.playerSpeed(), 1, MINE_BODY_RADIUS)[0];
   spawnMine(sys, first.x, first.y, dmg, aoe, fuse, chainDet);
   // 其余雷按原算法在玩家周围散开：方位均分 + 抖动，圆心距按爆炸半径 1~3 倍错开
   if (count > 1) {
@@ -942,7 +715,15 @@ export function fireBallista(sys: WeaponsCore, lv: WeaponLevel): boolean {
   return true;
 }
 
-export function spawnMine(sys: WeaponsCore, x: number, y: number, dmg: number, aoe: number, fuse: number, chainMul: number): void {
+export function spawnMine(
+  sys: WeaponsCore,
+  x: number,
+  y: number,
+  dmg: number,
+  aoe: number,
+  fuse: number,
+  chainMul: number
+): void {
   // 进化「地雷风暴」：雷体与拖尾换成觉醒强调色
   const evoColor = sys.active?.evo ? WEAPON_EVO_COLOR.mine : undefined;
   const spr = sys.projPool.acquire();
@@ -1069,7 +850,10 @@ export function updateOrbit(sys: WeaponsCore, w: WeaponState, lv: WeaponLevel, d
     const bx = p.x + Math.cos(a) * radius;
     const by = p.y + Math.sin(a) * radius;
     const blade = w.blades[i];
-    blade.setPosition(bx, by).setRotation(a).setScale(1.5 * (width / 26));
+    blade
+      .setPosition(bx, by)
+      .setRotation(a)
+      .setScale(1.5 * (width / 26));
     sys.host.hash().forEachNear(bx, by, bladeR + HIT_QUERY_PAD, (e) => {
       if (e.hp <= 0) return;
       const rr = bladeR + e.radius;

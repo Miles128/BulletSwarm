@@ -1,0 +1,423 @@
+/* ---------- 皮肤切换 ---------- */
+
+.pause-btn {
+  top: 8.125rem;
+}
+
+/* ---------- 设置面板 ---------- */
+
+/* 开始页右上角的设置入口：与 HUD 的设置按钮共用同一个面板 */
+.start-settings {
+  pointer-events: auto;
+  position: absolute;
+  top: max(0.625rem, env(safe-area-inset-top));
+  right: max(0.625rem, env(safe-area-inset-right));
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  /* 主界面按钮一律实色，不跟着演示底色透光 */
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.start-settings:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+body.touch .start-settings {
+  width: 2.875rem;
+  height: 2.875rem;
+}
+
+.settings {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+  background: rgba(4, 10, 14, 0.62);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.settings.hidden {
+  display: none;
+}
+
+.settings-panel {
+  width: min(32.5rem, 92vw);
+  max-height: 86vh;
+  max-height: 86dvh;
+  overflow: auto;
+  padding: 1.125rem 1.25rem 1.25rem;
+  border-radius: 1.125rem;
+  border: 2px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
+.settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.settings-head h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  letter-spacing: 0.125rem;
+}
+
+/* 关闭按钮：圆形纯图标 */
+.set-close {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.set-close:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.set-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.set-label {
+  font: 700 0.8125rem/1 var(--ui-font);
+  color: var(--muted);
+  letter-spacing: 0.0625rem;
+}
+
+.set-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.set-theme,
+.set-btn {
+  pointer-events: auto;
+  padding: 0.5rem 0.875rem;
+  border-radius: 999px;
+  border: 2px solid var(--border);
+  background: var(--panel-2);
+  color: var(--text);
+  font: 600 0.875rem/1 var(--ui-font);
+  cursor: pointer;
+}
+
+.set-theme.sel {
+  border-color: var(--accent);
+  background: var(--panel-hi);
+  color: var(--accent);
+}
+
+.set-btn:hover,
+.set-theme:hover {
+  border-color: var(--accent);
+}
+
+.set-btn.off {
+  color: var(--muted);
+}
+
+/* 图标 + 文字并排 */
+.set-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+}
+
+/* 纯图标小按钮：静音开关 */
+.set-btn.set-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  justify-content: center;
+}
+
+.set-btn.set-icon .icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+#set-mute .i-mute {
+  display: none;
+}
+
+#set-mute.off .i-sound {
+  display: none;
+}
+
+#set-mute.off .i-mute {
+  display: block;
+}
+
+.set-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+}
+
+.set-hint {
+  font: 500 0.75rem/1.4 var(--ui-font);
+  color: var(--muted);
+}
+
+.set-range {
+  flex: 1 1 10rem;
+  min-width: 7.5rem;
+  accent-color: var(--accent);
+}
+
+.set-val {
+  min-width: 3rem;
+  text-align: right;
+  font: 700 0.875rem/1 var(--ui-font);
+  color: var(--accent);
+}
+
+/* 糖果卡通：浅奶油底 + 深色文字。颜色统一由 syncDocumentTheme 下发，这里只留未纳入调色板的样式 */
+body.theme-candy {
+  --new-weapon: #0a86c9;
+  --new-weapon-bg: #eaf7ff;
+  --new-weapon-tag-bg: #d9f1ff;
+}
+
+body.theme-candy .bossbar .bossname {
+  color: #ff4767;
+}
+
+body.theme-candy .toast {
+  color: #ffffff;
+}
+
+/* 贴纸涂鸦：只保留弹字与提示的文字描边，界面表面与其它主题保持一致 */
+body.theme-sticker {
+  --new-weapon: #0c6fbf;
+  --new-weapon-bg: #edf8ff;
+  --new-weapon-tag-bg: #d5eeff;
+}
+
+body.theme-sticker .toast {
+  color: #ffffff;
+}
+
+/* 成就提示是金色底，各主题统一压回深色字保证对比度 */
+body.theme-candy .toast.ach,
+body.theme-sticker .toast.ach {
+  color: #3a2400;
+}
+
+/* 像素街机：深色 CRT 底 + 扫描线。颜色由 syncDocumentTheme 下发 */
+body.theme-pixel {
+  --new-weapon: #55e0ff;
+  --new-weapon-bg: #0b2233;
+  --new-weapon-tag-bg: #0e2c40;
+  letter-spacing: 0.02em;
+}
+
+/* 像素主题的贴图本身就是低分辨率点阵，主界面按最近邻放大才保持锐利 */
+body.theme-pixel .gspr {
+  image-rendering: pixelated;
+}
+
+/* CRT 扫描线 + 暗角：只做视觉叠加，不拦截点击 */
+body.theme-pixel #app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, rgba(0, 0, 0, 0) 1px 3px),
+    radial-gradient(120% 100% at 50% 50%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.4) 100%);
+}
+
+/* ---------- 大招 ---------- */
+
+/* HUD 释放按钮：圆形图标键，就绪时描边呼吸 */
+.ult-btn {
+  position: absolute;
+  left: 50%;
+  bottom: 3.375rem;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.0625rem;
+  width: 4.25rem;
+  height: 4.25rem;
+  padding: 0;
+  color: var(--muted);
+  background: var(--hud-panel);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.ult-btn.ready {
+  color: var(--accent);
+  background: rgba(79, 209, 197, 0.18);
+  animation: ult-pulse 1.4s ease-in-out infinite;
+}
+
+/* 图标键内容：图标在上、读秒小字在下，没字时不留空位 */
+.bico {
+  width: 1.625rem;
+  height: 1.625rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bico-char {
+  display: block;
+  font: 700 1.375rem/1.35rem var(--ui-font);
+  text-align: center;
+}
+
+.bcd {
+  font: 700 0.6875rem/0.75rem var(--ui-font);
+  font-variant-numeric: tabular-nums;
+}
+
+.bcd:empty {
+  display: none;
+}
+
+.ult-btn:active {
+  transform: translateX(-50%) scale(0.96);
+}
+
+@keyframes ult-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(79, 209, 197, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(79, 209, 197, 0);
+  }
+}
+
+/* 开始页大招选择：与局外强化格同一套卡片语言 */
+.ult-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.375rem, 1fr));
+  gap: 0.375rem;
+  margin-bottom: 0;
+}
+
+.ult {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  padding: 0.4375rem;
+  background: var(--panel);
+  border: 0;
+  border-radius: 0.625rem;
+}
+
+.ult.sel {
+  background:
+    linear-gradient(180deg, rgba(79, 209, 197, 0.22), rgba(79, 209, 197, 0.06)),
+    linear-gradient(180deg, rgba(12, 28, 34, 0.88), rgba(8, 18, 24, 0.84));
+  box-shadow: 0 12px 28px -20px rgba(79, 209, 197, 0.95);
+}
+
+.ult.locked {
+  opacity: 0.72;
+}
+
+.ult-main {
+  flex: 1;
+  padding: 0;
+  text-align: left;
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.ult-main:disabled {
+  cursor: not-allowed;
+}
+
+.ult .uicon {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  margin-bottom: 0.125rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: #b9f6ef;
+  background: radial-gradient(circle at 32% 26%, rgba(79, 209, 197, 0.34), rgba(79, 209, 197, 0.06) 72%);
+  border-radius: 0.5rem;
+}
+
+.ult .uname {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  margin-bottom: 0.0625rem;
+}
+
+.ult .udesc {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.ult .ucd {
+  margin-top: 0.125rem;
+  font-size: 0.8125rem;
+  color: var(--coin);
+  white-space: nowrap;
+}
+
+.ult-cost {
+  padding: 0.25rem 0.4375rem;
+  font: 700 0.9375rem/1.3 var(--ui-font);
+  color: var(--coin);
+  background: var(--panel);
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.ult-cost:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

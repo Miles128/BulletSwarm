@@ -331,4 +331,3 @@ export function spawnMeteorRainWave(env: TerrainEnv, def: ThreatEventDef, ctx: T
     });
   }
 }
-

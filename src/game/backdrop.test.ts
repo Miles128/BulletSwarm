@@ -73,9 +73,7 @@ describe('主题背景规格', () => {
 
   it('非像素主题不出现任何方框与像素点', () => {
     for (const id of ['candy', 'neon', 'sticker'] as const) {
-      const kinds = [...THEME_BY_ID[id].backdrop.near, ...THEME_BY_ID[id].backdrop.far].map(
-        (shape) => shape.kind
-      );
+      const kinds = [...THEME_BY_ID[id].backdrop.near, ...THEME_BY_ID[id].backdrop.far].map((shape) => shape.kind);
       expect(kinds).not.toContain('block');
       expect(kinds).not.toContain('speck');
     }

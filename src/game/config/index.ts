@@ -28,25 +28,11 @@ import type {
   UpgradeDef,
   WeaponDef,
 } from '../types';
-import {
-  parseCurses,
-  parseCurseParts,
-  parseEvolutions,
-  parseRareCards,
-  parseUpgrades,
-  parseWeapons,
-} from './combat';
+import { parseCurses, parseCurseParts, parseEvolutions, parseRareCards, parseUpgrades, parseWeapons } from './combat';
 import { parseAffixes, parseEnemies, parseThreatEvents } from './enemy';
 import { parseAchievements, parseCharacters, parseMetaUpgrades, parseUltimates } from './meta';
 
-export {
-  parseCurses,
-  parseCurseParts,
-  parseEvolutions,
-  parseRareCards,
-  parseUpgrades,
-  parseWeapons,
-} from './combat';
+export { parseCurses, parseCurseParts, parseEvolutions, parseRareCards, parseUpgrades, parseWeapons } from './combat';
 export {
   parseAffixes,
   parseBulwark,

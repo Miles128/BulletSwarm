@@ -128,8 +128,7 @@ export default class BootScene extends Phaser.Scene {
       // 需要二次加工（像素化 / 贴纸厚边）的贴图由后处理按自己的最终尺寸回填
       if (!needBuild(base)) BootScene.fitLogicalFrame(scene, key(base), w, h);
     };
-    const points = (list: [number, number][]): Phaser.Geom.Point[] =>
-      list.map(([x, y]) => new Phaser.Geom.Point(x, y));
+    const points = (list: [number, number][]): Phaser.Geom.Point[] => list.map(([x, y]) => new Phaser.Geom.Point(x, y));
     /** 采样二次贝塞尔（SVG 的 Q 指令），返回除起点外的点序列，把曲线转成 Graphics 多边形点 */
     const quad = (
       x0: number,
@@ -144,10 +143,7 @@ export default class BootScene extends Phaser.Scene {
       for (let i = 1; i <= steps; i++) {
         const t = i / steps;
         const mt = 1 - t;
-        out.push([
-          mt * mt * x0 + 2 * mt * t * cx + t * t * x1,
-          mt * mt * y0 + 2 * mt * t * cy + t * t * y1,
-        ]);
+        out.push([mt * mt * x0 + 2 * mt * t * cx + t * t * x1, mt * mt * y0 + 2 * mt * t * cy + t * t * y1]);
       }
       return out;
     };
@@ -171,10 +167,7 @@ export default class BootScene extends Phaser.Scene {
         const b = 3 * mt * mt * t;
         const c = 3 * mt * t * t;
         const d = t * t * t;
-        out.push([
-          a * x0 + b * c1x + c * c2x + d * x1,
-          a * y0 + b * c1y + c * c2y + d * y1,
-        ]);
+        out.push([a * x0 + b * c1x + c * c2x + d * x1, a * y0 + b * c1y + c * c2y + d * y1]);
       }
       return out;
     };
@@ -520,8 +513,16 @@ export default class BootScene extends Phaser.Scene {
     make('bulwark', 48, 48);
 
     // 追击兽：尖耳 + 怒眉 + 大嘴 + 舌头，追得越久跑得越快（造型自 enemy-looks 定稿）
-    const stalkerEarL: [number, number][] = [[9, 17], [8, 2], [19, 12]];
-    const stalkerEarR: [number, number][] = [[31, 17], [32, 2], [21, 12]];
+    const stalkerEarL: [number, number][] = [
+      [9, 17],
+      [8, 2],
+      [19, 12],
+    ];
+    const stalkerEarR: [number, number][] = [
+      [31, 17],
+      [32, 2],
+      [21, 12],
+    ];
     g.fillStyle(p.stalker, 1).fillPoints(points(stalkerEarL), true, true);
     g.lineStyle(2.4, p.outline, 1).strokePoints(points(stalkerEarL), true, true);
     g.fillStyle(p.stalker, 1).fillPoints(points(stalkerEarR), true, true);
@@ -808,12 +809,7 @@ export default class BootScene extends Phaser.Scene {
    * 把 2 倍烘焙的贴图按逻辑尺寸上屏：四边形缩到 1/ss，UV 仍铺满整张贴图。
    * 这样显示尺寸、原点、判定范围都和原来一致，只是采样源多了 ss 倍细节。
    */
-  private static fitLogicalFrame(
-    scene: Phaser.Scene,
-    key: string,
-    logicalWidth: number,
-    logicalHeight: number
-  ): void {
+  private static fitLogicalFrame(scene: Phaser.Scene, key: string, logicalWidth: number, logicalHeight: number): void {
     if (!scene.textures.exists(key)) return;
     const frame = scene.textures.get(key).get();
     frame.setSize(logicalWidth, logicalHeight);
@@ -821,12 +817,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   /** 像素主题：先降采样再最近邻放大，得到硬边像素块，并关闭纹理平滑 */
-  private static pixelate(
-    scene: Phaser.Scene,
-    themeId: ThemeId,
-    base: string,
-    ss: number
-  ): void {
+  private static pixelate(scene: Phaser.Scene, themeId: ThemeId, base: string, ss: number): void {
     const srcKey = `build_${themeId}_${base}`;
     if (!scene.textures.exists(srcKey)) return;
     const src = scene.textures.get(srcKey).getSourceImage() as HTMLCanvasElement;
@@ -855,12 +846,7 @@ export default class BootScene extends Phaser.Scene {
   }
 
   /** 给贴纸主题的贴图补白色厚边 + 撞色偏移投影，模拟手剪贴纸 */
-  private static applyStickerHalo(
-    scene: Phaser.Scene,
-    theme: ThemeDef,
-    base: string,
-    ss: number
-  ): void {
+  private static applyStickerHalo(scene: Phaser.Scene, theme: ThemeDef, base: string, ss: number): void {
     const srcKey = `build_${theme.id}_${base}`;
     if (!scene.textures.exists(srcKey)) return;
     const src = scene.textures.get(srcKey).getSourceImage() as HTMLCanvasElement;

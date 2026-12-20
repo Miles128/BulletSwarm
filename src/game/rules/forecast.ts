@@ -105,8 +105,7 @@ function bossCoinIncome(elapsed: number): number {
   const last = BOSS_TIMES.length - 1;
   let total = 0;
   for (let i = 0; ; i++) {
-    const spawnAt =
-      i <= last ? BOSS_TIMES[i] : BOSS_TIMES[last] + (i - last) * BOSS_ENDLESS_INTERVAL;
+    const spawnAt = i <= last ? BOSS_TIMES[i] : BOSS_TIMES[last] + (i - last) * BOSS_ENDLESS_INTERVAL;
     const killAt = spawnAt + BOSS_KILL_DELAY;
     if (killAt > elapsed) break;
     total += direct + coinPouchValue('boss', killAt);

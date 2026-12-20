@@ -68,8 +68,7 @@ export function applyRareCardEffects(cur: RareEffects, def: RareCardDef): RareEf
     next.executeHealPct = Math.max(next.executeHealPct, e.executeHealPct);
   }
   if (e.shieldMax !== undefined) {
-    next.shieldMax =
-      next.shieldMax === 0 ? e.shieldMax : next.shieldMax + (e.shieldPerStack ?? 0);
+    next.shieldMax = next.shieldMax === 0 ? e.shieldMax : next.shieldMax + (e.shieldPerStack ?? 0);
     next.shieldRechargeMin = e.shieldRechargeMin ?? next.shieldRechargeMin;
     next.shieldRecharge =
       next.shieldRecharge === 0

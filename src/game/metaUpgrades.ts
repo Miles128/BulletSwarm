@@ -89,22 +89,13 @@ export function metaUpgradeText(def: MetaUpgradeDef, lv: number): string {
     case 'loot':
       return merge('宝物掉率', `+${cur}%`, `+${per}%（首领固定掉落不变）`);
     case 'card':
-      return merge(
-        '开局属性卡',
-        `+${Math.round(def.value * lv)} 张`,
-        `+${Math.round(def.value)} 张（卡池满后回血）`
-      );
+      return merge('开局属性卡', `+${Math.round(def.value * lv)} 张`, `+${Math.round(def.value)} 张（卡池满后回血）`);
     case 'revive':
-      return merge(
-        '每局免死',
-        `${Math.round(def.value * lv)} 次`,
-        `+${Math.round(def.value)} 次（回血 35%）`
-      );
+      return merge('每局免死', `${Math.round(def.value * lv)} 次`, `+${Math.round(def.value)} 次（回血 35%）`);
     case 'startCard': {
       const cards = Math.floor(lv / 10);
       const chance = (lv % 10) * 10;
-      const curText =
-        cards > 0 ? `${cards} 张${chance > 0 ? ` + ${chance}%` : ''}` : `${chance}%`;
+      const curText = cards > 0 ? `${cards} 张${chance > 0 ? ` + ${chance}%` : ''}` : `${chance}%`;
       return merge('开局抽卡', curText, '10%（10 级必得 1 张）');
     }
     case 'pick5': {

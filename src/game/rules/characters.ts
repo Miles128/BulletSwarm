@@ -138,10 +138,6 @@ export function characterStats(def: CharacterDef, threatLevel: number): Characte
 }
 
 /** 角色解锁：累计金币与跨局威胁等级双条件同时满足 */
-export function characterUnlocked(
-  def: CharacterDef,
-  lifetimeCoins: number,
-  threatLevel: number
-): boolean {
+export function characterUnlocked(def: CharacterDef, lifetimeCoins: number, threatLevel: number): boolean {
   return lifetimeCoins >= def.unlock && threatLevel >= def.unlockThreat;
 }

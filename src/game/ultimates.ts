@@ -20,12 +20,10 @@ import type { UltimateKindId } from './types';
 export const ULTIMATE_MAX_CD_LEVEL = Math.ceil((ULT_CD_BASE - ULT_CD_FLOOR) / ULT_CD_STEP);
 
 /** 是否已解锁 */
-export const ultimateUnlocked = (meta: MetaProgress, id: string): boolean =>
-  meta.ultimateUnlocks.includes(id);
+export const ultimateUnlocked = (meta: MetaProgress, id: string): boolean => meta.ultimateUnlocks.includes(id);
 
 /** 当前冷却强化等级（未解锁或旧存档缺省为 0） */
-export const ultimateCdLevel = (meta: MetaProgress, id: string): number =>
-  meta.ultimateCdLevels[id] ?? 0;
+export const ultimateCdLevel = (meta: MetaProgress, id: string): number => meta.ultimateCdLevels[id] ?? 0;
 
 /** 下一级冷却强化价格：2500 起，每级 ×1.25，向上取整到 10 金币 */
 export function ultimateCdCost(level: number): number {
