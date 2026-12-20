@@ -153,11 +153,21 @@ export interface EventMark {
   dir?: number;
 }
 
+/** 合围预警参数：缺口位置、方圆混合度与缺口宽度，预警与刷怪共用 */
+export interface PendingSurround {
+  /** 缺口在轮廓周长上的归一化位置（0=正上方，顺时针） */
+  gapT: number;
+  /** 0=方形，1=圆形，中间值为随机混合的圆角形 */
+  roundness: number;
+  gapWidth: number;
+}
+
 /** 事件预警：先显示 2.2 秒提示与落点，再真正刷怪 */
 export interface PendingEvent {
   kind: EventKindId;
   t: number;
   marks: EventMark[];
+  surround?: PendingSurround;
 }
 
 export interface Proj {

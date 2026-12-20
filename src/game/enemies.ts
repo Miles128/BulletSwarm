@@ -97,6 +97,7 @@ import {
   ENEMY_CAP_BASE,
   ENEMY_PROJ_MAX,
   SPECIAL_POISON_GROW_MUL,
+  SURROUND_MARGIN,
   ULT_SLOW_BOSS_RATIO,
 } from './constants';
 import { EVENT_INFO, EVENT_TUNING } from './eventTuning';
@@ -113,6 +114,7 @@ import {
   bossChaseSpeed,
   bossThreatEase,
   eliteEventCount,
+  eventGap,
   eventPool,
   eventScaling,
   firstEventAt,
@@ -122,6 +124,8 @@ import {
   spawnTuning,
   surroundChargerRatio,
   surroundCount,
+  surroundGapWidth,
+  surroundLayout,
   turnToward,
   twinSpawnPoint,
   ultProjectileCount,
@@ -438,7 +442,7 @@ export class EnemySystem {
     this.hasPlayerPos = true;
   }
 
-  /** 周期事件波：首次 60 秒，之后每 30–50 秒随机一次；先预警 2.2 秒再刷怪 */
+  /** 周期事件波：首次 90 秒起（威胁越高越早），间隔随威胁从 80–120 秒压缩到 30–50 秒；先预警 2.2 秒再刷怪 */
   private updateEvents(dt: number): void {
     this.updateThreatWaves(dt);
     const elapsed = this.host.elapsed();
@@ -447,9 +451,9 @@ export class EnemySystem {
     if (this.pendingEvent) {
       this.pendingEvent.t -= dt;
       if (this.pendingEvent.t <= 0) {
-        const { kind, marks } = this.pendingEvent;
+        const { kind, marks, surround } = this.pendingEvent;
         this.pendingEvent = null;
-        this.triggerEvent(kind, marks);
+        this.triggerEvent(kind, marks, surround);
       }
       return;
     }
@@ -462,7 +466,7 @@ export class EnemySystem {
     const specialPool = this.boss ? [] : this.availableSpecialEvents(threat, elapsed);
     const picked = pickEventCandidate(normalPool, specialPool);
     if (!picked) return;
-    this.nextEventAt = elapsed + EVENT_TUNING.gapMin + Math.random() * EVENT_TUNING.gapRange;
+    this.nextEventAt = elapsed + eventGap(threat, Math.random);
 
     if (picked.type === 'special') {
       const def = picked.def;
@@ -483,7 +487,22 @@ export class EnemySystem {
 
     const kind = picked.kind;
     const marks = this.planEventMarks(kind);
-    this.pendingEvent = { kind, t: EVENT_TUNING.warn, marks };
+    // 合围每次随机混合方圆形状并随机缺口位置，预警与刷怪共用同一套参数
+    let surround: PendingEvent['surround'];
+    if (kind === 'surround') {
+      const view = this.scene.cameras.main.worldView;
+      const halfW = view.width * 0.5 + SURROUND_MARGIN;
+      const halfH = view.height * 0.5 + SURROUND_MARGIN;
+      const gapT = Math.random();
+      const roundness = Math.random();
+      const planned = surroundCount(elapsed, threat);
+      surround = {
+        gapT,
+        roundness,
+        gapWidth: surroundGapWidth(planned, halfW, halfH, roundness),
+      };
+    }
+    this.pendingEvent = { kind, t: EVENT_TUNING.warn, marks, surround };
     const info = EVENT_INFO[kind];
     this.host.eventAlert(kind, info.title, info.sub, EVENT_TUNING.warn);
     sfx.play('warning');
@@ -555,7 +574,11 @@ export class EnemySystem {
     return marks;
   }
 
-  private triggerEvent(kind: EventKind, marks: EventMark[]): void {
+  private triggerEvent(
+    kind: EventKind,
+    marks: EventMark[],
+    surround?: PendingEvent['surround']
+  ): void {
     sfx.play('event');
     const p = this.host.playerPos();
     const room = Math.max(0, ENEMY_CAP_BASE - this.enemies.length);
@@ -570,33 +593,26 @@ export class EnemySystem {
       // 空投不占用敌人空位：预警落点直接生成补给掉落
       for (const m of marks) this.host.supplyDrop(m.x, m.y);
     } else if (kind === 'surround') {
-      // 合围：四面等量压上，前期全是疾行者，2 分钟后逐步混入冲锋兽
+      // 合围：沿随机方圆混合轮廓排满一圈，在随机位置留出可突围缺口；前期全是疾行者，2 分钟后逐步混入冲锋兽
       const elapsed = this.host.elapsed();
       const n = Math.min(surroundCount(elapsed, this.host.threatLevel()), room);
       const chargers = Math.round(n * surroundChargerRatio(elapsed));
       const view = this.scene.cameras.main.worldView;
-      const halfW = view.width * 0.5;
-      const halfH = view.height * 0.5;
-      const perSide = Math.max(1, Math.ceil(n / 4));
-      for (let i = 0; i < n; i++) {
-        const s = i % 4;
-        const jitter = (Math.floor(i / 4) / perSide - 0.5) * 1.4;
-        let x = p.x;
-        let y = p.y;
-        if (s === 0) {
-          x += halfW + 80;
-          y += jitter * halfH;
-        } else if (s === 1) {
-          x -= halfW + 80;
-          y += jitter * halfH;
-        } else if (s === 2) {
-          y += halfH + 80;
-          x += jitter * halfW;
-        } else {
-          y -= halfH + 80;
-          x += jitter * halfW;
-        }
-        this.spawnEnemy(i < chargers ? 'charger' : 'runner', false, { x, y }, scale);
+      const layout = surroundLayout(
+        n,
+        chargers,
+        view.width * 0.5 + SURROUND_MARGIN,
+        view.height * 0.5 + SURROUND_MARGIN,
+        surround?.gapT,
+        surround?.roundness
+      );
+      for (const pt of layout.points) {
+        this.spawnEnemy(
+          pt.charger ? 'charger' : 'runner',
+          false,
+          { x: p.x + pt.x, y: p.y + pt.y },
+          scale
+        );
       }
     } else {
       // 多精英：每只独立按威胁等级掷词缀，威胁 0 全员白板，威胁越高带词缀的越多

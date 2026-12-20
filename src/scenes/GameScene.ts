@@ -138,7 +138,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   keyM!: Phaser.Input.Keyboard.Key;
   keyT!: Phaser.Input.Keyboard.Key;
   keyR!: Phaser.Input.Keyboard.Key;
-  /** 触屏移动方向（-1 ~ 1）：左下摇杆 / 点屏拖动的方向与幅度，松手归零 */
+  /** 触屏移动方向（-1 ~ 1）：浮动摇杆的方向与幅度，松手归零 */
   readonly touch = { x: 0, y: 0, until: 0 };
   /** 摇杆原点（屏幕坐标）：手指按下点，拖动相对它换算方向与幅度 */
   readonly touchOrigin = { x: 0, y: 0 };

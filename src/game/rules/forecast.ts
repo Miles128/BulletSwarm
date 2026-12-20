@@ -9,12 +9,12 @@ import {
 } from '../constants';
 import { ENEMY_BY_ID, THREAT_EVENTS } from '../config';
 import { coinPouchValue, dropChanceMul } from '../drops';
-import { EVENT_TUNING } from '../eventTuning';
 import type { EventKindId } from '../types';
 import {
   eliteEventCount,
   eliteInterval,
   enemyCountTable,
+  eventGapAvg,
   eventPool,
   eventScaling,
   firstEventAt,
@@ -92,7 +92,7 @@ function eventCoinPerTrigger(t: number, lv: number): number {
 function coinRateAt(t: number, lv: number): number {
   let rate = regularCoinRate(t, lv);
   if (t >= firstEventAt(lv)) {
-    const avgGap = EVENT_TUNING.gapMin + EVENT_TUNING.gapRange / 2;
+    const avgGap = eventGapAvg(lv);
     rate += eventCoinPerTrigger(t, lv) / avgGap;
   }
   return rate;
@@ -118,7 +118,7 @@ function bossCoinIncome(elapsed: number): number {
  * 预估一局到 elapsed 秒为止累计获得的金币（基础掉落口径，不含连杀 / 诅咒倍率，
  * 假设刷出的怪都能击杀）。包含常规刷怪、精英、3 / 6 / 9 分钟首领与普通周期事件。
  * 威胁等级 lv 会同步作用于刷怪速率、怪种解锁 / 权重与精英 / 事件数量。
- * 标准威胁 0 参考值：1 分钟约 67、3 分钟约 480、5 分钟约 1700、10 分钟约 5.2k。
+ * 标准威胁 0 参考值（事件间隔随威胁 0 放慢后）：1 分钟约 60、3 分钟约 330、5 分钟约 1.3k、10 分钟约 4.2k。
  */
 export function forecastCoins(elapsed: number, threat = 0): number {
   const end = Math.max(0, elapsed);

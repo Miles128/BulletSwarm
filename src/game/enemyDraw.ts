@@ -21,8 +21,10 @@ import {
   BOSS_TERRAIN_WINDUP,
   BOSS_TWIN_WARN,
   BOSS_TWIN_WINDUP,
+  SURROUND_MARGIN,
 } from './constants';
 import { EVENT_INFO } from './eventTuning';
+import { surroundOutline } from './rules';
 import { HAZARD_STYLE } from './tables/hazardStyle';
 import { AFFIX_BY_ID, ENEMY_BY_ID } from './config';
 import type { BossHazard, Enemy, PendingEvent } from './entities';
@@ -574,10 +576,28 @@ function drawEventTelegraph(
   const p = playerPos();
   const color = EVENT_INFO[pendingEvent.kind].color;
   if (pendingEvent.kind === 'surround') {
-    // 合围：整圈收缩提示，四面同时压上
-    const r = Math.max(scaleWidth, scaleHeight) * 0.5 + 70;
-    g.lineStyle(3, color, pulse).strokeCircle(p.x, p.y, r);
-    g.lineStyle(1, color, pulse * 0.6).strokeCircle(p.x, p.y, r - 40);
+    // 合围：按本次随机方圆轮廓画出带缺口的收缩圈，并高亮缺口标出可突围方向
+    const s = pendingEvent.surround;
+    if (s) {
+      const outline = surroundOutline(
+        scaleWidth * 0.5 + SURROUND_MARGIN,
+        scaleHeight * 0.5 + SURROUND_MARGIN,
+        s.roundness,
+        s.gapT,
+        s.gapWidth
+      );
+      if (outline.points.length > 1) {
+        const outer = outline.points.map((q) => ({ x: p.x + q.x, y: p.y + q.y }));
+        const inner = outline.points.map((q) => ({ x: p.x + q.x * 0.95, y: p.y + q.y * 0.95 }));
+        g.lineStyle(3, color, pulse).strokePoints(outer, false, false);
+        g.lineStyle(1, color, pulse * 0.6).strokePoints(inner, false, false);
+        g.fillStyle(color, 0.35 + 0.35 * pulse).fillCircle(
+          p.x + outline.gap.x,
+          p.y + outline.gap.y,
+          7
+        );
+      }
+    }
   } else {
     // 宝箱 / 精英 / 补给：落点脉冲圈，与实际落点一致
     for (const m of pendingEvent.marks) {

@@ -17,6 +17,9 @@ import {
   enemySize,
   enemySpawnStats,
   enemyTable,
+  eventGap,
+  eventGapAvg,
+  eventGapBounds,
   firstEventAt,
   forecastCoins,
   forkTargets,
@@ -46,6 +49,8 @@ import {
   spawnRate,
   spawnTuning,
   surroundCount,
+  surroundLayout,
+  surroundOutline,
   threatScaling,
   trackLevelSum,
   turnToward,
@@ -362,16 +367,14 @@ describe('刷怪规则', () => {
     expect(turnToward(3.0, -3.0, 1)).toBeCloseTo(-3.0);
   });
 
-  it('血量按分钟等比累乘，小怪增速为 Boss 曲线的 0.9 倍', () => {
+  it('血量按分钟等比累乘：底数 1.15', () => {
     const hp = (t: number) => spawnTuning(t).hpScale;
-    const step = hp(60) / hp(0);
-    expect(step).toBeGreaterThan(1);
+    // 开局基础血量倍率固定为 1 倍
+    expect(hp(0)).toBe(1);
+    expect(hp(60)).toBeCloseTo(1.15, 5);
     // 每分钟乘同一个倍率：第 2 / 10 分钟分别是倍率的 2 / 10 次方
-    expect(hp(120) / hp(60)).toBeCloseTo(step, 5);
-    expect(hp(600) / hp(0)).toBeCloseTo(step ** 10, 5);
-    // 小怪每分钟倍率 = Boss 每分钟倍率的 0.9 次方（Boss 血量取整后允许微小误差）
-    expect(step).toBeCloseTo((bossHp(60) / bossHp(0)) ** 0.9, 3);
-    expect(hp(600) / hp(0)).toBeCloseTo((bossHp(600) / bossHp(0)) ** 0.9, 3);
+    expect(hp(120) / hp(60)).toBeCloseTo(1.15, 5);
+    expect(hp(600) / hp(0)).toBeCloseTo(1.15 ** 10, 5);
   });
 
   it('出怪速度按分钟线性增长，没有阶段跳变', () => {
@@ -400,27 +403,26 @@ describe('刷怪规则', () => {
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
   });
 
-  it('开局刷怪速率压到原曲线的 75%，10 分钟回到原速率', () => {
-    expect(spawnRate(0)).toBeCloseTo(0.75 * 0.5, 5);
-    // 补足项按半衰期衰减，10 分钟后不再影响速率
-    expect(spawnRate(600)).toBeCloseTo(2.5, 2);
-    expect(spawnRate(600)).toBeGreaterThan(2.49);
+  it('开局刷怪速率 0.4 只/秒，之后按分钟线性增长，10 分钟 2.4 只/秒', () => {
+    expect(spawnRate(0)).toBeCloseTo(0.4, 6);
+    // 每分钟 +0.2，整条曲线无开局压低项
+    expect(spawnRate(600)).toBeCloseTo(2.4, 6);
+    expect(spawnRate(120)).toBeCloseTo(0.8, 6);
+    expect(spawnRate(0, 0)).toBeCloseTo(0.4, 6);
   });
 
-  it('10 分钟常规刷怪速率约 2.5 只/秒', () => {
-    expect(spawnRate(600)).toBeCloseTo(2.5, 2);
-    // 线性基准：每分钟 +0.2，2 分钟 0.9 只/秒（开局压低项已衰减四分之一）
-    expect(spawnRate(120)).toBeCloseTo(0.9 - 0.5 * 0.25 * 0.25, 6);
+  it('10 分钟常规刷怪速率 2.4 只/秒', () => {
+    expect(spawnRate(600)).toBeCloseTo(2.4, 6);
+    expect(spawnRate(120)).toBeCloseTo(0.8, 6);
   });
 
-  it('威胁与生命同倍率放大整条刷怪曲线（开局与增长一起）', () => {
-    // 开局速率 = 基准 0.5 × 0.75 × 敌人生命倍率（1 + 10%×等级）
-    expect(spawnRate(0)).toBeCloseTo(0.375, 6);
-    expect(spawnRate(0, 1)).toBeCloseTo(0.375 * 1.1, 6);
-    expect(spawnRate(0, 20)).toBeCloseTo(0.375 * 3, 6);
-    // 10 分钟整条曲线同倍率：10 级正好是 0 级的 2 倍
-    expect(spawnRate(600, 10)).toBeCloseTo(spawnRate(600, 0) * 2, 6);
-    expect(spawnRate(600, 20)).toBeCloseTo(spawnRate(600, 0) * 3, 6);
+  it('威胁与生命同倍率放大整条刷怪曲线（开局与增长一起，每级 ×1.1 累乘）', () => {
+    // 开局速率 = 基准 0.4 × 1.1^等级
+    expect(spawnRate(0, 1)).toBeCloseTo(0.4 * 1.1, 6);
+    expect(spawnRate(0, 20)).toBeCloseTo(0.4 * 1.1 ** 20, 6);
+    // 10 分钟整条曲线同倍率
+    expect(spawnRate(600, 10)).toBeCloseTo(spawnRate(600, 0) * 1.1 ** 10, 6);
+    expect(spawnRate(600, 20)).toBeCloseTo(spawnRate(600, 0) * 1.1 ** 20, 6);
   });
 
   it('精英词缀只随威胁等级解锁：0 级必白板，1 级 5%，之后增速递减', () => {
@@ -618,9 +620,11 @@ describe('跨局威胁', () => {
       expect(threatScaling(lv).speed).toBe(1);
       expect(threatScaling(lv).coin).toBe(1);
     }
-    expect(threatScaling(10).hp).toBeCloseTo(2);
-    expect(threatScaling(10).dmg).toBeCloseTo(2);
-    expect(threatScaling(10).spawn).toBeCloseTo(2);
+    // 每级 ×1.1 累乘
+    expect(threatScaling(10).hp).toBeCloseTo(1.1 ** 10, 6);
+    expect(threatScaling(10).dmg).toBeCloseTo(1.1 ** 10, 6);
+    expect(threatScaling(10).spawn).toBeCloseTo(1.1 ** 10, 6);
+    expect(threatScaling(6).hp).toBeCloseTo(threatScaling(5).hp * 1.1, 6);
   });
 
   it('同屏上限基准 500，威胁每级 +4 无硬顶，10 分钟仍受时间曲线限制', () => {
@@ -646,20 +650,169 @@ describe('跨局威胁', () => {
     expect(firstEventAt(100)).toBe(30);
   });
 
-  it('局内升级经验需求每级威胁提高 5%', () => {
-    expect(nextXp(1, 0)).toBe(23);
-    expect(nextXp(1, 4)).toBe(28);
-    expect(nextXp(10, 6)).toBe(Math.round(nextXp(10, 0) * 1.3));
+  it('事件间隔与威胁等级挂钩：威胁 0 为 80–120 秒，每级缩短，10 级起 30–50 秒封顶', () => {
+    expect(eventGapBounds(0)).toEqual({ min: 80, max: 120 });
+    // 负数按 0 处理
+    expect(eventGapBounds(-5)).toEqual({ min: 80, max: 120 });
+    expect(eventGapBounds(1)).toEqual({ min: 75, max: 113 });
+    expect(eventGapBounds(5)).toEqual({ min: 55, max: 85 });
+    expect(eventGapBounds(10)).toEqual({ min: 30, max: 50 });
+    expect(eventGapBounds(100)).toEqual({ min: 30, max: 50 });
+    // 威胁越高，同一次随机下的等待时间越短
+    const delay = (lv: number): number => eventGap(lv, () => 0.5);
+    for (let lv = 1; lv <= 10; lv++) {
+      expect(delay(lv)).toBeLessThan(delay(lv - 1));
+    }
+    expect(eventGapAvg(0)).toBe(100);
+    expect(eventGapAvg(10)).toBe(40);
+    expect(eventGap(0, () => 0)).toBe(80);
+    expect(eventGap(0, () => 0.5)).toBe(100);
+    expect(eventGap(0, () => 1)).toBe(120);
+    // 越界随机值夹回 [0, 1]
+    expect(eventGap(0, () => -1)).toBe(80);
+    expect(eventGap(10, () => 2)).toBe(50);
+  });
+
+  it('升级经验基础需求为 15 + 2.5×等级²，威胁按 1.05^威胁等级 增长', () => {
+    expect(nextXp(1, 0)).toBe(18); // 15 + 2.5 = 17.5 → 18
+    expect(nextXp(2, 0)).toBe(25);
+    expect(nextXp(3, 0)).toBe(38); // 15 + 22.5 = 37.5 → 38
+    expect(nextXp(5, 0)).toBe(78); // 15 + 62.5 = 77.5 → 78
+    expect(nextXp(1, 4)).toBe(Math.round(17.5 * Math.pow(1.05, 4)));
+    expect(nextXp(10, 0)).toBe(265);
+    expect(nextXp(10, 6)).toBe(Math.round(265 * Math.pow(1.05, 6)));
     // 非法 / 负数威胁按 0 级处理
     expect(nextXp(1, -3)).toBe(nextXp(1, 0));
   });
 
-  it('每次升级固定 +5 生命上限并回复等量生命', () => {
-    // 满血升级：上限与当前生命同步 +5，仍然满血
+  it('每次升级生命上限 +5，并回复 5% 最大生命', () => {
+    // 满血升级：上限 +5，回复被新上限截断，仍然满血
     expect(levelUpVitals(120, 120)).toEqual({ maxHp: 125, hp: 125 });
-    // 残血升级：同样回复 5 点，不会超过新上限
-    expect(levelUpVitals(120, 50)).toEqual({ maxHp: 125, hp: 55 });
+    // 残血升级：回复新上限的 5%（125 × 5% = 6.25 → 6）
+    expect(levelUpVitals(120, 50)).toEqual({ maxHp: 125, hp: 56 });
     expect(levelUpVitals(120, 124)).toEqual({ maxHp: 125, hp: 125 });
+    // 高生命上限：205 × 5% = 10.25 → 10
+    expect(levelUpVitals(200, 100)).toEqual({ maxHp: 205, hp: 110 });
+  });
+});
+
+describe('合围方圆混合布点', () => {
+  const hw = 720;
+  const hh = 440;
+  const R = Math.hypot(hw, hh);
+  const squarePer = 4 * (hw + hh);
+  const squareOffset = (x: number, y: number): number => {
+    const tol = 1e-4;
+    if (Math.abs(y + hh) < tol && x >= 0) return x;
+    if (Math.abs(x - hw) < tol) return hw + (y + hh);
+    if (Math.abs(y - hh) < tol) return hw + 2 * hh + (hw - x);
+    if (Math.abs(x + hw) < tol) return 3 * hw + 2 * hh + (hh - y);
+    return squarePer + x;
+  };
+
+  it('roundness=1 为圆形包围圈，roundness=0 为贴边方形', () => {
+    const circle = surroundLayout(40, 0, hw, hh, 0.1, 1);
+    for (const p of circle.points) {
+      expect(Math.hypot(p.x, p.y)).toBeCloseTo(R, 4);
+    }
+    const square = surroundLayout(40, 0, hw, hh, 0.1, 0);
+    const tol = 1e-4;
+    for (const p of square.points) {
+      const onEdge =
+        Math.abs(Math.abs(p.x) - hw) < tol || Math.abs(Math.abs(p.y) - hh) < tol;
+      expect(onEdge).toBe(true);
+      expect(Math.abs(p.x)).toBeLessThanOrEqual(hw + tol);
+      expect(Math.abs(p.y)).toBeLessThanOrEqual(hh + tol);
+    }
+  });
+
+  it('随机混合形状介于方圆之间，越接近圆形轮廓越外扩', () => {
+    const mixed = surroundLayout(40, 0, hw, hh, 0.1, 0.5);
+    const radii = mixed.points.map((p) => Math.hypot(p.x, p.y));
+    expect(Math.min(...radii)).toBeGreaterThan(hh + 100);
+    expect(Math.max(...radii)).toBeLessThanOrEqual(R + 1e-6);
+    const nearSquare = surroundLayout(40, 0, hw, hh, 0.1, 0.2);
+    const nearCircle = surroundLayout(40, 0, hw, hh, 0.1, 0.8);
+    // 同一缺口位置下，混合度越高周长越大，缺口与间距同步外扩
+    expect(nearCircle.gapWidth).toBeGreaterThanOrEqual(nearSquare.gapWidth);
+  });
+
+  it('缺口位置随 gapT 落在轮廓的上右下左四向中点', () => {
+    for (const k of [0, 0.5, 1]) {
+      const top = surroundLayout(40, 0, hw, hh, 0, k);
+      expect(top.gap.y).toBeCloseTo(-(hh + (R - hh) * k), 4);
+      expect(Math.abs(top.gap.x)).toBeLessThan(1e-4);
+      const right = surroundLayout(40, 0, hw, hh, 0.25, k);
+      expect(right.gap.x).toBeCloseTo(hw + (R - hw) * k, 4);
+      expect(Math.abs(right.gap.y)).toBeLessThan(1e-4);
+      const bottom = surroundLayout(40, 0, hw, hh, 0.5, k);
+      expect(bottom.gap.y).toBeCloseTo(hh + (R - hh) * k, 4);
+      expect(Math.abs(bottom.gap.x)).toBeLessThan(1e-4);
+      const left = surroundLayout(40, 0, hw, hh, 0.75, k);
+      expect(left.gap.x).toBeCloseTo(-(hw + (R - hw) * k), 4);
+      expect(Math.abs(left.gap.y)).toBeLessThan(1e-4);
+    }
+  });
+
+  it('敌人沿完整轮廓均匀排布并避开缺口，缺口宽度随人数缩放', () => {
+    const gapT = 0.72;
+    const roundness = 0.35;
+    const layout = surroundLayout(40, 16, hw, hh, gapT, roundness);
+    expect(layout.points).toHaveLength(40);
+    expect(layout.gapWidth).toBeGreaterThanOrEqual(110);
+    expect(layout.gapWidth).toBeLessThanOrEqual(260);
+    // 四个方向都有敌人，形成完整包围
+    expect(layout.points.some((p) => p.y < -hh)).toBe(true);
+    expect(layout.points.some((p) => p.y > hh)).toBe(true);
+    expect(layout.points.some((p) => p.x < -hw)).toBe(true);
+    expect(layout.points.some((p) => p.x > hw)).toBe(true);
+    // 纯方形：按周长检查缺口内没有敌人
+    const square = surroundLayout(40, 16, hw, hh, gapT, 0);
+    const gapCenter = gapT * squarePer;
+    for (const p of square.points) {
+      const d = Math.abs(squareOffset(p.x, p.y) - gapCenter);
+      const wrap = Math.min(d, squarePer - d);
+      expect(wrap).toBeGreaterThanOrEqual(square.gapWidth / 2 - 1);
+    }
+    // 纯圆形：按角度弧长检查缺口内没有敌人
+    const circle = surroundLayout(40, 16, hw, hh, gapT, 1);
+    const circlePer = Math.PI * 2 * R;
+    for (const p of circle.points) {
+      const theta = Math.atan2(p.y, p.x);
+      const t = ((((theta + Math.PI / 2) / (Math.PI * 2)) % 1) + 1) % 1;
+      const d = Math.abs(t - gapT) * circlePer;
+      const wrap = Math.min(d, circlePer - d);
+      expect(wrap).toBeGreaterThanOrEqual(circle.gapWidth / 2 - 0.5);
+    }
+    const sparse = surroundLayout(20, 0, hw, hh, gapT, roundness);
+    expect(sparse.gapWidth).toBeGreaterThan(layout.gapWidth);
+  });
+
+  it('预警轮廓与刷怪形状一致且缺口方向一致', () => {
+    const outline = surroundOutline(hw, hh, 1, 0, 200);
+    expect(outline.gap.x).toBeCloseTo(0, 4);
+    expect(outline.gap.y).toBeCloseTo(-R, 4);
+    expect(outline.points.length).toBeGreaterThan(10);
+    for (const p of outline.points) {
+      expect(Math.hypot(p.x, p.y)).toBeCloseTo(R, 4);
+    }
+  });
+
+  it('冲锋兽按人数均匀混入，不集中在单侧', () => {
+    const layout = surroundLayout(40, 16, hw, hh, 0.2, 0.5);
+    const chargers = layout.points.filter((p) => p.charger);
+    expect(chargers).toHaveLength(16);
+    const left = chargers.filter((p) => p.x < 0).length;
+    const right = chargers.filter((p) => p.x > 0).length;
+    expect(left).toBeGreaterThan(0);
+    expect(right).toBeGreaterThan(0);
+  });
+
+  it('只有 1 只敌人时放在缺口对面且不报错', () => {
+    const layout = surroundLayout(1, 0, hw, hh, 0, 0);
+    expect(layout.points).toHaveLength(1);
+    expect(layout.points[0].x).toBeCloseTo(0, 4);
+    expect(layout.points[0].y).toBeCloseTo(hh, 4);
   });
 });
 
@@ -1116,12 +1269,12 @@ describe('Boss 后期技能几何', () => {
 });
 
 describe('金币复活价格', () => {
-  it('按该时间点预估累计金币的 30% 计费，再乘复活次数增长并取整到 10', () => {
+  it('按该时间点预估累计金币的 25% 计费，再乘复活次数增长并取整到 10', () => {
     expect(reviveCost(0, 0)).toBe(10);
     const expected = forecastCoins(300, 0);
     expect(expected).toBeGreaterThan(1000);
-    expect(reviveCost(300, 0)).toBe(Math.ceil((expected * 0.3) / 10) * 10);
-    expect(reviveCost(300, 1)).toBe(Math.ceil((expected * 0.3 * 1.8) / 10) * 10);
+    expect(reviveCost(300, 0)).toBe(Math.ceil((expected * 0.25) / 10) * 10);
+    expect(reviveCost(300, 1)).toBe(Math.ceil((expected * 0.25 * 1.8) / 10) * 10);
   });
 
   it('预估金币与复活费用随威胁等级提高', () => {

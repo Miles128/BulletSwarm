@@ -1,25 +1,24 @@
 
 
-import { CURSE_REGEN_INTERVAL, ELITE_AFFIX_CAP, ELITE_AFFIX_FIRST, LEVEL_UP_HP_GAIN, REROLL_COST, REROLL_MAX, REROLL_STEP, REROLL_STEP_LEVELS, REVIVE_COST_GROWTH, REVIVE_COST_RATIO, THREAT_COIN, THREAT_DMG, THREAT_HP, THREAT_MIN_SECONDS, THREAT_POINTS_PER_RUN, THREAT_RUNS_BASE, THREAT_RUNS_STEP, THREAT_SPEED, THREAT_XP_COST, THREAT_XP_PER_POINT, ULT_CD_BASE, ULT_CD_FLOOR, ULT_CD_STEP, ULT_SANCTUARY_REGEN_RATIO, ULT_SMITE_GROWTH_PER_MIN, XP_COST_COEF, XP_COST_OFFSET, XP_COST_POW } from '../constants';
+import { CURSE_REGEN_INTERVAL, ELITE_AFFIX_CAP, ELITE_AFFIX_FIRST, LEVEL_UP_HEAL_RATIO, LEVEL_UP_HP_GAIN, REROLL_COST, REROLL_MAX, REROLL_STEP, REROLL_STEP_LEVELS, REVIVE_COST_GROWTH, REVIVE_COST_RATIO, THREAT_COIN, THREAT_DMG, THREAT_HP, THREAT_MIN_SECONDS, THREAT_POINTS_PER_RUN, THREAT_RUNS_BASE, THREAT_RUNS_STEP, THREAT_SPEED, THREAT_XP_COST, THREAT_XP_PER_POINT, ULT_CD_BASE, ULT_CD_FLOOR, ULT_CD_STEP, ULT_SANCTUARY_REGEN_RATIO, ULT_SMITE_GROWTH_PER_MIN, XP_COST_COEF, XP_COST_OFFSET, XP_COST_POW } from '../constants';
 import { forecastCoins } from './forecast';
 
 
 /**
- * 从当前等级升到下一级所需经验：a·L^p + c，20 级前后同一条公式。
- * 需求按等级平方增长（每级增量随等级线性递增），用来抵消中后期刷怪量上涨带来的经验膨胀，
- * 把升级节奏压成「开局每分钟约 3 级、第 9 分钟约 1~1.5 级」的递减曲线。
- * 跨局威胁每级再乘 1 + 5%：威胁带来的刷怪加成不会让局内升级变快。
+ * 从当前等级升到下一级所需经验：a·L^p + c（基础 = 15 + 2.5 × L²），
+ * 跨局威胁等级再按 1.05^威胁等级 累乘增长。
  */
 export function nextXp(level: number, threat = 0): number {
   const base = XP_COST_OFFSET + XP_COST_COEF * Math.pow(Math.max(1, level), XP_COST_POW);
   const lv = Math.max(0, Math.floor(threat));
-  return Math.round(base * (1 + lv * THREAT_XP_COST));
+  return Math.round(base * Math.pow(1 + THREAT_XP_COST, lv));
 }
 
-/** 局内升级的固定生命成长：上限 +LEVEL_UP_HP_GAIN，并回复等量生命（不超过新上限） */
+/** 局内升级的生命成长：上限 +LEVEL_UP_HP_GAIN，并回复最大生命的 LEVEL_UP_HEAL_RATIO */
 export function levelUpVitals(maxHp: number, hp: number): { maxHp: number; hp: number } {
   const nextMax = maxHp + LEVEL_UP_HP_GAIN;
-  return { maxHp: nextMax, hp: Math.min(nextMax, hp + LEVEL_UP_HP_GAIN) };
+  const heal = Math.max(1, Math.round(nextMax * LEVEL_UP_HEAL_RATIO));
+  return { maxHp: nextMax, hp: Math.min(nextMax, hp + heal) };
 }
 
 /** 从当前等级升到下一级所需的局数：2、2.5、3…逐级递增，8→9 级为 6 局 */
@@ -28,13 +27,13 @@ export const threatRunsToNext = (level: number): number =>
 
 /**
  * 从当前等级升到下一级所需的威胁点数。
- * 门槛 = 局数 × 10 × 本级刷怪倍率：威胁越高单局经验越多（整条刷怪曲线同倍率放大），
+ * 门槛 = 局数 × 10 × 本级刷怪倍率（1.1^等级）：威胁越高单局经验越多（整条刷怪曲线同倍率放大），
  * 这里同步抬高门槛，让实际游玩局数仍然等于设计局数（2 局首级、6 局 8→9），而不是被刷怪加成提前。
  */
 export const threatPointsToNext = (level: number): number => {
   const lv = Math.max(0, Math.floor(level));
   return Math.round(
-    threatRunsToNext(lv) * THREAT_POINTS_PER_RUN * (1 + THREAT_HP * lv)
+    threatRunsToNext(lv) * THREAT_POINTS_PER_RUN * Math.pow(1 + THREAT_HP, lv)
   );
 };
 
@@ -88,7 +87,7 @@ export function startCardDraws(level: number, roll: number): number {
 }
 
 /**
- * 金币复活价格：按该时间点预估累计金币的 30% 计费（预估随威胁等级成长），
+ * 金币复活价格：按该时间点预估累计金币的 25% 计费（预估随威胁等级成长），
  * 每次复活再乘 1.8，最后向上取整到 10 金币，方便玩家快速读数。
  */
 export function reviveCost(elapsed: number, used: number, threat = 0): number {
@@ -171,15 +170,15 @@ export interface ThreatScaling {
   spawn: number;
 }
 
-/** 威胁等级对应的敌人强化：加生命、伤害与刷怪，不提速、不加金币，等级无上限 */
+/** 威胁等级对应的敌人强化：每级生命 / 伤害 / 刷怪 ×1.1 累乘，不提速、不加金币，等级无上限 */
 export function threatScaling(level: number): ThreatScaling {
   const lv = Math.max(0, Math.floor(level));
   return {
-    hp: 1 + lv * THREAT_HP,
+    hp: Math.pow(1 + THREAT_HP, lv),
     speed: 1 + lv * THREAT_SPEED,
-    dmg: 1 + lv * THREAT_DMG,
+    dmg: Math.pow(1 + THREAT_DMG, lv),
     coin: 1 + lv * THREAT_COIN,
-    spawn: 1 + lv * THREAT_HP,
+    spawn: Math.pow(1 + THREAT_HP, lv),
   };
 }
 

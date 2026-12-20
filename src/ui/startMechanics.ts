@@ -1,5 +1,5 @@
 import { ENEMIES, THREAT_EVENTS, WEAPONS } from '../game/config';
-import { spawnRate, spawnTuning, threatScaling } from '../game/rules';
+import { eventGapBounds, spawnRate, spawnTuning, threatScaling } from '../game/rules';
 import {
   BOSS_EVENT_RESUME_GAP,
   BOSS_TIMES,
@@ -21,6 +21,8 @@ import {
   EVENT_SUPPLY_AT,
   GEM_BONUS,
   HIGH_THREAT_RAMP_SECONDS,
+  LEVEL_UP_HEAL_RATIO,
+  LEVEL_UP_HP_GAIN,
   REROLL_COST,
   REROLL_MAX,
   REROLL_STEP,
@@ -30,8 +32,7 @@ import {
   REVIVE_HEAL,
   REVIVE_IFRAME,
   REVIVE_MAX,
-  SPAWN_EARLY_HALF_LIFE,
-  SPAWN_EARLY_SCALE,
+  SPAWN_LINEAR_PER_MIN,
   TERRAIN_THREAT_COUNT,
   TERRAIN_THREAT_DMG,
   TERRAIN_THREAT_DMG_MAX,
@@ -39,11 +40,11 @@ import {
   THREAT_DROP_RATE,
   THREAT_MIN_SECONDS,
   THREAT_SPAWN_CAP,
+  THREAT_XP_COST,
   THREAT_XP_PER_POINT,
 } from '../game/constants';
 import { BOSS_DROPS } from '../game/drops';
 import type { PickupKind } from '../game/drops';
-import { EVENT_TUNING } from '../game/eventTuning';
 import { WALLET_CARRY_RATE } from '../game/meta';
 import {
   CHEST_CARD_WEIGHTS,
@@ -132,8 +133,9 @@ export function mechanicSections(threat: number): DocSection[] {
   const ts = threatScaling(threat);
   const tracks = WEAPONS[0]?.tracks.length ?? 3;
   const levelsPerTrack = WEAPONS[0]?.tracks[0]?.levels.length ?? 4;
-  const gapMin = EVENT_TUNING.gapMin;
-  const gapMax = gapMin + EVENT_TUNING.gapRange;
+  const gap = eventGapBounds(threat);
+  const gapMin = Math.round(gap.min);
+  const gapMax = Math.round(gap.max);
   return [
     {
       id: 'basic',
@@ -145,11 +147,11 @@ export function mechanicSections(threat: number): DocSection[] {
       body: rows(
         row(
           '操作',
-          'WASD / 方向键移动，空格或 Shift 冲刺，R 大招；触屏拖左下摇杆移动，也可按住屏幕拖动（拖得越远走得越快）或轻点补一小步。升级面板内 R 重抽，T 换肤，M 静音，Esc 暂停。'
+          'WASD / 方向键移动，空格或 Shift 冲刺，R 大招；触屏在空白处按下即出现摇杆，拖动移动（拖得越远走得越快），松手隐藏，轻点补一小步。升级面板内 R 重抽，T 换肤，M 静音，Esc 暂停。'
         ),
         row(
           '升级',
-          `升级时从 ${OPTION_COUNT} 张卡中选一张（局外「多选」有概率变 ${OPTION_COUNT + 1} 选一）；武器卡每条 ${levelsPerTrack} 级，属性卡提升伤害、攻速、射程、暴击、生命等。`
+          `升级时从 ${OPTION_COUNT} 张卡中选一张（局外「多选」有概率变 ${OPTION_COUNT + 1} 选一）；武器卡每条 ${levelsPerTrack} 级，属性卡提升伤害、攻速、射程、暴击、生命等。每次升级生命上限 +${LEVEL_UP_HP_GAIN} 并回复 ${Math.round(LEVEL_UP_HEAL_RATIO * 100)}% 最大生命。`
         ),
         row(
           '连杀',
@@ -189,14 +191,14 @@ export function mechanicSections(threat: number): DocSection[] {
       title: '威胁',
       count: `当前 Lv.${threat}`,
       body: rows(
-        row('敌人强化', `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；刷怪速率整条曲线与生命同倍率放大。`),
+        row('敌人强化', `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；每级按 ×1.1 累乘，刷怪速率整条曲线与生命同倍率放大。`),
         row(
           '同屏上限',
           `开局 ${spawnTuning(0, 0).cap} 只，随局内时间平滑抬高；跨局威胁每级把硬顶再 +${THREAT_SPAWN_CAP}（基准 ${ENEMY_CAP_BASE}），两者取较小值。`
         ),
         row(
           '刷怪节奏',
-          `开局约 ${spawnRate(0).toFixed(2)} 只/秒（原曲线的 ${Math.round(SPAWN_EARLY_SCALE * 100)}%），按 ${SPAWN_EARLY_HALF_LIFE} 秒半衰期衰减回线性曲线，10 分钟约 ${spawnRate(600).toFixed(1)} 只/秒；当前威胁开局约 ${spawnRate(0, threat).toFixed(2)} 只/秒。`
+          `开局 ${spawnRate(0).toFixed(2)} 只/秒，每分钟 +${SPAWN_LINEAR_PER_MIN} 只，10 分钟约 ${spawnRate(600).toFixed(1)} 只/秒；当前威胁开局约 ${spawnRate(0, threat).toFixed(2)} 只/秒。`
         ),
         row(
           '刷怪预算',
@@ -212,7 +214,7 @@ export function mechanicSections(threat: number): DocSection[] {
             HIGH_THREAT_RAMP_SECONDS
           )} 分钟内出场权重按时间从 0 线性放开。`
         ),
-        row('金币', '威胁不加金币与经验。'),
+        row('金币与经验', `威胁不加金币收益；局内升级所需经验每级 ×${(1 + THREAT_XP_COST).toFixed(2)}（累乘）。`),
         row(
           '宝物掉落',
           `非首领怪物的非金币掉落每级 ×${(1 - THREAT_DROP_RATE).toFixed(2)} 累乘下降；首领固定掉落不受影响。`
@@ -229,8 +231,8 @@ export function mechanicSections(threat: number): DocSection[] {
       id: 'event',
       group: '机制',
       title: '事件池',
-      count: `每 ${gapMin}–${gapMax} 秒一次 · ${THREAT_EVENTS.length} 种地形事件`,
-      note: '普通与地形事件共用一个池，全部等概率；地形事件触发后进入各自冷却，冷却期内该条目不会被再次抽到。',
+      count: `每 ${gapMin}–${gapMax} 秒一次（随威胁加快） · ${THREAT_EVENTS.length} 种地形事件`,
+      note: `普通与地形事件共用一个池，全部等概率；地形事件触发后进入各自冷却，冷却期内该条目不会被再次抽到。事件间隔随威胁等级缩短：当前威胁 ${threat} 级为 ${gapMin}–${gapMax} 秒。`,
       body: rows(
         row('普通事件', `合围、宝箱虫、多精英开局即可出现；空投补给在 ${mins(EVENT_SUPPLY_AT)} 分钟后加入。`),
         row('地形事件', `共 ${THREAT_EVENTS.length} 种，按跨局威胁等级逐个解锁；具体形态与预警见下方「地形事件」。`),

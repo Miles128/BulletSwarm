@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>怪物血量成长 vs 数量成长（威胁 0/5/10）</title>
+<style>
+  :root {
+    --bg: #0f141b; --panel: #161d27; --grid: #253141; --axis: #5a6b80;
+    --text: #e8eef5; --sub: #93a3b8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 44px; }
+  h1 { margin: 0 0 6px; font-size: 24px; letter-spacing: 0.02em; }
+  .lead { margin: 0 0 18px; color: var(--sub); font-size: 13px; line-height: 1.7; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid #223041; border-radius: 12px; padding: 14px 10px 4px; }
+  .card h2 { margin: 0 12px 2px; font-size: 16px; }
+  .card p { margin: 0 12px 2px; color: var(--sub); font-size: 12px; line-height: 1.55; }
+  svg { display: block; width: 100%; height: auto; }
+  .formula-list { display: grid; gap: 10px; padding: 10px 12px 12px; }
+  .formula-row {
+    background: #121a23; border: 1px solid #223041; border-radius: 8px;
+    padding: 8px 12px; font-size: 12.5px; line-height: 1.7; color: var(--sub);
+  }
+  .formula-row b { display: block; color: var(--text); font-size: 12.5px; }
+  .formula-row code {
+    color: #ffd7d2; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+  }
+  .note {
+    margin-top: 18px; padding: 14px 18px; background: var(--panel);
+    border: 1px solid #223041; border-radius: 12px; font-size: 13px; line-height: 1.8; color: var(--sub);
+  }
+  .note b { color: var(--text); }
+  .note code {
+    color: #ffd7d2; background: #2a1719; padding: 1px 5px; border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid #223041; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--sub); font-weight: 600; }
+  .t0 { color: #58a6ff; }
+  .t5 { color: #ffa657; }
+  .t10 { color: #ff7b72; }
+  details { margin-top: 12px; }
+  summary { cursor: pointer; color: var(--text); font-size: 13px; font-weight: 600; }
+</style>
+</head>
+<body>
+<main>
+  <h1>怪物血量成长 vs 数量成长（威胁 0 / 5 / 10 对比）</h1>
+  <p class="lead">数据口径：src/game/rules/spawn.ts · progression.ts · boss.ts · constants.ts · 局内时间 t 单位为分钟 · 威胁每级生命 / 伤害 / 刷怪速率 ×1.1 累乘、同屏上限 +4</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>① 小怪血量倍率（相对基础 hp）</h2>
+      <p>hpScale = 1.15^t × 1.1^威胁 · 开局 1 倍 · 每分钟 ×1.15</p>
+      <div id="c-hp"></div>
+    </section>
+    <section class="card">
+      <h2>② 常规刷怪速率（只/秒）</h2>
+      <p>spawnRate = (0.4 + 0.2t) × 1.1^威胁 · 线性增长</p>
+      <div id="c-rate"></div>
+    </section>
+    <section class="card">
+      <h2>③ 同屏敌人上限（只）</h2>
+      <p>cap = min(500 + 4×威胁, 70 + 36t) · 威胁只抬高封顶，不改变前期爬升</p>
+      <div id="c-cap"></div>
+    </section>
+    <section class="card">
+      <h2>④ 累计刷怪量（只）</h2>
+      <p>积分：(24t + 6t²) × 1.1^威胁 · 随时间二次增长</p>
+      <div id="c-cum"></div>
+    </section>
+    <section class="card">
+      <h2>⑤ 首领血量（Boss）</h2>
+      <p>bossHp = round(10000 × 1.2^t × 1.1^威胁 × 降压系数) · 降压：威胁 0 为 ×0.75，威胁 3 起为 ×1</p>
+      <div id="c-boss"></div>
+    </section>
+    <section class="card">
+      <h2>公式速查</h2>
+      <p>小怪与 Boss 均以 t 为分钟；威胁为跨局等级</p>
+      <div class="formula-list">
+        <div class="formula-row"><b>小怪血量倍率</b><code>1.15^t × 1.1^威胁</code></div>
+        <div class="formula-row"><b>首领血量</b><code>round(10000 × 1.2^t × 1.1^威胁 × 降压系数)</code><br>降压系数 = 0.75 + 0.25 × min(威胁, 3) / 3</div>
+        <div class="formula-row"><b>常规刷怪速率</b><code>(0.4 + 0.2t) × 1.1^威胁</code> 只/秒</div>
+        <div class="formula-row"><b>同屏上限</b><code>min(500 + 4×威胁, 70 + 36t)</code></div>
+        <div class="formula-row"><b>累计刷怪量</b><code>(24t + 6t²) × 1.1^威胁</code></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="note">
+    <b>怪物成长说明</b><br>
+    小怪血量每分钟按 <code>1.15</code> 等比累乘，威胁每级再按 <code>1.1</code> 累乘；
+    Boss 基础血量 10000，每分钟按 <code>1.2</code> 等比累乘，同样吃威胁的 <code>1.1^等级</code>，
+    并受低威胁降压系数修正（威胁 0 为 0.75，威胁 3 起恢复 1）。
+    实际刷怪间隔还会乘呼吸波（0.55~1.8 倍正弦叠加）。
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>小怪血量倍率（0/5/10）</th>
+          <th>首领血量（0/5/10）</th>
+          <th>刷怪速率（只/秒）</th>
+          <th>累计刷怪</th>
+          <th>同屏上限</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <details>
+      <summary>其他规则</summary>
+      精英与事件怪数量另计；Boss 血量的 hpMul 已含威胁与诅咒加成；实际首领生成时先取整再乘降压系数。
+    </details>
+  </div>
+</main>
+
+<script>
+const SUB = '#93a3b8', GRID = '#253141', AXIS = '#5a6b80', TEXT = '#e8eef5';
+const THREATS = [
+  { lv: 0, color: '#58a6ff', width: 3 },
+  { lv: 5, color: '#ffa657', width: 2.4 },
+  { lv: 10, color: '#ff7b72', width: 2.4 },
+];
+// 公式与 src/game/rules/spawn.ts / progression.ts / boss.ts 保持一致，t 为分钟
+const thrMul = (lv) => Math.pow(1.1, lv);
+const HP = (t, lv) => Math.pow(1.15, t) * thrMul(lv);
+const RATE = (t, lv) => (0.4 + 0.2 * t) * thrMul(lv);
+const CUM = (t, lv) => (24 * t + 6 * t * t) * thrMul(lv);
+const CAP = (t, lv) => Math.min(500 + 4 * lv, Math.round(70 + 36 * t));
+const BOSS_EASE = (lv) => 0.75 + (0.25 * Math.min(Math.max(0, lv), 3)) / 3;
+const BOSS = (t, lv) => Math.round(Math.round(10000 * Math.pow(1.2, t) * thrMul(lv)) * BOSS_EASE(lv));
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function el(name, attrs, text) {
+  const n = document.createElementNS(SVG_NS, name);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text !== undefined) n.textContent = text;
+  return n;
+}
+
+function chart(mount, { xMax, yMax, xTicks, yTicks, xStep = 0.05, yFmt = (v) => v }) {
+  const W = 590, H = 360, m = { l: 60, r: 20, t: 30, b: 38 };
+  const x0 = m.l, x1 = W - m.r, y0 = H - m.b, y1 = m.t;
+  const px = (t) => x0 + ((x1 - x0) * t) / xMax;
+  const py = (v) => y0 - ((y0 - y1) * v) / yMax;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+  for (const v of yTicks) {
+    svg.append(el('line', { x1: x0, x2: x1, y1: py(v), y2: py(v), stroke: GRID }));
+    svg.append(el('text', { x: x0 - 8, y: py(v) + 4, fill: SUB, 'font-size': 11, 'text-anchor': 'end' }, yFmt(v)));
+  }
+  for (const t of xTicks) {
+    svg.append(el('line', { x1: px(t), x2: px(t), y1: py(0), y2: py(yMax), stroke: GRID, 'stroke-dasharray': '2 4', opacity: 0.6 }));
+    svg.append(el('text', { x: px(t), y: py(0) + 18, fill: SUB, 'font-size': 11, 'text-anchor': 'middle' }, t));
+  }
+  svg.append(el('line', { x1: x0, x2: x1, y1: py(0), y2: py(0), stroke: AXIS, 'stroke-width': 1.5 }));
+  svg.append(el('line', { x1: x0, x2: x0, y1: py(0), y2: py(yMax), stroke: AXIS, 'stroke-width': 1.5 }));
+  svg.append(el('text', { x: x1, y: py(0) + 33, fill: SUB, 'font-size': 11, 'text-anchor': 'end' }, '局内时间（分钟）'));
+  // 统一图例
+  let lx = x1 - 184;
+  for (const th of THREATS) {
+    svg.append(el('line', { x1: lx, x2: lx + 18, y1: 10, y2: 10, stroke: th.color, 'stroke-width': 3 }));
+    svg.append(el('text', { x: lx + 23, y: 14, fill: TEXT, 'font-size': 11.5 }, `威胁 ${th.lv}`));
+    lx += 62;
+  }
+  const addSeries = (fn, th, pts = []) => {
+    let d = '';
+    for (let t = 0; t <= xMax + 1e-9; t += xStep) {
+      d += `${d ? 'L' : 'M'}${px(t).toFixed(1)},${py(fn(t, th.lv)).toFixed(1)}`;
+    }
+    svg.append(el('path', { d, fill: 'none', stroke: th.color, 'stroke-width': th.width }));
+    for (const t of pts) {
+      svg.append(el('circle', { cx: px(t), cy: py(fn(t, th.lv)), r: 3.6, fill: th.color, stroke: '#161d27', 'stroke-width': 2 }));
+    }
+  };
+  const addEnd = (fn, th, t, dy, fmt) => {
+    const v = fn(t, th.lv);
+    svg.append(el('text', { x: px(t) - 8, y: py(v) + dy, fill: th.color, 'font-size': 11.5, 'font-weight': 700, 'text-anchor': 'end' }, fmt(v)));
+  };
+  mount.append(svg);
+  return { svg, px, py, addSeries, addEnd };
+}
+
+// ① 小怪血量
+{
+  const c = chart(document.getElementById('c-hp'), {
+    xMax: 12, yMax: 16, xTicks: [0, 2, 4, 6, 8, 10, 12],
+    yTicks: [0, 2, 4, 6, 8, 10, 12, 14, 16],
+  });
+  for (const th of THREATS) {
+    c.addSeries(HP, th, [0, 5, 10, 12]);
+    c.addEnd(HP, th, 12, th.lv === 0 ? 17 : -9, (v) => `${v.toFixed(1)}×`);
+  }
+  c.svg.append(el('text', { x: c.px(0.45), y: c.py(15.1), fill: SUB, 'font-size': 11.5 }, '10 分钟：威胁 0 → 4.05× · 威胁 5 → 6.52× · 威胁 10 → 10.49×'));
+}
+
+// ② 刷怪速率
+{
+  const c = chart(document.getElementById('c-rate'), {
+    xMax: 12, yMax: 8, xTicks: [0, 2, 4, 6, 8, 10, 12],
+    yTicks: [0, 1, 2, 3, 4, 5, 6, 7, 8],
+  });
+  for (const th of THREATS) {
+    c.addSeries(RATE, th, [0, 5, 10, 12]);
+    c.addEnd(RATE, th, 12, th.lv === 0 ? 17 : -9, (v) => v.toFixed(1));
+  }
+  c.svg.append(el('text', { x: c.px(0.45), y: c.py(7.6), fill: SUB, 'font-size': 11.5 }, '10 分钟：威胁 0 → 2.40 · 威胁 5 → 3.87 · 威胁 10 → 6.22'));
+}
+
+// ③ 同屏上限
+{
+  const c = chart(document.getElementById('c-cap'), {
+    xMax: 20, yMax: 720, xTicks: [0, 5, 10, 15, 20],
+    yTicks: [0, 100, 200, 300, 400, 500, 600, 700],
+  });
+  for (const th of THREATS) c.addSeries(CAP, th, [0, 5, 10, 12, 20]);
+  const bx = c.px(12.4), by = c.py(430);
+  const box = el('g', {});
+  box.append(el('rect', { x: bx, y: by, width: 156, height: 96, rx: 8, fill: '#141c26', stroke: '#2a384a' }));
+  box.append(el('text', { x: bx + 12, y: by + 21, fill: TEXT, 'font-size': 11.5, 'font-weight': 700 }, '平台期上限'));
+  [0, 5, 10].forEach((lv, i) => {
+    const y = by + 40 + i * 17;
+    const color = THREATS[i].color;
+    box.append(el('line', { x1: bx + 12, x2: bx + 34, y1: y, y2: y, stroke: color, 'stroke-width': 2.5 }));
+    box.append(el('text', { x: bx + 42, y: y + 4, fill: color, 'font-size': 11 }, `威胁 ${lv} → ${500 + 4 * lv}`));
+  });
+  c.svg.append(box);
+}
+
+// ④ 累计刷怪量
+{
+  const c = chart(document.getElementById('c-cum'), {
+    xMax: 20, yMax: 9000, xTicks: [0, 5, 10, 15, 20],
+    yTicks: [0, 1500, 3000, 4500, 6000, 7500, 9000],
+  });
+  for (const th of THREATS) {
+    c.addSeries(CUM, th, [0, 5, 10, 15, 20]);
+    c.addEnd(CUM, th, 20, th.lv === 0 ? 17 : -9, (v) => Math.round(v).toLocaleString());
+  }
+  c.svg.append(el('text', { x: c.px(0.45), y: c.py(8550), fill: SUB, 'font-size': 11.5 }, '20 分钟：威胁 0 → 2,880 · 威胁 5 → 4,638 · 威胁 10 → 7,470'));
+}
+
+// ⑤ 首领血量
+{
+  const c = chart(document.getElementById('c-boss'), {
+    xMax: 12, yMax: 250000, xTicks: [0, 2, 4, 6, 8, 10, 12],
+    yTicks: [0, 50000, 100000, 150000, 200000, 250000],
+    yFmt: (v) => `${Math.round(v / 1000)}k`,
+  });
+  for (const th of THREATS) {
+    c.addSeries(BOSS, th, [0, 3, 6, 9, 12]);
+    c.addEnd(BOSS, th, 12, th.lv === 0 ? 17 : -9, (v) => `${Math.round(v / 1000)}k`);
+  }
+  c.svg.append(el('text', { x: c.px(0.45), y: c.py(238000), fill: SUB, 'font-size': 11.5 }, '12 分钟：威胁 0 → 67k · 威胁 5 → 144k · 威胁 10 → 231k'));
+}
+
+// 关键节点表（威胁 0 / 5 / 10）
+const rows = [
+  [0, [1.00, 1.61, 2.59], [7500, 16105, 25937], [0.40, 0.64, 1.04], [0, 0, 0], [70, 70, 70]],
+  [1, [1.15, 1.85, 2.98], [9000, 19326, 31125], [0.60, 0.97, 1.56], [30, 48, 78], [106, 106, 106]],
+  [3, [1.52, 2.45, 3.94], [12960, 27830, 44820], [1.00, 1.61, 2.59], [126, 203, 327], [178, 178, 178]],
+  [5, [2.01, 3.24, 5.22], [18662, 40075, 64541], [1.40, 2.25, 3.63], [270, 435, 700], [250, 250, 250]],
+  [10, [4.05, 6.52, 10.49], [46438, 99719, 160598], [2.40, 3.87, 6.22], [840, 1353, 2179], [430, 430, 430]],
+  [12, [5.35, 8.62, 13.88], [66871, 143595, 231261], [2.80, 4.51, 7.26], [1152, 1855, 2988], [500, 502, 502]],
+  [15, [8.14, 13.10, 21.11], [115553, 248132, 399618], [3.40, 5.48, 8.82], [1710, 2754, 4435], [500, 520, 540]],
+  [20, [16.37, 26.36, 42.45], [287532, 617431, 994379], [4.40, 7.09, 11.41], [2880, 4638, 7470], [500, 520, 540]],
+];
+const tbody = document.getElementById('tbody');
+const fmtTriple = (arr, decimals = 0, suffix = '') => arr.map((v, i) =>
+  `<span class="t${[0, 5, 10][i]}">${v.toFixed(decimals)}${suffix}</span>`
+).join(' / ');
+for (const [t, hp, boss, rate, cum, cap] of rows) {
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${t} 分</td><td>${fmtTriple(hp, 2, '×')}</td><td>${fmtTriple(boss, 0)}</td><td>${fmtTriple(rate, 2)}</td><td>${fmtTriple(cum, 0)}</td><td>${fmtTriple(cap, 0)}</td>`;
+  tbody.append(tr);
+}
+</script>
+</body>
+</html>

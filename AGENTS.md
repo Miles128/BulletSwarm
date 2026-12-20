@@ -29,7 +29,7 @@ npm run build   # tsc --noEmit + vite build
 | `src/main.ts` | 创建 `Phaser.Game`，注册 `Ui`，暴露 `window.game` |
 | `src/scenes/BootScene.ts` | 用 `Graphics` 生成当前主题贴图；`ensureTheme()` 按需补其他主题 |
 | `src/scenes/GameScene.ts` | 主循环编排、玩家、掉落/金币、升级、复活、结算、皮肤切换 |
-| `src/scenes/sceneInput.ts` | 键盘 / 触屏方向输入、左下角虚拟摇杆绑定、暂停键与切后台自动暂停（`InputHost` 注入） |
+| `src/scenes/sceneInput.ts` | 键盘 / 触屏方向输入、浮动虚拟摇杆显示与 HUD 避让、暂停键与切后台自动暂停（`InputHost` 注入） |
 | `src/scenes/runFlow.ts` | 单局生命周期（清场 / 复位 / 局外加成）与死亡 / 复活 / 结算流程（`RunFlowHost` 注入） |
 | `src/scenes/sceneCards.ts` | 升级卡域：卡池抽取、四选一面板、属性 / 稀有 / 诅咒结算、开局与额外抽卡（`CardsHost` 注入） |
 | `src/scenes/startDemo.ts` | 开始页背景的开局演示：玩家自动躲怪 + 自动开火，刷怪节奏恒定、怪无伤害、无升级；由 `GameScene.update()` 在未开局时驱动，切阅读分页时冻结 |
@@ -85,7 +85,7 @@ npm run build   # tsc --noEmit + vite build
 - **界面尺寸用 rem**：`style.css` 的尺寸统一写 rem，根字号在文件顶部按屏幕宽度断点（16 / 15 / 14 / 13px），手机端整体缩放只改这一处；1px 细线、阴影、媒体查询断点与触控最小尺寸（44px）保持 px。
 - **局内 HUD 整体 ×0.8**：手机块里对 `.hud-tl` / `.hud-tr` / `.hud-bl` / `.hud-tc` / `.bossbar` 用 `transform: scale(0.8)`，原点贴各自所在的屏幕角；触控按钮不参与缩放，尺寸单独写物理像素（设置 / 暂停 36px、冲刺 54px）。
 - **背景淡化只限局内**：`#hud` 层覆盖 `--hud-panel*` 三个变量的 alpha，开始页与各面板仍用 `:root` 的不透明底色；新增 HUD 面板直接引用这三个变量即可。
-- **触屏移动双通道**：左下角 `#joystick` 摇杆与「点屏朝手指方向移动」共用 `InputHost.touch` 向量，摇杆按住时占用 `touchPointer` 占位值 -2 抢走控制权；任何中断都要走 `clearTouch` → `resetStick`，否则摇杆头会停在偏移位置。
+- **触屏浮动摇杆**：`#joystick` 平时隐藏，手指按在画布空白处时由 `sceneInput.ts` 移到落点并加 `.on`，落在 HUD / 按钮 / 面板上则交给界面本身不生成摇杆；圆盘 `pointer-events: none` 只负责显示，输入统一由 Phaser 画布指针事件驱动，任何中断都要走 `clearTouch` → `resetStick` 隐藏圆盘并回中摇杆头。
 - **数值进 JSON**：武器、属性、敌人、角色、诅咒、进化放 `src/data/`；平衡常量放 `constants.ts`，纯规则放 `rules.ts`。
 - **数据先校验**：`config.ts` 启动校验；新增数据后先跑 `npm test`。
 - **对象池优先**：高频实体复用现有池，归还用 `hideSprite`；每帧循环里不要 `new` 对象或建 tween。

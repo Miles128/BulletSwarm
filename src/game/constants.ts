@@ -46,21 +46,20 @@ export const REROLL_STEP_LEVELS = 5;
 export const REROLL_MAX = 132;
 /**
  * 经验需求曲线：全等级共用同一条公式 a·L^p + c，不再有 20 级的指数 / 等差切换。
- * 经验收入随刷怪量在后期涨得极快（1 分钟约 2.5 / 秒，9 分钟约 28 / 秒），
- * 需求必须按 L² 加码（每级增量随等级线性递增），才能把节奏压成递减曲线。
- * 目标：第 1 分钟约 3 级、第 9 分钟约 1~1.5 级，前后差 2~3 倍。
+ * 基础需求 = 15 + 2.5 × 等级²。
  */
-export const XP_COST_COEF = 3;
+export const XP_COST_COEF = 2.5;
 export const XP_COST_POW = 2;
-export const XP_COST_OFFSET = 20;
+export const XP_COST_OFFSET = 15;
 /**
- * 跨局威胁等级对局内升级经验的加成：每级 +5%。
- * 威胁每级同时让刷怪量 +5%，这里同步抬高局内经验需求，
- * 抵消刷怪变多带来的升级提速，让高威胁局的局内升级节奏保持不变。
+ * 跨局威胁等级对局内升级经验的增长：每级 ×1.05（1.05^威胁等级）。
+ * 威胁带来的刷怪加成不会让高威胁局的局内升级节奏失控。
  */
 export const THREAT_XP_COST = 0.05;
-/** 局内每次升级固定获得的额外生命上限（同时回复等量生命） */
+/** 局内每次升级获得的额外生命上限（同时回复最大生命的一定比例） */
 export const LEVEL_UP_HP_GAIN = 5;
+/** 每次升级回复最大生命的比例 */
+export const LEVEL_UP_HEAL_RATIO = 0.05;
 
 /** 连杀窗口（秒） */
 export const COMBO_WINDOW = 2.0;
@@ -135,15 +134,15 @@ export const BOSS_SIZE = BOSS.body.size;
 /** 非首领敌人贴图显示放大倍率：只影响外观，碰撞半径保持原值 */
 export const ENEMY_DISPLAY_SCALE = 1.1;
 
-/** 敌人血量总体倍率：作用于小怪 / 精英 / 事件怪，Boss 强度单独按序号缩放 */
-export const ENEMY_HP_MUL = 1.5;
+/** 敌人血量总体倍率：作用于小怪 / 精英 / 事件怪（开局 1 倍），Boss 强度单独按序号缩放 */
+export const ENEMY_HP_MUL = 1;
 
 /** Boss 血量基准（0 分钟） */
 export const BOSS_BASE_HP = BOSS.body.baseHp;
 /** Boss 血量增速：每过 1 分钟等比累乘 20% */
 export const BOSS_HP_PER_MIN = BOSS.body.hpPerMin;
-/** 小怪血量增速系数：0.9 表示每分钟增长速率取 Boss 曲线的 0.9 倍（约 1.178 倍 / 分钟） */
-export const ENEMY_HP_RAMP_SCALE = 0.9;
+/** 小怪血量每分钟倍率：按 1.15^t 等比累乘（t 为分钟，公式里 t 只出现一次） */
+export const ENEMY_HP_PER_MIN = 1.15;
 /** Boss 技能伤害成长：每多一只 +12%，每过 1 分钟 +4% */
 export const BOSS_SKILL_DMG_PER_BOSS = BOSS.damage.skillPerBoss;
 export const BOSS_SKILL_DMG_PER_MIN = BOSS.damage.skillPerMin;
@@ -318,27 +317,29 @@ export const SPAWN_BIAS_SPREAD_START = 0.9;
 export const SPAWN_BIAS_SPREAD_END = 0.55;
 
 /**
- * 刷怪速率按分钟线性增长：开局 0.5 只/秒，每分钟 +0.2 只，
- * 10 分钟约 2.5 只/秒、20 分钟 4.5 只/秒。
+ * 刷怪速率按分钟线性增长：开局 0.4 只/秒，每分钟 +0.2 只，
+ * 10 分钟 2.4 只/秒、20 分钟 4.4 只/秒。
  * 威胁等级乘数与敌人血量相同（1 + 10%×等级）。
  */
 export const SPAWN_LINEAR_PER_MIN = 0.2;
 
 /**
- * 开局刷怪速率：基础 0.5 只/秒，再乘威胁的血量倍率（1 + 10%×等级），
- * 因此威胁 0 的开局速率就是 0.5 只/秒，威胁每级把它抬高 10%。
- * 开局再乘 SPAWN_EARLY_SCALE（0.75），只压低开局段，
- * 开局补足项按 SPAWN_EARLY_HALF_LIFE 秒半衰期衰减回原线性曲线，10 分钟速率不变。
+ * 开局刷怪速率：基础 0.4 只/秒，乘威胁的血量倍率（1 + 10%×等级），
+ * 因此威胁 0 的开局速率就是 0.4 只/秒，威胁每级把它抬高 10%。
  */
-export const SPAWN_EARLY_BASE = 0.5;
-export const SPAWN_EARLY_HALF_LIFE = 60;
-/** 开局速率的缩放：0.75 = 开局只跑原曲线的 75%，衰减项归零后回到原速率 */
-export const SPAWN_EARLY_SCALE = 0.75;
+export const SPAWN_BASE = 0.4;
 
 /** 同屏上限基准：常规刷怪共用，威胁等级在此基础上每级继续抬升 */
 export const ENEMY_CAP_BASE = 500;
 /** 空投补给加入普通事件池的时间（秒），由 rules/spawn.ts 的事件池读取 */
 export const EVENT_SUPPLY_AT = 240;
+
+/** 合围刷怪矩形相对视口的额外外边距（像素） */
+export const SURROUND_MARGIN = 80;
+/** 合围缺口宽度：相邻敌人间距的倍数，并夹在上下限之间 */
+export const SURROUND_GAP_SPACING = 2.2;
+export const SURROUND_GAP_MIN = 110;
+export const SURROUND_GAP_MAX = 260;
 
 /**
  * 首次周期事件的触发时间：威胁 0 为 90 秒，每级提前 3 秒，30 秒封顶。
@@ -366,8 +367,8 @@ export const THREAT_MIN_SECONDS = 120;
 /** 威胁等级对同屏上限的抬升：每级 +4，不设硬顶 */
 export const THREAT_SPAWN_CAP = 4;
 /**
- * 每级威胁：敌人生命与伤害各 +10%，移速保持不变。
- * 整条刷怪速率曲线复用同一个血量倍率（1 + 10%×等级），开局与增长一起放大，
+ * 每级威胁：敌人生命、伤害与刷怪速率各 ×1.1（累乘），移速保持不变。
+ * 整条刷怪速率曲线复用同一个血量倍率（1.1^等级），开局与增长一起放大，
  * 刷怪强度与怪物质量同步抬升。
  * 加速会让后期变成「被追着打」，压力应该来自血量与伤害而不是跑不掉。
  * 金币收益不随威胁提高，只保留诅咒与连杀的乘区。
@@ -443,10 +444,10 @@ export const ELITE_AFFIX_CAP = 0.6;
 export const UNDYING_HEAL = 0.35;
 
 /**
- * 金币复活：按该时间点预估累计金币的 30% 计费（预估见 rules/forecast.ts），
+ * 金币复活：按该时间点预估累计金币的 25% 计费（预估见 rules/forecast.ts），
  * 每次复活再 ×1.8，单局最多 3 次；预估曲线本身随跨局威胁等级成长。
  */
-export const REVIVE_COST_RATIO = 0.3;
+export const REVIVE_COST_RATIO = 0.25;
 export const REVIVE_COST_GROWTH = 1.8;
 export const REVIVE_MAX = 3;
 /** 复活后回复最大生命的比例 */

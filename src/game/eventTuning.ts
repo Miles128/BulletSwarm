@@ -36,14 +36,33 @@ function parseSurround(o: DataObj, path: string): EventTuning['surround'] {
   return cfg;
 }
 
+function parseGap(o: DataObj, path: string): EventTuning['gap'] {
+  const cfg = {
+    min: numOf(o, 'min', path),
+    range: numOf(o, 'range', path),
+    stepMin: numOf(o, 'stepMin', path),
+    stepRange: numOf(o, 'stepRange', path),
+    floorMin: numOf(o, 'floorMin', path),
+    floorRange: numOf(o, 'floorRange', path),
+  };
+  if (cfg.min <= 0) fail(`${path}.min`, '必须大于 0');
+  if (cfg.range < 0) fail(`${path}.range`, '不能为负');
+  if (cfg.stepMin < 0) fail(`${path}.stepMin`, '不能为负');
+  if (cfg.stepRange < 0) fail(`${path}.stepRange`, '不能为负');
+  if (cfg.floorMin <= 0) fail(`${path}.floorMin`, '必须大于 0');
+  if (cfg.floorRange < 0) fail(`${path}.floorRange`, '不能为负');
+  if (cfg.floorMin > cfg.min) fail(`${path}.floorMin`, '不能大于 min');
+  if (cfg.floorRange > cfg.range) fail(`${path}.floorRange`, '不能大于 range');
+  return cfg;
+}
+
 export function parseEventTuning(raw: unknown): EventTuning {
   const o = objOf(raw, 'events');
-  const gap = objOf(o.gap, 'events.gap');
+  const gap = parseGap(objOf(o.gap, 'events.gap'), 'events.gap');
   const growth = objOf(o.growth, 'events.growth');
   const cfg: EventTuning = {
     warn: numOf(o, 'warn', 'events'),
-    gapMin: numOf(gap, 'min', 'events.gap'),
-    gapRange: numOf(gap, 'range', 'events.gap'),
+    gap,
     countPeriod: numOf(growth, 'countPeriod', 'events.growth'),
     hpPeriod: numOf(growth, 'hpPeriod', 'events.growth'),
     dmgPeriod: numOf(growth, 'dmgPeriod', 'events.growth'),
@@ -52,7 +71,6 @@ export function parseEventTuning(raw: unknown): EventTuning {
     surround: parseSurround(objOf(o.surround, 'events.surround'), 'events.surround'),
   };
   if (cfg.warn <= 0) fail('events.warn', '必须大于 0');
-  if (cfg.gapMin < 0 || cfg.gapRange < 0) fail('events.gap', '不能为负');
   if (cfg.countPeriod <= 0 || cfg.hpPeriod <= 0 || cfg.dmgPeriod <= 0) {
     fail('events.growth', '成长周期必须大于 0');
   }

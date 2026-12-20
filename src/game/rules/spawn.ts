@@ -2,7 +2,7 @@ import { ENEMIES } from '../config';
 import { EVENT_TUNING } from '../eventTuning';
 import type { EnemyDef, EnemyKindId, EventKindId } from '../types';
 import { bossThreatEase, bossHp } from './boss';
-import { BOSS_CONTACT_DMG, BOSS_HP_PER_MIN, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, FIRST_EVENT_AT_BASE, FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_STEP, SPAWN_EARLY_BASE, SPAWN_LINEAR_PER_MIN, SPAWN_EARLY_HALF_LIFE, SPAWN_EARLY_SCALE, THREAT_HP, THREAT_SPAWN_CAP, ENEMY_HP_RAMP_SCALE } from '../constants';
+import { BOSS_CONTACT_DMG, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, FIRST_EVENT_AT_BASE, FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_STEP, SPAWN_BASE, SPAWN_LINEAR_PER_MIN, SURROUND_GAP_MAX, SURROUND_GAP_MIN, SURROUND_GAP_SPACING, THREAT_HP, THREAT_SPAWN_CAP, ENEMY_HP_PER_MIN } from '../constants';
 
 
 /**
@@ -126,20 +126,16 @@ export interface SpawnTuning {
 }
 
 /**
-/**
  * 每秒刷怪数量：按分钟线性增长。
- * 开局 SPAWN_EARLY_BASE 为 0.5 只/秒，每分钟 +SPAWN_LINEAR_PER_MIN（0.2），
- * 10 分钟约 2.5 只/秒。
- * 开局段再乘 SPAWN_EARLY_SCALE（0.75），补足项按 60 秒半衰期衰减回原曲线；
- * 威胁等级乘数与敌人血量相同（1 + 10%×等级），整条曲线同倍率放大。
+ * 开局 SPAWN_BASE 为 0.4 只/秒，每分钟 +SPAWN_LINEAR_PER_MIN（0.2），
+ * 10 分钟 2.4 只/秒。
+ * 威胁等级每级 ×1.1 累乘（1.1^等级），整条曲线同倍率放大。
  */
 export function spawnRate(elapsed: number, threat = 0): number {
   const t = Math.max(0, elapsed);
   const lv = Math.max(0, threat);
-  const base = SPAWN_EARLY_BASE + (SPAWN_LINEAR_PER_MIN * t) / 60;
-  // 开局压低项：从 0.75 倍目标衰减回 1 倍，60 秒半衰期
-  const earlyAdd = SPAWN_EARLY_BASE * (SPAWN_EARLY_SCALE - 1) * Math.pow(0.5, t / SPAWN_EARLY_HALF_LIFE);
-  return (base + earlyAdd) * (1 + lv * THREAT_HP);
+  const base = SPAWN_BASE + (SPAWN_LINEAR_PER_MIN * t) / 60;
+  return base * Math.pow(1 + THREAT_HP, lv);
 }
 
 /**
@@ -151,6 +147,32 @@ export function firstEventAt(threat = 0): number {
     FIRST_EVENT_AT_FLOOR,
     FIRST_EVENT_AT_BASE - FIRST_EVENT_AT_STEP * Math.max(0, threat)
   );
+}
+
+/**
+ * 事件间隔区间：威胁 0 为 min ~ min + range（默认 80–120 秒），
+ * 每级威胁按 stepMin / stepRange 缩短，直到 floorMin / floorRange 下限（默认 30–50 秒）。
+ * 威胁等级越高事件触发越频繁。
+ */
+export function eventGapBounds(threat = 0): { min: number; max: number } {
+  const lv = Math.max(0, Math.floor(threat));
+  const g = EVENT_TUNING.gap;
+  const min = Math.max(g.floorMin, g.min - g.stepMin * lv);
+  const range = Math.max(g.floorRange, g.range - g.stepRange * lv);
+  return { min, max: min + range };
+}
+
+/** 触发后到下一次事件的随机等待秒数；roll 夹在 [0, 1]，默认取随机数 */
+export function eventGap(threat = 0, roll: () => number = Math.random): number {
+  const { min, max } = eventGapBounds(threat);
+  const r = Math.min(1, Math.max(0, roll()));
+  return min + r * (max - min);
+}
+
+/** 预算 / 期望口径的平均事件间隔 */
+export function eventGapAvg(threat = 0): number {
+  const { min, max } = eventGapBounds(threat);
+  return (min + max) / 2;
 }
 
 export interface SpawnQuotaResult {
@@ -187,13 +209,9 @@ export function spawnQuotaStep(
   return { acc: Math.min(left, stepNow), spawns };
 }
 
-/**
- * 血量增速：以 0 分钟为基准每分钟等比累乘。
- * ramp 为时间指数系数：1 即 Boss 曲线；小怪传 ENEMY_HP_RAMP_SCALE（0.9），
- * 每分钟倍率取 Boss 曲线的 0.9 次方，增长速率降为原来的 0.9 倍。
- */
-export function hpGrowth(elapsed: number, ramp = 1): number {
-  return Math.pow(BOSS_HP_PER_MIN, (Math.max(0, elapsed) / 60) * ramp);
+/** 血量增速：每分钟等比累乘 ENEMY_HP_PER_MIN，t 为分钟 */
+export function hpGrowth(elapsed: number): number {
+  return Math.pow(ENEMY_HP_PER_MIN, Math.max(0, elapsed) / 60);
 }
 
 /** 刷怪节奏与强度缩放，spawnEnemies 与 spawnEnemy 共用 */
@@ -210,9 +228,9 @@ export function spawnTuning(elapsed: number, threat = 0): SpawnTuning {
     interval: 1 / (spawnRate(elapsed, lv) * wave),
     // 同屏上限同样改为随时间的平滑曲线，避免每 20 秒跳一档
     cap: Math.min(capCeil, Math.round(70 + elapsed * 0.6)),
-    // 与 Boss 同源曲线（1.20^分钟），增长速率按 ENEMY_HP_RAMP_SCALE 降为 0.9 倍；
-    // 0 分钟基准额外 ×1.5：10 分钟约 7.9 倍。
-    hpScale: ENEMY_HP_MUL * hpGrowth(elapsed, ENEMY_HP_RAMP_SCALE),
+    // 小怪血量按 ENEMY_HP_PER_MIN（≈1.2^0.9）每分钟等比累乘；
+    // 0 分钟基准为 ENEMY_HP_MUL（1 倍）：10 分钟约 5.2 倍。
+    hpScale: ENEMY_HP_MUL * hpGrowth(elapsed),
     dmgAdd: Math.floor(tier / 2),
   };
 }
@@ -394,6 +412,171 @@ export function surroundChargerRatio(elapsed: number): number {
     Math.max(0, (t - chargerStartAt) / (chargerFullAt - chargerStartAt))
   );
   return progress * chargerMaxRatio;
+}
+
+export interface SurroundRingPoint {
+  x: number;
+  y: number;
+  charger: boolean;
+}
+
+export interface SurroundLayout {
+  /** 相对玩家的刷怪偏移，沿混合轮廓周长均匀分布，在缺口处断开 */
+  points: SurroundRingPoint[];
+  /** 缺口中心相对玩家的偏移（预警用） */
+  gap: { x: number; y: number };
+  gapWidth: number;
+}
+
+export interface SurroundOutline {
+  /** 去掉缺口后的轮廓折线（相对玩家） */
+  points: Array<{ x: number; y: number }>;
+  /** 缺口中心（相对玩家） */
+  gap: { x: number; y: number };
+}
+
+/** 轮廓采样段数：够密以准确估算周长，同时单次布点开销可忽略 */
+const SURROUND_CURVE_STEPS = 512;
+
+/**
+ * 合围轮廓上角度 θ 处的点：rx / ry 为包围矩形半宽半高。
+ * roundness=0 为贴着矩形边缘的方形，1 为外接圆（半径 = 矩形半对角线），
+ * 中间值是半径在方形与圆形之间线性混合的圆角形。
+ */
+function surroundRadialPoint(
+  theta: number,
+  rx: number,
+  ry: number,
+  roundness: number
+): { x: number; y: number } {
+  const c = Math.abs(Math.cos(theta));
+  const s = Math.abs(Math.sin(theta));
+  const rSq = Math.min(c > 1e-9 ? rx / c : Infinity, s > 1e-9 ? ry / s : Infinity);
+  const rCircle = Math.hypot(rx, ry);
+  const k = Math.min(1, Math.max(0, roundness));
+  const r = rSq + (rCircle - rSq) * k;
+  return { x: Math.cos(theta) * r, y: Math.sin(theta) * r };
+}
+
+interface SurroundCurve {
+  total: number;
+  pointAt: (t: number) => { x: number; y: number };
+}
+
+/**
+ * 按周长归一化参数 t（0=正上方，顺时针 0..1）对轮廓取点。
+ * 先用角度采样累计弧长，再按弧长反查角度，使任意 roundness 下敌人都能均匀分布。
+ */
+function buildSurroundCurve(rx: number, ry: number, roundness: number): SurroundCurve {
+  const startTheta = -Math.PI / 2;
+  const dTheta = TAU / SURROUND_CURVE_STEPS;
+  const cum = new Float64Array(SURROUND_CURVE_STEPS + 1);
+  let prev = surroundRadialPoint(startTheta, rx, ry, roundness);
+  for (let i = 1; i <= SURROUND_CURVE_STEPS; i++) {
+    const p = surroundRadialPoint(startTheta + i * dTheta, rx, ry, roundness);
+    cum[i] = cum[i - 1] + Math.hypot(p.x - prev.x, p.y - prev.y);
+    prev = p;
+  }
+  const total = cum[SURROUND_CURVE_STEPS];
+  const pointAt = (t: number): { x: number; y: number } => {
+    if (total <= 0) return { x: 0, y: 0 };
+    const u = (((t % 1) + 1) % 1) * total;
+    let lo = 0;
+    let hi = SURROUND_CURVE_STEPS;
+    while (lo + 1 < hi) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] <= u) lo = mid;
+      else hi = mid;
+    }
+    const seg = cum[lo + 1] - cum[lo];
+    const f = seg > 0 ? Math.min(1, Math.max(0, (u - cum[lo]) / seg)) : 0;
+    return surroundRadialPoint(startTheta + (lo + f) * dTheta, rx, ry, roundness);
+  };
+  return { total, pointAt };
+}
+
+/** 合围缺口宽度：随敌人间距缩放，并夹在上下限之间 */
+export function surroundGapWidth(
+  count: number,
+  halfW: number,
+  halfH: number,
+  roundness: number
+): number {
+  const hw = Math.max(0, halfW);
+  const hh = Math.max(0, halfH);
+  const n = Math.floor(count);
+  if (n <= 0) return 0;
+  const total = buildSurroundCurve(hw, hh, roundness).total;
+  if (total <= 0) return 0;
+  const spacing = total / n;
+  return Math.min(
+    total * 0.5,
+    Math.min(SURROUND_GAP_MAX, Math.max(SURROUND_GAP_MIN, spacing * SURROUND_GAP_SPACING))
+  );
+}
+
+/** 预警用轮廓：沿混合形状画出带缺口的折线，缺口中心与刷怪缺口一致 */
+export function surroundOutline(
+  halfW: number,
+  halfH: number,
+  roundness: number,
+  gapT: number,
+  gapWidth: number,
+  segments = 96
+): SurroundOutline {
+  const hw = Math.max(0, halfW);
+  const hh = Math.max(0, halfH);
+  const curve = buildSurroundCurve(hw, hh, roundness);
+  const t = ((gapT % 1) + 1) % 1;
+  const gap = curve.pointAt(t);
+  if (curve.total <= 0) return { points: [], gap };
+  const gapLen = Math.min(curve.total, Math.max(0, gapWidth));
+  const usable = Math.max(0, curve.total - gapLen);
+  const points: Array<{ x: number; y: number }> = [];
+  if (usable > 0) {
+    const startT = t + gapLen / (2 * curve.total);
+    const spanT = usable / curve.total;
+    for (let i = 0; i <= segments; i++) {
+      points.push(curve.pointAt(startT + (i / segments) * spanT));
+    }
+  }
+  return { points, gap };
+}
+
+/**
+ * 合围布点：敌人沿完整轮廓周长均匀排布，在 gapT（0..1）处留出一段可突围缺口；
+ * roundness 由调用方随机传入（0 方形 / 1 圆形 / 中间值随机混合）。
+ * 冲锋兽按人数均匀混入，不集中在某一侧。
+ */
+export function surroundLayout(
+  count: number,
+  chargers: number,
+  halfW: number,
+  halfH: number,
+  gapT = Math.random(),
+  roundness = Math.random()
+): SurroundLayout {
+  const hw = Math.max(0, halfW);
+  const hh = Math.max(0, halfH);
+  const curve = buildSurroundCurve(hw, hh, roundness);
+  const t = ((gapT % 1) + 1) % 1;
+  const gap = curve.pointAt(t);
+  const n = Math.max(0, Math.floor(count));
+  if (n === 0 || curve.total <= 0) return { points: [], gap, gapWidth: 0 };
+  const c = Math.min(n, Math.max(0, Math.round(chargers)));
+  const per = curve.total;
+  const gapWidth = surroundGapWidth(n, hw, hh, roundness);
+  const usable = Math.max(0, per - gapWidth);
+  const startT = t + gapWidth / (2 * per);
+  const stepT = n > 1 ? usable / (n - 1) / per : 0;
+  const points: SurroundRingPoint[] = [];
+  for (let i = 0; i < n; i++) {
+    const sT = n > 1 ? startT + i * stepT : t + 0.5;
+    const p = curve.pointAt(sT);
+    const charger = c > 0 && Math.floor((i * c) / n) !== Math.floor(((i - 1) * c) / n);
+    points.push({ x: p.x, y: p.y, charger });
+  }
+  return { points, gap, gapWidth };
 }
 
 /**

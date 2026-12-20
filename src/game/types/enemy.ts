@@ -358,13 +358,28 @@ export interface SurroundConfig {
   chargerMaxRatio: number;
 }
 
+/** 事件间隔配置：威胁 0 最慢，随威胁等级线性缩短直到下限 */
+export interface EventGapConfig {
+  /** 威胁 0 时的最小间隔（秒） */
+  min: number;
+  /** 威胁 0 时的随机范围（秒）：间隔落在 min ~ min + range */
+  range: number;
+  /** 每级威胁缩短的最小间隔（秒） */
+  stepMin: number;
+  /** 每级威胁缩短的随机范围（秒） */
+  stepRange: number;
+  /** 高威胁时最小间隔的下限（秒） */
+  floorMin: number;
+  /** 高威胁时随机范围的下限（秒） */
+  floorRange: number;
+}
+
 /** 事件节奏与规模（events.json）：普通事件 / 多精英 / 合围共用 */
 export interface EventTuning {
   /** 事件预警时长（秒） */
   warn: number;
-  /** 事件间隔：每次触发后随机等待 min ~ min + range 秒 */
-  gapMin: number;
-  gapRange: number;
+  /** 事件间隔随威胁等级缩短的配置 */
+  gap: EventGapConfig;
   /** 事件怪随时间的成长周期与威胁数量加成 */
   countPeriod: number;
   hpPeriod: number;

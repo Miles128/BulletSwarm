@@ -1,6 +1,6 @@
 {
   "warn": 2.2,
-  "gap": { "min": 30, "range": 20 },
+  "gap": { "min": 80, "range": 40, "stepMin": 5, "stepRange": 2, "floorMin": 30, "floorRange": 20 },
   "growth": { "countPeriod": 600, "hpPeriod": 1200, "dmgPeriod": 180, "threatCount": 0.05 },
   "elite": {
     "base": 2,

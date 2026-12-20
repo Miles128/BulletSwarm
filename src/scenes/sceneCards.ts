@@ -98,13 +98,13 @@ export function gainXp(host: CardsHost, n: number): void {
   if (run.xp >= run.xpNext && !run.over) levelUp(host);
 }
 
-/** 升级：提升生命上限并回复等量生命，随后弹四选一 */
+/** 升级：提升生命上限并回复 5% 最大生命，随后弹四选一 */
 export function levelUp(host: CardsHost): void {
   const run = host.getRun();
   run.xp -= run.xpNext;
   run.level += 1;
   run.xpNext = nextXp(run.level, run.threat);
-  // 每次升级固定提升生命上限并回复等量生命
+  // 每次升级固定提升生命上限，并回复最大生命的 5%
   const vitals = levelUpVitals(run.maxHp, run.hp);
   run.maxHp = vitals.maxHp;
   run.hp = vitals.hp;
