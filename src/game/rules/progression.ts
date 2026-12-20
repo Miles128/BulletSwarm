@@ -118,6 +118,14 @@ export function threatLevel(totalXp: number): number {
   return threatProgress(totalXp).level;
 }
 
+/** 达到指定威胁等级所需的最小累计原始经验（无限模式固定威胁等级共用） */
+export function threatXpForLevel(level: number): number {
+  const lv = Math.max(0, Math.floor(Number.isFinite(level) ? level : 0));
+  let total = 0;
+  for (let i = 0; i < lv; i++) total += threatXpToNext(i);
+  return total;
+}
+
 /** 重抽价格：每 5 级跳一档，每档 +12，封顶 132 */
 export function rerollCost(level: number): number {
   const lv = Math.max(1, Math.floor(level));

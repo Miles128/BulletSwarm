@@ -37,6 +37,8 @@ export interface RunFlowHost {
   setMeta(meta: MetaProgress): void;
   getRunning(): boolean;
   setRunning(running: boolean): void;
+  /** 当前是否为不写入存档的无限模式 */
+  getInfinite(): boolean;
   getCharacterId(): string;
   getUltimateId(): UltimateKindId | null;
   /** 本局实时解锁的成就：结算页按「本局新成就」汇总 */
@@ -76,7 +78,7 @@ function releaseRunObjects(host: RunFlowHost): void {
 /** 局内状态整体重建：新增字段由 RunState 的类型强制给出默认值 */
 function resetRunState(host: RunFlowHost): void {
   const meta = host.getMeta();
-  host.setRun(createRunState(meta.threatPoints, meta.threatXpRemainder));
+  host.setRun(createRunState(meta.threatPoints, meta.threatXpRemainder, host.getInfinite()));
   host.resetRunCounters();
   host.ui.setPaused(false);
 }
@@ -138,6 +140,13 @@ function applyRunSetup(host: RunFlowHost): void {
 /** 开局提示当前跨局威胁等级与已解锁的地形事件 */
 export function announceThreat(host: RunFlowHost): void {
   const run = host.getRun();
+  if (run.infinite) {
+    host.ui.showBanner(
+      `无限模式 · 威胁 Lv.${run.threat}`,
+      '局外升级全满级 · 全角色与大招解锁 · 不计入存档 · 首领无限循环'
+    );
+    return;
+  }
   if (run.threat <= 0) return;
   const unlocked = THREAT_EVENTS.filter((e) => e.unlockThreat <= run.threat)
     .map((e) => e.label.split(' · ').pop() ?? e.label)
@@ -271,6 +280,11 @@ function victory(host: RunFlowHost): void {
 /** 击杀第 3 只首领后询问一次：立刻结算，或继续无尽挑战 */
 export function askSettle(host: RunFlowHost): void {
   const run = host.getRun();
+  // 无限模式没有 10 分钟结算点：击破第 3 只后直接继续每 3 分钟一只首领
+  if (run.infinite) {
+    run.reachedVictory = true;
+    return;
+  }
   run.settleOpen = true;
   run.reachedVictory = true;
   host.clearTouchInput();
@@ -295,6 +309,10 @@ export function askSettle(host: RunFlowHost): void {
 /** 局末结算：写入本地元进度并展示结算页；settled 表示玩家主动结算而非阵亡 */
 export function finishRun(host: RunFlowHost, victory: boolean, settled = false): void {
   const run = host.getRun();
+  if (run.infinite) {
+    finishInfiniteRun(host, victory, settled);
+    return;
+  }
   const result = runSnapshot(host, victory);
   const prevMeta = host.getMeta();
   const prevThreat = prevMeta.threatPoints;
@@ -364,4 +382,52 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
     return;
   }
   host.ui.showGameOver(summary, restart, achievements, () => host.quitToMenu());
+}
+
+/**
+ * 无限模式结算：只展示本局战绩，不写元进度 / 成就 / 钱包 / 平衡历史，
+ * 重开仍保持无限模式（威胁 Lv.20 与全满配置）。
+ */
+function finishInfiniteRun(host: RunFlowHost, victory: boolean, settled: boolean): void {
+  const run = host.getRun();
+  const meta = host.getMeta();
+  host.ui.setLowHp(0);
+  const report = analyzeRun({
+    time: run.elapsed,
+    kills: run.kills,
+    killsByMinute: run.killsByMinute,
+    weapons: weaponSamples(host.weapons.list()),
+  });
+  const threatXp = threatTotalXp(meta.threatPoints, meta.threatXpRemainder);
+  const threatLv = threatLevel(threatXp);
+  const restart = () => {
+    resetRun(host);
+    host.setRunning(true);
+    announceThreat(host);
+  };
+  host.ui.showGameOver(
+    {
+      time: run.elapsed,
+      kills: run.kills,
+      coins: run.coins,
+      level: run.level,
+      maxCombo: run.bestCombo,
+      bossKills: host.enemySystem.bossKills,
+      victory,
+      cleared: run.reachedVictory,
+      settled,
+      infinite: true,
+      weapons: report.weapons,
+      killRate: report.killRate,
+      killTimeline: report.killTimeline,
+      carry: 0,
+      wallet: meta.wallet,
+      threatGain: 0,
+      threatXp,
+      threatLevelFrom: threatLv,
+    },
+    restart,
+    [],
+    () => host.quitToMenu()
+  );
 }

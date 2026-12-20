@@ -218,8 +218,14 @@ function onBossDefeated(host: CombatHost, e: Enemy): void {
   }
   host.ui.showBanner('首领击破', '掉落大量资源');
   sfx.play('levelup');
+  const run = host.getRun();
+  if (run.infinite) {
+    // 无限模式跳过结算询问，第 3 只后仍按无尽首领节奏继续
+    if (host.enemySystem.bossKills >= BOSS_TIMES.length) run.reachedVictory = true;
+    return;
+  }
   // 第 3 只（9 分钟）首领倒下即预约结算询问；继续游玩则转入每 3 分钟一只的无尽首领
-  if (host.enemySystem.bossKills === BOSS_TIMES.length) host.getRun().settlePending = true;
+  if (host.enemySystem.bossKills === BOSS_TIMES.length) run.settlePending = true;
 }
 
 /** 连杀计数：2 秒窗口内连续击杀累计，里程碑给飘字与音效 */

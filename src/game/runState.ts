@@ -111,6 +111,8 @@ export interface RunState {
 
   /** 跨局威胁与诅咒带来的金币倍率与敌人强度倍率；经验倍率只由诅咒与局外升级提供 */
   threat: number;
+  /** 无限模式（主页进入）：不写入存档、跳过首领结算询问，威胁固定 Lv.20 */
+  infinite: boolean;
   coinMul: number;
   xpMul: number;
   enemyHpMul: number;
@@ -217,7 +219,7 @@ export interface RunState {
 }
 
 /** 生成一局全新的初始状态；threatPoints / threatXpRemainder 为累计威胁点与折算余数经验 */
-export function createRunState(threatPoints: number, threatXpRemainder = 0): RunState {
+export function createRunState(threatPoints: number, threatXpRemainder = 0, infinite = false): RunState {
   const threat = threatLevel(threatTotalXp(threatPoints, threatXpRemainder));
   const scale = threatScaling(threat);
   return {
@@ -242,6 +244,7 @@ export function createRunState(threatPoints: number, threatXpRemainder = 0): Run
     lowHpFx: 0,
 
     threat,
+    infinite,
     coinMul: scale.coin,
     xpMul: 1,
     enemyHpMul: scale.hp,

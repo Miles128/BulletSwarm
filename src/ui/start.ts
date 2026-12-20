@@ -4,6 +4,7 @@ import type { MetaProgress } from '../game/meta';
 import type { AchievementCategory, CharacterDef, UltimateDef } from '../game/types';
 import { ULTIMATE_MAX_CD_LEVEL, ultimateCdCost } from '../game/ultimates';
 import { characterUnlocked, threatProgress, threatScaling, threatTotalXp, ultimateCooldown } from '../game/rules';
+import { INFINITE_THREAT_LEVEL, infiniteMeta } from '../game/infinite';
 import { ULT_UNLOCK_COST } from '../game/constants';
 import { sfx } from '../audio/sfx';
 import { fmtNum, fmtTime } from './dom';
@@ -16,8 +17,8 @@ import type { Overlay } from './overlay';
 
 /** 开始页的全部交互回调：用对象收口，避免 5 个位置参数错位 */
 export interface StartPanelHandlers {
-  /** 选角确认并开始本局 */
-  onStart: (charId: string) => void;
+  /** 选角确认并开始本局；infinite 为主页「无限模式」入口 */
+  onStart: (charId: string, infinite: boolean) => void;
   /** 购买局外升级，返回新存档用于刷新面板 */
   onBuy: (id: string) => MetaProgress | null;
   /** 解锁大招 */
@@ -60,14 +61,17 @@ export class StartPanel {
         ? selectedUlt
         : (ultimates.find((u) => meta.ultimateUnlocks.includes(u.id))?.id ?? null);
     let tab: StartTab = 'play';
+    /** 主页模式切换：无限模式按威胁 Lv.20、局外升级全满（不写入存档）预览与开局 */
+    let infinite = false;
     /** 成就面板当前的分类筛选 */
     let achCat: AchievementCategory | 'all' = 'all';
     this.overlay.element.classList.add('show');
     // 每次回到开始页都从出战页出发，顺带清掉上次留下的高不透明度状态
     this.overlay.element.classList.remove('start-dense');
 
-    /** 角色解锁条件：累计金币与跨局威胁等级同时满足才算解锁 */
-    const unlockNeeds = (def: CharacterDef, m: MetaProgress, threat: number): string[] => {
+    /** 角色解锁条件：累计金币与跨局威胁等级同时满足才算解锁；无限模式全角色可用 */
+    const unlockNeeds = (def: CharacterDef, m: MetaProgress, threat: number, unlockAll: boolean): string[] => {
+      if (unlockAll) return [];
       const need: string[] = [];
       if (m.lifetimeCoins < def.unlock) need.push(`累计 ${fmtNum(def.unlock)} 金币`);
       if (threat < def.unlockThreat) need.push(`威胁 Lv.${def.unlockThreat}`);
@@ -75,8 +79,14 @@ export class StartPanel {
     };
 
     /** 角色横卡：图标 + 名称 / 说明 + 选中标记，未解锁置灰并提示解锁条件；folded 卡在手机上折叠 */
-    const charCard = (def: CharacterDef, m: MetaProgress, threat: number, folded: boolean): string => {
-      const need = unlockNeeds(def, m, threat);
+    const charCard = (
+      def: CharacterDef,
+      m: MetaProgress,
+      threat: number,
+      unlockAll: boolean,
+      folded: boolean
+    ): string => {
+      const need = unlockNeeds(def, m, threat, unlockAll);
       const locked = need.length > 0;
       const on = def.id === sel;
       // 角色图标直接用局内的玩家贴图，靠色相区分各角色
@@ -98,13 +108,13 @@ export class StartPanel {
     };
 
     /** 角色列表：已解锁全显示，未解锁显示前四个，其余折叠（手机端可展开） */
-    const charCards = (m: MetaProgress, threat: number): string => {
+    const charCards = (m: MetaProgress, threat: number, unlockAll: boolean): string => {
       let lockedSeen = 0;
       return characters
         .map((c) => {
-          const locked = unlockNeeds(c, m, threat).length > 0;
+          const locked = unlockNeeds(c, m, threat, unlockAll).length > 0;
           const folded = locked && lockedSeen++ >= 4;
-          return charCard(c, m, threat, folded);
+          return charCard(c, m, threat, unlockAll, folded);
         })
         .join('');
     };
@@ -147,14 +157,18 @@ export class StartPanel {
     };
 
     const render = (m: MetaProgress): void => {
-      const { level: threat } = threatProgress(threatTotalXp(m.threatPoints, m.threatXpRemainder));
+      const view = infinite ? infiniteMeta(m) : m;
+      const { level: threat } = threatProgress(threatTotalXp(view.threatPoints, view.threatXpRemainder));
       const ts = threatScaling(threat);
       const pct = (mul: number): number => Math.round((mul - 1) * 100);
-      const unlockedChars = characters.filter((c) => characterUnlocked(c, m.lifetimeCoins, threat)).length;
-      const unlockedUlts = ultimates.filter((u) => m.ultimateUnlocks.includes(u.id));
+      const unlockedChars = infinite
+        ? characters.length
+        : characters.filter((c) => characterUnlocked(c, m.lifetimeCoins, threat)).length;
+      const unlockedUlts = ultimates.filter((u) => view.ultimateUnlocks.includes(u.id));
+      if (!selUlt || !view.ultimateUnlocks.includes(selUlt)) selUlt = unlockedUlts[0]?.id ?? null;
       const curChar = characters.find((c) => c.id === sel) ?? characters[0];
       const curUlt = ultimates.find((u) => u.id === selUlt) ?? null;
-      const cdLevel = curUlt ? (m.ultimateCdLevels[curUlt.id] ?? 0) : 0;
+      const cdLevel = curUlt ? (view.ultimateCdLevels[curUlt.id] ?? 0) : 0;
       this.overlay.element.innerHTML = `
         <div class="panel start-panel">
           <button class="start-settings" data-settings aria-label="设置" title="设置">
@@ -163,9 +177,9 @@ export class StartPanel {
           <div class="start-head">
             <h1>弹幕幸存者</h1>
             <div class="start-stats">
-              <span class="st-wallet">钱包 <b>${spriteSpan('coin')}${fmtNum(m.wallet)}</b></span>
+              <span class="st-wallet">钱包 <b>${spriteSpan('coin')}${fmtNum(view.wallet)}</b></span>
               <span class="st-threat">威胁 <b>Lv.${threat}</b></span>
-              <span class="st-lifetime">累计 <b>${fmtNum(m.lifetimeCoins)}</b></span>
+              <span class="st-lifetime">累计 <b>${fmtNum(view.lifetimeCoins)}</b></span>
               <button class="stat-link" data-goto="achievements">成就 <b>${achievementMaxedCount(m)}/${ACHIEVEMENTS.length}</b></button>
             </div>
             <div class="start-tabs">
@@ -179,7 +193,7 @@ export class StartPanel {
               <div class="play-grid">
                 <div>
                   <h3 class="sec-title">角色 <span class="cnt">${unlockedChars} / ${characters.length}</span></h3>
-                  <div class="chars folded">${charCards(m, threat)}</div>
+                  <div class="chars folded">${charCards(view, threat, infinite)}</div>
                   <button class="go chars-more" data-more-chars>查看全部 ${characters.length} 个 →</button>
                   <h3 class="sec-title">
                     大招 <span class="cnt">${unlockedUlts.length} / ${ultimates.length}</span>
@@ -188,7 +202,7 @@ export class StartPanel {
                   </h3>
                   <div class="ult-chips">${
                     unlockedUlts.length
-                      ? unlockedUlts.map((def) => ultChip(def, m)).join('')
+                      ? unlockedUlts.map((def) => ultChip(def, view)).join('')
                       : /* 未解锁也把七个大招的图像铺出来，灰阶表示还没拿到 */
                         ultimates
                           .map(
@@ -201,6 +215,18 @@ export class StartPanel {
                   }</div>
                 </div>
                 <aside class="run-summary">
+                  <div class="mode-row">
+                    <span class="mode-label">模式</span>
+                    <div class="mode-switch">
+                      <button class="mode-btn ${!infinite ? 'sel' : ''}" data-mode="normal">常规</button>
+                      <button class="mode-btn ${infinite ? 'sel' : ''}" data-mode="infinite">无限模式</button>
+                    </div>
+                    ${
+                      infinite
+                        ? `<span class="mode-note">威胁固定 Lv.${INFINITE_THREAT_LEVEL} · 局外升级全满级 · 全角色 / 大招解锁 · 不计入存档</span>`
+                        : ''
+                    }
+                  </div>
                   <div class="sum-strip">
                     <h4>本局配置</h4>
                     <span class="sum-item"><span>角色</span><b class="cy" id="sum-char">${curChar.name}</b></span>
@@ -211,7 +237,9 @@ export class StartPanel {
                       ts.hp
                     )}% · 刷怪速率 +${pct(ts.spawn)}%</b></span>
                   </div>
-                  <button class="btn-start" id="btn-start">开始游戏</button>
+                  <button class="btn-start${infinite ? ' is-infinite' : ''}" id="btn-start">${
+                    infinite ? '开始无限模式' : '开始游戏'
+                  }</button>
                   <div class="sum-hint">
                     <span class="hint-kb"><kbd>WASD</kbd> 移动 · <kbd>空格</kbd> 冲刺 · <kbd>R</kbd> 大招</span>
                     <span class="hint-touch">点空白处出现摇杆 · 右下冲刺与大招</span>
@@ -220,9 +248,9 @@ export class StartPanel {
               </div>
             </section>
             <section class="start-pane ${tab === 'upgrade' ? 'active' : ''}" data-pane="upgrade">
-              ${upgradePane(m)}
+              ${upgradePane(view, infinite)}
               <h3 class="mup-title">大招 · 解锁与降温</h3>
-              <div class="ult-grid">${ultimates.map((def) => ultCard(def, m)).join('')}</div>
+              <div class="ult-grid">${ultimates.map((def) => ultCard(def, view)).join('')}</div>
             </section>
             <section class="start-pane ${tab === 'docs' ? 'active' : ''}" data-pane="docs">
               ${docsPane(threat)}
@@ -233,6 +261,15 @@ export class StartPanel {
           </div>
         </div>`;
 
+      this.overlay.element.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach((btn) => {
+        btn.onclick = () => {
+          const next = btn.dataset.mode === 'infinite';
+          if (next === infinite) return;
+          infinite = next;
+          sfx.play('click');
+          render(m);
+        };
+      });
       const switchTab = (next: StartTab): void => {
         tab = next;
         this.overlay.element
@@ -350,13 +387,14 @@ export class StartPanel {
           const sumCd = document.getElementById('sum-cd');
           if (def && sumUlt && sumCd) {
             sumUlt.textContent = def.name;
-            sumCd.textContent = fmtTime(ultimateCooldown(m.ultimateCdLevels[id] ?? 0));
+            sumCd.textContent = fmtTime(ultimateCooldown(view.ultimateCdLevels[id] ?? 0));
           }
           sfx.play('click');
         };
       });
       this.overlay.element.querySelectorAll<HTMLButtonElement>('.mup').forEach((btn) => {
         btn.onclick = () => {
+          if (infinite) return;
           const next = handlers.onBuy(btn.dataset.up ?? '');
           if (!next) return;
           sfx.play('coin');
@@ -377,7 +415,7 @@ export class StartPanel {
       });
       this.overlay.element.querySelectorAll<HTMLButtonElement>('.ult-cost').forEach((btn) => {
         btn.onclick = () => {
-          if (btn.disabled) return;
+          if (btn.disabled || infinite) return;
           const buy = btn.dataset.buy;
           const upg = btn.dataset.upg;
           const next = buy ? handlers.onUltBuy(buy) : upg ? handlers.onUltUpgrade(upg) : null;
@@ -399,7 +437,7 @@ export class StartPanel {
           if (selUlt) handlers.onUltSelect(selUlt);
           this.overlay.hide();
           this.hud.show();
-          handlers.onStart(sel);
+          handlers.onStart(sel, infinite);
         };
       }
     };

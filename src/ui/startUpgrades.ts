@@ -2,6 +2,7 @@ import { META_UPGRADES } from '../game/config';
 import type { MetaProgress } from '../game/meta';
 import type { MetaUpgradeDef } from '../game/types';
 import { metaLevel, metaUpgradeCost, metaUpgradeText } from '../game/metaUpgrades';
+import { metaMaxLevel } from '../game/infinite';
 import { threatProgress, threatScaling, threatTotalXp, threatXpPerRun } from '../game/rules';
 import { fmtNum } from './dom';
 import { META_ART, spriteSpan } from './sprites';
@@ -14,12 +15,13 @@ const MUP_GROUPS: ReadonlyArray<{ title: string; ids: readonly string[] }> = [
 ];
 
 /** 局外升级格：图标 + 等级 / 效果（当前累计 · 每级增量）+ 下一级价格，余额不足或满级置灰 */
-const metaCard = (def: MetaUpgradeDef, m: MetaProgress): string => {
-  const lv = metaLevel(m, def.id);
-  const maxed = lv >= def.max;
-  const cost = metaUpgradeCost(def, lv);
+const metaCard = (def: MetaUpgradeDef, m: MetaProgress, infinite: boolean): string => {
+  const maxLv = metaMaxLevel(def);
+  const lv = infinite ? maxLv : metaLevel(m, def.id);
+  const maxed = infinite || lv >= def.max;
+  const cost = maxed ? 0 : metaUpgradeCost(def, lv);
   const afford = !maxed && m.wallet >= cost;
-  const lvText = Number.isFinite(def.max) ? `${lv}/${def.max}` : `${lv}`;
+  const lvText = infinite || Number.isFinite(def.max) ? `${lv}/${maxLv}` : `${lv}`;
   // 两行栅格：名称+价格 / 效果；效果文案合并了当前累计与每级增量，长度控制在两行内
   return `<button class="mup ${maxed ? 'maxed' : ''}" data-up="${def.id}" ${afford ? '' : 'disabled'}>
     <span class="mi">${spriteSpan(META_ART[def.id]) || def.icon}</span>
@@ -29,8 +31,8 @@ const metaCard = (def: MetaUpgradeDef, m: MetaProgress): string => {
   </button>`;
 };
 
-/** 升级页：威胁进度卡 + 按作用分组的局外强化格 */
-export function upgradePane(m: MetaProgress): string {
+/** 升级页：威胁进度卡 + 按作用分组的局外强化格；infinite 时全部按满级只读展示 */
+export function upgradePane(m: MetaProgress, infinite = false): string {
   const { level: threat, into, need } = threatProgress(threatTotalXp(m.threatPoints, m.threatXpRemainder));
   const ts = threatScaling(threat);
   const pct = (mul: number): number => Math.round((mul - 1) * 100);
@@ -41,9 +43,9 @@ export function upgradePane(m: MetaProgress): string {
   return `<div class="threat-card">
       <div class="threat-head">
         <b>威胁 Lv.${threat}</b>
-        <span>进度 ${percent}% · 还差 ${remain} 局升级</span>
+        <span>${infinite ? '无限模式 · 威胁固定等级' : `进度 ${percent}% · 还差 ${remain} 局升级`}</span>
       </div>
-      <div class="tbar"><i style="width:${percent}%"></i></div>
+      ${infinite ? '' : `<div class="tbar"><i style="width:${percent}%"></i></div>`}
       <div class="tbadges">
         <span class="tbadge">敌人生命 +${pct(ts.hp)}%</span>
         <span class="tbadge">敌人伤害 +${pct(ts.dmg)}%</span>
@@ -54,7 +56,7 @@ export function upgradePane(m: MetaProgress): string {
       const defs = META_UPGRADES.filter((d) => group.ids.includes(d.id));
       return `<div class="mup-group">
         <h4>${group.title}</h4>
-        <div class="mup-grid">${defs.map((def) => metaCard(def, m)).join('')}</div>
+        <div class="mup-grid">${defs.map((def) => metaCard(def, m, infinite)).join('')}</div>
       </div>`;
     }).join('')}</div>`;
 }
