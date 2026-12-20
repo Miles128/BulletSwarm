@@ -2,7 +2,7 @@
  * Service Worker：静态资源缓存优先，页面导航网络优先（失败回退缓存）。
  * 带哈希的 /assets/* 永不变化，直接长期缓存；index.html 更新能即时生效。
  */
-const CACHE = 'bulletswarm-v1';
+const CACHE = 'bulletswarm-v2';
 const MAX_ENTRIES = 80;
 
 const scopeUrl = (path) => new URL(path, self.location.href).href;
@@ -34,7 +34,8 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      // 导航请求绕过 HTTP 缓存重新验证，避免部署后仍拿到旧 index.html 引用旧资源
+      fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res.ok) {
             const copy = res.clone();
