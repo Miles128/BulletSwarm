@@ -8,8 +8,6 @@ import {
   BOSS_CHASE_MAX,
   BOSS_CHASE_MIN,
   BOSS_CHASE_NEAR,
-  BOSS_EASE_FLOOR,
-  BOSS_EASE_THREAT,
   BOSS_ENRAGE_TIME,
   BOSS_ENRAGE_TIME_2,
   BOSS_HP_PER_MIN,
@@ -26,7 +24,7 @@ export function bossBoltSpeed(playerSpeed: number): number {
   return playerSpeed * BOSS_ATK_SPEED_MUL;
 }
 
-/** Boss 血量：按 BOSS_HP_PER_MIN 每分钟等比累乘（小怪取该曲线的 0.9 倍速率）；hpMul 已含威胁等级与诅咒加成 */
+/** Boss 血量：按 BOSS_HP_PER_MIN 每分钟等比累乘；hpMul 已含诅咒与 Boss 威胁倍率 */
 export function bossHp(elapsed: number, hpMul = 1): number {
   return Math.round(BOSS_BASE_HP * Math.pow(BOSS_HP_PER_MIN, Math.max(0, elapsed) / 60) * hpMul);
 }
@@ -48,20 +46,10 @@ export function bossChaseSpeed(
 }
 
 /** Boss 技能伤害：随首领序号与局内时间成长，避免后期固定值打不痛玩家 */
-export function bossSkillDamage(base: number, bossNo: number, elapsed: number, threat = 0): number {
+export function bossSkillDamage(base: number, bossNo: number, elapsed: number): number {
   const bossMul = 1 + BOSS_SKILL_DMG_PER_BOSS * Math.max(0, bossNo - 1);
   const timeMul = 1 + (Math.max(0, elapsed) / 60) * BOSS_SKILL_DMG_PER_MIN;
-  return Math.round(base * bossMul * timeMul * bossThreatEase(threat));
-}
-
-/**
- * 低威胁局的首领降压系数：威胁 0 为 BOSS_EASE_FLOOR（0.75），
- * 之后逐级回收差额，威胁达到 BOSS_EASE_THREAT（3）时回到 1，更高威胁不再额外加成。
- * 只作用于首领血量与首领造成的伤害，金币、经验与技能节奏保持不变。
- */
-export function bossThreatEase(threat: number): number {
-  const lv = Math.min(BOSS_EASE_THREAT, Math.max(0, threat));
-  return BOSS_EASE_FLOOR + (1 - BOSS_EASE_FLOOR) * (lv / BOSS_EASE_THREAT);
+  return Math.round(base * bossMul * timeMul);
 }
 
 /**

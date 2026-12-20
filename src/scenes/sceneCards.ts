@@ -3,7 +3,7 @@ import { RARE_CARD_BY_ID, UPGRADES, WEAPON_BY_ID } from '../game/config';
 import type { UpgradeDef, UpgradeKind, UpgradeOption } from '../game/types';
 import type { RunState } from '../game/runState';
 import { tickMeters } from '../game/runState';
-import { drawSingleOption, drawUpgradeOptions, findCurse, pickCardCount } from '../game/upgrades';
+import { drawUpgradeOptions, findCurse, isAutoFlip, pickCardCount } from '../game/upgrades';
 import type { UpgradeState, WeaponView } from '../game/upgrades';
 import { applyRareCardEffects } from '../game/rareCards';
 import { rollChest } from '../game/drops';
@@ -130,6 +130,11 @@ function showPick(host: CardsHost, title: string): void {
       host.ui.hideOverlay();
       host.resumeScene();
       host.updateHud();
+      // 待翻面的即时卡先结算完，再继续开局抽卡
+      if (cur.pendingFlips > 0 && !cur.over) {
+        pumpFlips(host);
+        return;
+      }
       // 局外「开局」抽卡逐张弹完，再处理额外抽卡与溢出经验
       if (cur.startPicks > 0 && !cur.over) {
         openStartPick(host);
@@ -165,28 +170,90 @@ function showPick(host: CardsHost, title: string): void {
   );
 }
 
-/** 小怪掉的即时卡牌：抽到什么就是什么，不弹面板也不打断战斗 */
+/**
+ * 小怪掉的即时卡牌 / 宝箱牌 / 赏金奖励：不立即结算，而是排队进入「卡牌翻面」。
+ * 每张牌独立 80% 自动分配（4 选 1 去掉诅咒规则）、20% 弹面板让玩家自选。
+ */
 export function applyInstantCard(host: CardsHost): void {
-  const opt = drawSingleOption(upgradeState(host));
+  const run = host.getRun();
+  if (run.over) return;
+  run.pendingFlips += 1;
+  pumpFlips(host);
+}
+
+/** 推进队列：每次只结算一张，面板 / 自动抽取动画占用期间其余牌等待 */
+function pumpFlips(host: CardsHost): void {
+  const run = host.getRun();
+  if (run.over || run.levelUpOpen || run.pendingFlips <= 0) return;
+  run.pendingFlips -= 1;
+  run.levelUpOpen = true;
+  host.clearTouchInput();
+  host.hostScene.scene.pause();
+  if (isAutoFlip()) {
+    // 自动分配：4 选 1 候选池彻底剔除诅咒，轮盘动画落地到随机一张
+    const opts = buildOptions(host, false);
+    const idx = Math.floor(Math.random() * opts.length);
+    host.ui.showAutoPick(opts, idx, () => resolveInstantFlip(host, opts[idx]));
+    return;
+  }
+  // 玩家自选：与升级面板一致的 4 选 1 或更多选 1
+  const opts = buildOptions(host, true);
+  host.ui.showLevelUp(
+    opts,
+    (opt) => resolveInstantFlip(host, opt),
+    undefined,
+    '卡牌翻面！'
+  );
+}
+
+/** 翻面选中的卡牌落地，并继续结算队列 / 额外抽卡 / 溢出经验 */
+function resolveInstantFlip(host: CardsHost, opt: UpgradeOption): void {
+  const run = host.getRun();
   applyUpgrade(host, opt);
+  run.firstPickDone = true;
+  run.levelUpOpen = false;
+  host.ui.hideOverlay();
+  instantCardBurst(host, opt);
+  host.resumeScene();
+  host.updateHud();
+  if (run.over) return;
+  if (run.pendingFlips > 0) {
+    pumpFlips(host);
+    return;
+  }
+  if (run.startPicks > 0) {
+    openStartPick(host);
+    return;
+  }
+  if (run.pendingPicks > 0) {
+    run.pendingPicks -= 1;
+    showPick(host, '额外抽卡！');
+    return;
+  }
+  if (run.xp >= run.xpNext) levelUp(host);
+}
+
+/** 即时卡牌落地的战斗反馈：卡名飘字 + 冲击环 + 光环脉冲 */
+function instantCardBurst(host: CardsHost, opt: UpgradeOption): void {
   const curse = opt.kind === 'curse';
   host.fx.text(host.player.x, host.player.y - 28, opt.name, curse ? '#ff6b6b' : '#c4b5fd');
   host.fx.ring(host.player.x, host.player.y, 60, curse ? 0xff6b6b : 0xa78bfa);
   host.aura.celebrate();
-  host.updateHud();
 }
 
 /**
- * 抽奖宝箱：8% 直接给一张局内属性卡，其余按本局开箱次数 0.5^n 递减判定，
- * 抽中后给 1-3 张升级卡。概率不吃局外加成；结算立即落地，界面只做展示。
+ * 抽奖宝箱：每箱独立结算，8% 直接给一张局内属性卡，
+ * 否则按公式给 0-5 张牌，每张牌走卡牌翻面队列；空箱 / 属性卡仍用鉴宝展示。
  */
 export function openChest(host: CardsHost): void {
-  const run = host.getRun();
-  const result = rollChest(run.chestOpened);
-  run.chestOpened += 1;
+  const result = rollChest();
   const statName = result.upgrade ? applyRandomStatBuff(host) : '';
-  for (let i = 0; i < result.cards; i++) applyInstantCard(host);
-  host.ui.showChest({ upgrade: result.upgrade, cards: result.cards, statName });
+  if (result.cards > 0) {
+    host.getRun().pendingFlips += result.cards;
+    pumpFlips(host);
+  } else {
+    host.ui.showChest({ upgrade: result.upgrade, cards: result.cards, statName });
+  }
   host.updateHud();
 }
 
@@ -224,9 +291,14 @@ function upgradeState(host: CardsHost): UpgradeState {
   };
 }
 
-function buildOptions(host: CardsHost): UpgradeOption[] {
+function buildOptions(host: CardsHost, allowCurse = true): UpgradeOption[] {
   const run = host.getRun();
-  return drawUpgradeOptions(upgradeState(host), Math.random, pickCardCount(run.pickBonus));
+  return drawUpgradeOptions(
+    upgradeState(host),
+    Math.random,
+    pickCardCount(run.pickBonus),
+    allowCurse
+  );
 }
 
 /** 卡牌落地：新武器 / 武器升级 / 吸血 / 回血 / 稀有 / 诅咒 / 属性 */

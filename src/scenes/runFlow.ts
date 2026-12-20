@@ -13,7 +13,7 @@ import { metaBonusTotals } from '../game/metaUpgrades';
 import { analyzeRun, averageKillRate, loadBalanceLog, saveBalanceEntry, weaponScore } from '../game/balance';
 import { ultimateUnlocked } from '../game/ultimates';
 import { BASE_HP, CD_MUL_FLOOR, REVIVE_HEAL, REVIVE_IFRAME, REVIVE_MAX } from '../game/constants';
-import { reviveCost, startCardDraws, threatLevel, characterStats } from '../game/rules';
+import { reviveCost, startCardDraws, threatLevel, threatTotalXp, characterStats } from '../game/rules';
 import { threatUnlocks } from '../game/threatUnlocks';
 import { sfx } from '../audio/sfx';
 import type { Ui } from '../ui/ui';
@@ -75,7 +75,8 @@ function releaseRunObjects(host: RunFlowHost): void {
 
 /** 局内状态整体重建：新增字段由 RunState 的类型强制给出默认值 */
 function resetRunState(host: RunFlowHost): void {
-  host.setRun(createRunState(host.getMeta().threatPoints));
+  const meta = host.getMeta();
+  host.setRun(createRunState(meta.threatPoints, meta.threatXpRemainder));
   host.resetRunCounters();
   host.ui.setPaused(false);
 }
@@ -307,7 +308,8 @@ export function askSettle(host: RunFlowHost): void {
 export function finishRun(host: RunFlowHost, victory: boolean, settled = false): void {
   const run = host.getRun();
   const result = runSnapshot(host, victory);
-  const prevThreat = host.getMeta().threatPoints;
+  const prevMeta = host.getMeta();
+  const prevThreat = prevMeta.threatPoints;
   const { meta, unlocked, carry } = recordRun({ ...result, victory: victory || run.reachedVictory });
   host.setMeta(meta);
   const threatGain = meta.threatPoints - prevThreat;
@@ -343,8 +345,8 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
     weapons: report.weapons,
     advices: report.advices,
   });
-  const prevThreatLevel = threatLevel(prevThreat);
-  const nextThreatLevel = threatLevel(meta.threatPoints);
+  const prevThreatLevel = threatLevel(threatTotalXp(prevMeta.threatPoints, prevMeta.threatXpRemainder));
+  const nextThreatLevel = threatLevel(threatTotalXp(meta.threatPoints, meta.threatXpRemainder));
   const restart = () => {
     resetRun(host);
     host.setRunning(true);
@@ -375,7 +377,7 @@ export function finishRun(host: RunFlowHost, victory: boolean, settled = false):
     carry,
     wallet: meta.wallet,
     threatGain,
-    threatPoints: meta.threatPoints,
+    threatXp: threatTotalXp(meta.threatPoints, meta.threatXpRemainder),
     threatLevelFrom: prevThreatLevel,
   };
   // 威胁升级：先播升级动画并列出解锁内容，再进入结算页

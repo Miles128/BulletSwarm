@@ -56,7 +56,7 @@
 <body>
 <main>
   <h1>怪物血量成长 vs 数量成长（威胁 0 / 5 / 10 对比）</h1>
-  <p class="lead">数据口径：src/game/rules/spawn.ts · progression.ts · boss.ts · constants.ts · 局内时间 t 单位为分钟 · 威胁每级生命 / 伤害 / 刷怪速率 ×1.1 累乘、同屏上限 +4</p>
+  <p class="lead">数据口径：src/game/rules/spawn.ts · progression.ts · boss.ts · constants.ts · 局内时间 t 单位为分钟 · 威胁每级生命 / 伤害 / 刷怪速率 ×1.1 累乘（Boss 血量 ×1.2 累乘）、同屏上限 +4</p>
 
   <div class="grid">
     <section class="card">
@@ -66,7 +66,7 @@
     </section>
     <section class="card">
       <h2>② 常规刷怪速率（只/秒）</h2>
-      <p>spawnRate = (0.4 + 0.2t) × 1.1^威胁 · 线性增长</p>
+      <p>spawnRate = (0.5 + 0.2t) × 1.1^威胁 · 线性增长</p>
       <div id="c-rate"></div>
     </section>
     <section class="card">
@@ -76,12 +76,12 @@
     </section>
     <section class="card">
       <h2>④ 累计刷怪量（只）</h2>
-      <p>积分：(24t + 6t²) × 1.1^威胁 · 随时间二次增长</p>
+      <p>积分：(30t + 6t²) × 1.1^威胁 · 随时间二次增长</p>
       <div id="c-cum"></div>
     </section>
     <section class="card">
       <h2>⑤ 首领血量（Boss）</h2>
-      <p>bossHp = round(10000 × 1.2^t × 1.1^威胁 × 降压系数) · 降压：威胁 0 为 ×0.75，威胁 3 起为 ×1</p>
+      <p>bossHp = round(5000 × 1.2^t × 1.2^威胁) · 无降压系数</p>
       <div id="c-boss"></div>
     </section>
     <section class="card">
@@ -89,10 +89,10 @@
       <p>小怪与 Boss 均以 t 为分钟；威胁为跨局等级</p>
       <div class="formula-list">
         <div class="formula-row"><b>小怪血量倍率</b><code>1.15^t × 1.1^威胁</code></div>
-        <div class="formula-row"><b>首领血量</b><code>round(10000 × 1.2^t × 1.1^威胁 × 降压系数)</code><br>降压系数 = 0.75 + 0.25 × min(威胁, 3) / 3</div>
-        <div class="formula-row"><b>常规刷怪速率</b><code>(0.4 + 0.2t) × 1.1^威胁</code> 只/秒</div>
+        <div class="formula-row"><b>首领血量</b><code>round(5000 × 1.2^t × 1.2^威胁)</code><br>Boss 血量的威胁倍率每级 ×1.2</div>
+        <div class="formula-row"><b>常规刷怪速率</b><code>(0.5 + 0.2t) × 1.1^威胁</code> 只/秒</div>
         <div class="formula-row"><b>同屏上限</b><code>min(500 + 4×威胁, 70 + 36t)</code></div>
-        <div class="formula-row"><b>累计刷怪量</b><code>(24t + 6t²) × 1.1^威胁</code></div>
+        <div class="formula-row"><b>累计刷怪量</b><code>(30t + 6t²) × 1.1^威胁</code></div>
       </div>
     </section>
   </div>
@@ -100,8 +100,7 @@
   <div class="note">
     <b>怪物成长说明</b><br>
     小怪血量每分钟按 <code>1.15</code> 等比累乘，威胁每级再按 <code>1.1</code> 累乘；
-    Boss 基础血量 10000，每分钟按 <code>1.2</code> 等比累乘，同样吃威胁的 <code>1.1^等级</code>，
-    并受低威胁降压系数修正（威胁 0 为 0.75，威胁 3 起恢复 1）。
+    Boss 基础血量 5000，每分钟按 <code>1.2</code> 等比累乘，威胁倍率每级按 <code>1.2</code> 累乘，无低威胁降压系数。
     实际刷怪间隔还会乘呼吸波（0.55~1.8 倍正弦叠加）。
     <table>
       <thead>
@@ -118,7 +117,7 @@
     </table>
     <details>
       <summary>其他规则</summary>
-      精英与事件怪数量另计；Boss 血量的 hpMul 已含威胁与诅咒加成；实际首领生成时先取整再乘降压系数。
+      精英与事件怪数量另计；Boss 血量的 hpMul 已含诅咒与 Boss 威胁倍率（1.2^等级），生成时按公式取整。
     </details>
   </div>
 </main>
@@ -133,11 +132,10 @@ const THREATS = [
 // 公式与 src/game/rules/spawn.ts / progression.ts / boss.ts 保持一致，t 为分钟
 const thrMul = (lv) => Math.pow(1.1, lv);
 const HP = (t, lv) => Math.pow(1.15, t) * thrMul(lv);
-const RATE = (t, lv) => (0.4 + 0.2 * t) * thrMul(lv);
-const CUM = (t, lv) => (24 * t + 6 * t * t) * thrMul(lv);
+const RATE = (t, lv) => (0.5 + 0.2 * t) * thrMul(lv);
+const CUM = (t, lv) => (30 * t + 6 * t * t) * thrMul(lv);
 const CAP = (t, lv) => Math.min(500 + 4 * lv, Math.round(70 + 36 * t));
-const BOSS_EASE = (lv) => 0.75 + (0.25 * Math.min(Math.max(0, lv), 3)) / 3;
-const BOSS = (t, lv) => Math.round(Math.round(10000 * Math.pow(1.2, t) * thrMul(lv)) * BOSS_EASE(lv));
+const BOSS = (t, lv) => Math.round(5000 * Math.pow(1.2, t) * Math.pow(1.2, lv));
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function el(name, attrs, text) {
@@ -212,7 +210,7 @@ function chart(mount, { xMax, yMax, xTicks, yTicks, xStep = 0.05, yFmt = (v) => 
     c.addSeries(RATE, th, [0, 5, 10, 12]);
     c.addEnd(RATE, th, 12, th.lv === 0 ? 17 : -9, (v) => v.toFixed(1));
   }
-  c.svg.append(el('text', { x: c.px(0.45), y: c.py(7.6), fill: SUB, 'font-size': 11.5 }, '10 分钟：威胁 0 → 2.40 · 威胁 5 → 3.87 · 威胁 10 → 6.22'));
+  c.svg.append(el('text', { x: c.px(0.45), y: c.py(7.6), fill: SUB, 'font-size': 11.5 }, '10 分钟：威胁 0 → 2.50 · 威胁 5 → 4.03 · 威胁 10 → 6.48'));
 }
 
 // ③ 同屏上限
@@ -245,33 +243,33 @@ function chart(mount, { xMax, yMax, xTicks, yTicks, xStep = 0.05, yFmt = (v) => 
     c.addSeries(CUM, th, [0, 5, 10, 15, 20]);
     c.addEnd(CUM, th, 20, th.lv === 0 ? 17 : -9, (v) => Math.round(v).toLocaleString());
   }
-  c.svg.append(el('text', { x: c.px(0.45), y: c.py(8550), fill: SUB, 'font-size': 11.5 }, '20 分钟：威胁 0 → 2,880 · 威胁 5 → 4,638 · 威胁 10 → 7,470'));
+  c.svg.append(el('text', { x: c.px(0.45), y: c.py(8550), fill: SUB, 'font-size': 11.5 }, '20 分钟：威胁 0 → 3,000 · 威胁 5 → 4,832 · 威胁 10 → 7,781'));
 }
 
 // ⑤ 首领血量
 {
   const c = chart(document.getElementById('c-boss'), {
-    xMax: 12, yMax: 250000, xTicks: [0, 2, 4, 6, 8, 10, 12],
-    yTicks: [0, 50000, 100000, 150000, 200000, 250000],
+    xMax: 12, yMax: 300000, xTicks: [0, 2, 4, 6, 8, 10, 12],
+    yTicks: [0, 50000, 100000, 150000, 200000, 250000, 300000],
     yFmt: (v) => `${Math.round(v / 1000)}k`,
   });
   for (const th of THREATS) {
     c.addSeries(BOSS, th, [0, 3, 6, 9, 12]);
     c.addEnd(BOSS, th, 12, th.lv === 0 ? 17 : -9, (v) => `${Math.round(v / 1000)}k`);
   }
-  c.svg.append(el('text', { x: c.px(0.45), y: c.py(238000), fill: SUB, 'font-size': 11.5 }, '12 分钟：威胁 0 → 67k · 威胁 5 → 144k · 威胁 10 → 231k'));
+  c.svg.append(el('text', { x: c.px(0.45), y: c.py(285000), fill: SUB, 'font-size': 11.5 }, '12 分钟：威胁 0 → 45k · 威胁 5 → 111k · 威胁 10 → 276k'));
 }
 
 // 关键节点表（威胁 0 / 5 / 10）
 const rows = [
-  [0, [1.00, 1.61, 2.59], [7500, 16105, 25937], [0.40, 0.64, 1.04], [0, 0, 0], [70, 70, 70]],
-  [1, [1.15, 1.85, 2.98], [9000, 19326, 31125], [0.60, 0.97, 1.56], [30, 48, 78], [106, 106, 106]],
-  [3, [1.52, 2.45, 3.94], [12960, 27830, 44820], [1.00, 1.61, 2.59], [126, 203, 327], [178, 178, 178]],
-  [5, [2.01, 3.24, 5.22], [18662, 40075, 64541], [1.40, 2.25, 3.63], [270, 435, 700], [250, 250, 250]],
-  [10, [4.05, 6.52, 10.49], [46438, 99719, 160598], [2.40, 3.87, 6.22], [840, 1353, 2179], [430, 430, 430]],
-  [12, [5.35, 8.62, 13.88], [66871, 143595, 231261], [2.80, 4.51, 7.26], [1152, 1855, 2988], [500, 502, 502]],
-  [15, [8.14, 13.10, 21.11], [115553, 248132, 399618], [3.40, 5.48, 8.82], [1710, 2754, 4435], [500, 520, 540]],
-  [20, [16.37, 26.36, 42.45], [287532, 617431, 994379], [4.40, 7.09, 11.41], [2880, 4638, 7470], [500, 520, 540]],
+  [0, [1.00, 1.61, 2.59], [5000, 12442, 30959], [0.50, 0.81, 1.30], [0, 0, 0], [70, 70, 70]],
+  [1, [1.15, 1.85, 2.98], [6000, 14930, 37150], [0.70, 1.13, 1.82], [36, 58, 93], [106, 106, 106]],
+  [3, [1.52, 2.45, 3.94], [8640, 21499, 53497], [1.10, 1.77, 2.85], [144, 232, 373], [178, 178, 178]],
+  [5, [2.01, 3.24, 5.22], [12442, 30959, 77035], [1.50, 2.42, 3.89], [300, 483, 778], [250, 250, 250]],
+  [10, [4.05, 6.52, 10.49], [30959, 77035, 191688], [2.50, 4.03, 6.48], [900, 1449, 2334], [430, 430, 430]],
+  [12, [5.35, 8.62, 13.88], [44581, 110931, 276031], [2.90, 4.67, 7.52], [1224, 1971, 3175], [500, 502, 502]],
+  [15, [8.14, 13.10, 21.11], [77035, 191688, 476981], [3.50, 5.64, 9.08], [1800, 2899, 4669], [500, 520, 540]],
+  [20, [16.37, 26.36, 42.45], [191688, 476981, 1186882], [4.50, 7.25, 11.67], [3000, 4832, 7781], [500, 520, 540]],
 ];
 const tbody = document.getElementById('tbody');
 const fmtTriple = (arr, decimals = 0, suffix = '') => arr.map((v, i) =>

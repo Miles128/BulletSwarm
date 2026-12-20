@@ -313,6 +313,14 @@ export const INSTANT_CURSE_CHANCE = 0.05;
 /** 升级面板把一张普通卡替换为诅咒的概率 */
 export const PANEL_CURSE_CHANCE = 0.05;
 
+/** 卡牌翻面时自动分配（不用玩家选）的概率：其余为玩家自选 */
+export const FLIP_AUTO_CHANCE = 0.8;
+
+/** 卡牌翻面是否自动分配：80% 自动选 1 张，20% 弹出候选面板让玩家选 */
+export function isAutoFlip(roll: () => number = Math.random): boolean {
+  return roll() < FLIP_AUTO_CHANCE;
+}
+
 /** 按权重从卡池取走一张 */
 function takeWeighted(pool: WeightedOption[], roll: () => number): UpgradeOption {
   let total = 0;
@@ -358,11 +366,12 @@ export function drawSingleOption(
   return pool.length > 0 ? takeWeighted(pool, roll) : healOption(0);
 }
 
-/** 抽取不重复的升级卡（默认 4 张，局外「多选」最多 7 张），并按概率混入诅咒 */
+/** 抽取不重复的升级卡（默认 4 张，局外「多选」最多 7 张），并按概率混入诅咒；allowCurse=false 时彻底剔除诅咒规则 */
 export function drawUpgradeOptions(
   state: UpgradeState,
   roll: () => number = Math.random,
-  count = OPTION_COUNT
+  count = OPTION_COUNT,
+  allowCurse = true
 ): UpgradeOption[] {
   const pool = buildUpgradePool(state);
   // 首次抽卡：先从新武器里定下一张，再把所有新武器移出卡池，确保恰好一张新武器
@@ -402,7 +411,7 @@ export function drawUpgradeOptions(
   }
 
   // 5% 概率把一张普通卡替换为诅咒卡；跳过武器卡
-  if (roll() < PANEL_CURSE_CHANCE) {
+  if (allowCurse && roll() < PANEL_CURSE_CHANCE) {
     const avail = availableCurses(state.curseStacks);
     const slots = picks.filter((p) => p.kind !== 'weapon' && p.kind !== 'new');
     if (avail.length > 0 && slots.length > 0) {

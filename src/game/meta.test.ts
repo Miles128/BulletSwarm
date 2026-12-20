@@ -64,19 +64,27 @@ describe('元进度存档', () => {
     expect(meta.runs).toBe(4);
     // 旧存档没有 threatPoints：按已累计局数补齐，现有威胁等级不倒退
     expect(meta.threatPoints).toBe(40);
+    expect(meta.threatXpRemainder).toBe(0);
   });
 
-  it('威胁进度按本局原始经验折算，含保底且单局不封顶', () => {
-    // 经验不足 1000 且存活不满 2 分钟：不累计
-    expect(recordRun(result(10)).meta.threatPoints).toBe(0);
-    // 1000 经验 = 1 点
-    expect(recordRun(result(10, 0, 1000)).meta.threatPoints).toBe(1);
-    // 存活满 2 分钟但经验不足 1000：保底 1 点
-    expect(recordRun(result(10, 0, 500, 120)).meta.threatPoints).toBe(2);
-    // 单局不封顶：30000 经验直接折算 30 点
+  it('威胁进度按本局原始经验折算，余数跨局累计，含保底且单局不封顶', () => {
+    // 250 经验 = 1 点；不足 1 点且存活不满 2 分钟：不累计，但余数保留到下一局
+    const first = recordRun(result(10, 0, 100));
+    expect(first.meta.threatPoints).toBe(0);
+    expect(first.meta.threatXpRemainder).toBe(100);
+    // 下一局 150 经验与上局余数凑满 250：+1 点
+    const second = recordRun(result(10, 0, 150));
+    expect(second.meta.threatPoints).toBe(1);
+    expect(second.meta.threatXpRemainder).toBe(0);
+    // 存活满 2 分钟但经验不足 1 点：保底 +1 点，经验余数照常保留
+    const third = recordRun(result(10, 0, 100, 120));
+    expect(third.meta.threatPoints).toBe(2);
+    expect(third.meta.threatXpRemainder).toBe(100);
+    // 单局不封顶：30000 经验 + 上局余数直接折算 120 点
     const longRun = recordRun(result(10, 0, 30_000));
     expect(longRun.meta.runs).toBe(4);
-    expect(longRun.meta.threatPoints).toBe(32);
+    expect(longRun.meta.threatPoints).toBe(122);
+    expect(longRun.meta.threatXpRemainder).toBe(100);
   });
 
   it('结算：累计金币只增不减，钱包收本局剩余金币的 50% 与成就奖励', () => {

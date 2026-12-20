@@ -159,13 +159,13 @@ export function terrainCtx(threat: number, def: ThreatEventDef): TerrainContext 
   };
 }
 
-/** Boss 地形大招的数值上下文：随首领序号成长，不吃威胁等级；ease 为低威胁降压系数 */
-export function bossTerrainCtx(bossNo: number, ease = 1): TerrainContext {
+/** Boss 地形大招的数值上下文：随首领序号成长，不吃威胁等级 */
+export function bossTerrainCtx(bossNo: number): TerrainContext {
   const mul = bossTerrainScaleMul(bossNo);
   return {
     sizeMul: mul,
     countMul: mul,
-    dmgMul: bossTerrainDamageMul(bossNo) * Math.max(0, ease),
+    dmgMul: bossTerrainDamageMul(bossNo),
   };
 }
 

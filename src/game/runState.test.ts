@@ -33,7 +33,7 @@ describe('createRunState', () => {
 
   it('威胁等级随累计局数提升，并带回敌人强度倍率', () => {
     const low = createRunState(0);
-    // 60 点跨过 0→1（20 点）与 1→2（28 点），升级经验需求进入 1.05^2 档
+    // 60 点 = 15000 原始经验，足以跨过前几级门槛，但远未到 3 级
     const high = createRunState(60);
     expect(high.threat).toBeGreaterThan(low.threat);
     expect(high.enemyHpMul).toBeGreaterThan(low.enemyHpMul);

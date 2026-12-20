@@ -3,7 +3,7 @@ import { achievementMaxedCount } from '../game/meta';
 import type { MetaProgress } from '../game/meta';
 import type { AchievementCategory, CharacterDef, UltimateDef } from '../game/types';
 import { ULTIMATE_MAX_CD_LEVEL, ultimateCdCost } from '../game/ultimates';
-import { characterUnlocked, threatProgress, threatScaling, ultimateCooldown } from '../game/rules';
+import { characterUnlocked, threatProgress, threatScaling, threatTotalXp, ultimateCooldown } from '../game/rules';
 import { ULT_UNLOCK_COST } from '../game/constants';
 import { sfx } from '../audio/sfx';
 import { fmtNum, fmtTime } from './dom';
@@ -152,7 +152,7 @@ export class StartPanel {
     };
 
     const render = (m: MetaProgress): void => {
-      const { level: threat } = threatProgress(m.threatPoints);
+      const { level: threat } = threatProgress(threatTotalXp(m.threatPoints, m.threatXpRemainder));
       const ts = threatScaling(threat);
       const pct = (mul: number): number => Math.round((mul - 1) * 100);
       const unlockedChars = characters.filter((c) =>

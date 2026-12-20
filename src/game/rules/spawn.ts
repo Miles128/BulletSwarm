@@ -1,8 +1,8 @@
 import { ENEMIES } from '../config';
 import { EVENT_TUNING } from '../eventTuning';
 import type { EnemyDef, EnemyKindId, EventKindId } from '../types';
-import { bossThreatEase, bossHp } from './boss';
-import { BOSS_CONTACT_DMG, BOSS_SIZE, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, FIRST_EVENT_AT_BASE, FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_STEP, SPAWN_BASE, SPAWN_LINEAR_PER_MIN, SURROUND_GAP_MAX, SURROUND_GAP_MIN, SURROUND_GAP_SPACING, THREAT_HP, THREAT_SPAWN_CAP, ENEMY_HP_PER_MIN } from '../constants';
+import { bossHp } from './boss';
+import { BOSS_CONTACT_DMG, BOSS_SIZE, BOSS_THREAT_HP_PER_LV, ELITE_COINS, ELITE_DMG, ELITE_HP, ELITE_INTERVAL_MIN, ELITE_RADIUS, EVENT_SUPPLY_AT, ELITE_SIZE, ELITE_SPEED, ELITE_THREAT_RATE, ELITE_XP, ENEMY_CAP_BASE, ENEMY_DISPLAY_SCALE, ENEMY_HP_MUL, ENEMY_SIZE_MAX, ENEMY_SIZE_MIN, ENEMY_SIZE_REF_HP, ENEMY_SLIME_THREAT_DECAY, ENEMY_UNLOCK_THREAT_PUSH, ENEMY_WEIGHT_THREAT, HIGH_THREAT_RAMP_SECONDS, NEW_WEAPON_SHARE_HALF_LIFE, NEW_WEAPON_SHARE_FLOOR, NEW_WEAPON_SHARE_START, SPAWN_BIAS_DRIFT, SPAWN_BIAS_MAX, SPAWN_BIAS_MIN, SPAWN_BIAS_PERIOD, SPAWN_BIAS_SPREAD_END, SPAWN_BIAS_SPREAD_START, SPAWN_BIAS_WOBBLE, SPAWN_BIAS_WOBBLE_SPEED, FIRST_EVENT_AT_BASE, FIRST_EVENT_AT_FLOOR, FIRST_EVENT_AT_STEP, SPAWN_BASE, SPAWN_LINEAR_PER_MIN, SURROUND_GAP_MAX, SURROUND_GAP_MIN, SURROUND_GAP_SPACING, THREAT_HP, THREAT_SPAWN_CAP, ENEMY_HP_PER_MIN } from '../constants';
 
 
 /**
@@ -127,8 +127,8 @@ export interface SpawnTuning {
 
 /**
  * 每秒刷怪数量：按分钟线性增长。
- * 开局 SPAWN_BASE 为 0.4 只/秒，每分钟 +SPAWN_LINEAR_PER_MIN（0.2），
- * 10 分钟 2.4 只/秒。
+ * 开局 SPAWN_BASE 为 0.5 只/秒，每分钟 +SPAWN_LINEAR_PER_MIN（0.2），
+ * 10 分钟 2.5 只/秒。
  * 威胁等级每级 ×1.1 累乘（1.1^等级），整条曲线同倍率放大。
  */
 export function spawnRate(elapsed: number, threat = 0): number {
@@ -251,9 +251,9 @@ export interface EnemySpawnInput {
   kind: EnemyKindId;
   elite: boolean;
   elapsed: number;
-  /** 跨局威胁等级：首领按等级做低威胁降压 */
+  /** 跨局威胁等级：首领按 ×1.2/级 换算独立威胁血量倍率 */
   threat: number;
-  /** 跨局威胁 / 诅咒的生命倍率 */
+  /** 跨局威胁 / 诅咒的生命倍率（小怪为 1.1^威胁，首领内部换算为 1.2^威胁） */
   hpMul: number;
   /** 跨局威胁 / 诅咒的移速倍率 */
   speedMul: number;
@@ -288,18 +288,20 @@ export function enemySpawnStats(input: EnemySpawnInput): EnemySpawnStats {
   const { hpScale, dmgAdd } = spawnTuning(elapsed);
   const eventScale = input.eventScale;
   const size = boss ? BOSS_SIZE : elite ? ELITE_SIZE : enemySize(def.hp);
-  // 低威胁局首领降压：血量与接触伤害按威胁等级打折，威胁 3 级起为 1
-  const bossEase = boss ? bossThreatEase(threat) : 1;
+  const lv = Math.max(0, threat);
+  // hpMul 含小怪威胁倍率 1.1^lv；首领改用独立的 1.2^lv，其余诅咒乘区保留
+  const bossHpMul =
+    hpMul * (Math.pow(BOSS_THREAT_HP_PER_LV, lv) / Math.pow(1 + THREAT_HP, lv));
   return {
-    // 首领血量按出场时间累乘成长，并叠加威胁 / 诅咒的生命倍率
+    // 首领血量按出场时间累乘成长，并叠加诅咒与 1.2^威胁 的生命倍率
     hp: boss
-      ? Math.round(bossHp(elapsed, hpMul) * bossEase)
+      ? bossHp(elapsed, bossHpMul)
       : Math.round((elite ? ELITE_HP : def.hp) * hpScale * hpMul * (eventScale?.hpMul ?? 1)),
     speed: boss
       ? playerSpeed * speedMul
       : (elite ? ELITE_SPEED : def.speed) * speedMul * (input.affixSpeedMul ?? 1),
     dmg: boss
-      ? Math.max(1, Math.round(BOSS_CONTACT_DMG * bossEase))
+      ? Math.max(1, Math.round(BOSS_CONTACT_DMG))
       : (elite ? ELITE_DMG : def.dmg) + dmgAdd + (eventScale?.dmgAdd ?? 0),
     radius: elite ? ELITE_RADIUS : def.radius * size,
     xp: boss ? 300 : elite ? ELITE_XP : def.xp,

@@ -1,6 +1,6 @@
 {
   "timeline": { "times": [180, 360, 540], "endlessInterval": 180 },
-  "body": { "size": 1.1, "baseHp": 10000, "hpPerMin": 1.20, "spawnRateMul": 0.5 },
+  "body": { "size": 1.1, "baseHp": 5000, "hpPerMin": 1.20, "spawnRateMul": 0.5 },
   "damage": { "skillPerBoss": 0.12, "skillPerMin": 0.04 },
   "chase": { "near": 220, "far": 1080, "minMul": 1, "maxMul": 1.4, "farPerBoss": 0.07 },
   "move": { "windupMul": 0.75, "slowFloor": 0.75 },

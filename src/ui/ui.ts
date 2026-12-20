@@ -114,6 +114,7 @@ export class Ui {
   }
 
   hideOverlay(): void {
+    this.panels.cancelAuto();
     this.overlay.hide();
   }
 
@@ -183,6 +184,16 @@ export class Ui {
     title = '升级！'
   ): void {
     this.panels.showLevelUp(options, onPick, reroll, title);
+  }
+
+  /** 卡牌翻面的自动分配轮盘动画：高亮逐张向右、先快后慢，落在 pickedIndex 后回调 */
+  showAutoPick(
+    options: UpgradeOption[],
+    pickedIndex: number,
+    onDone: () => void,
+    title?: string
+  ): void {
+    this.panels.showAutoPick(options, pickedIndex, onDone, title);
   }
 
   showPause(

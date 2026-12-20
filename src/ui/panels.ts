@@ -1,12 +1,23 @@
 import type { UpgradeOption } from '../game/types';
 import type { BalanceAdvice, WeaponDps } from '../game/balance';
-import { threatProgress } from '../game/rules';
+import { threatLevel } from '../game/rules';
 import { REVIVE_COST_RATIO } from '../game/constants';
 import type { ThreatUnlockGroup } from '../game/threatUnlocks';
 import { sfx } from '../audio/sfx';
 import { balanceAdviceHtml, bindWeaponSort, killRateHtml, weaponDamageHtml } from './analysis';
 import { fmtTime, pipsHtml } from './dom';
 import type { Overlay } from './overlay';
+
+/** 候选卡类别中文名：武器升级卡固定用此名，其余与卡池定义一致 */
+const CARD_TAGS: Record<string, string> = {
+  weapon: '武器升级卡',
+  new: '新武器',
+  stat: '属性',
+  leech: '成长',
+  heal: '补给',
+  curse: '诅咒',
+  rare: '稀有',
+};
 
 export interface RerollContext {
   coins: number;
@@ -43,8 +54,8 @@ export interface GameOverSummary {
   wallet: number;
   /** 本局获得的威胁点数（按本局原始经验折算） */
   threatGain: number;
-  /** 结算后的累计威胁点数 */
-  threatPoints: number;
+  /** 结算后的累计原始经验（用于换算威胁等级） */
+  threatXp: number;
   /** 结算前的威胁等级：用于展示本次提升了多少级 */
   threatLevelFrom: number;
 }
@@ -58,7 +69,17 @@ export interface ThreatUpSummary {
 
 /** 局内覆盖层：升级四选一、暂停、结算询问、复活与最终结算 */
 export class Panels {
+  /** 自动抽卡轮盘动画的定时器：面板被强行关闭 / 切面板时必须取消 */
+  private autoTimer: number | null = null;
+
   constructor(private readonly overlay: Overlay) {}
+
+  cancelAuto(): void {
+    if (this.autoTimer !== null) {
+      window.clearTimeout(this.autoTimer);
+      this.autoTimer = null;
+    }
+  }
 
   showLevelUp(
     options: UpgradeOption[],
@@ -66,14 +87,7 @@ export class Panels {
     reroll?: RerollContext,
     title = '升级！'
   ): void {
-    const tags: Record<string, string> = {
-      weapon: '武器强化',
-      new: '新武器',
-      stat: '属性',
-      heal: '补给',
-      curse: '诅咒',
-      rare: '稀有',
-    };
+    this.cancelAuto();
     this.overlay.element.classList.add('show');
     this.overlay.clearKeys();
 
@@ -113,7 +127,7 @@ export class Panels {
                 (o, i) => `
               <button class="card ${o.kind === 'new' ? 'new' : o.kind === 'curse' ? 'curse' : o.kind === 'rare' ? 'rare' : ''}" data-i="${i}">
                 <span class="key">${i + 1}</span>
-                <span class="tag">${tags[o.kind] ?? o.kind}</span>
+                <span class="tag">${CARD_TAGS[o.kind] ?? o.kind}</span>
                 <div class="icon">${o.icon}</div>
                 <div class="name">${o.name}</div>
                 <div class="desc">${o.desc}</div>
@@ -150,6 +164,76 @@ export class Panels {
     };
 
     render(options, reroll ? reroll.coins : 0, reroll ? reroll.cost : 0);
+  }
+
+  /**
+   * 自动分配动画：复用升级几选一的面板与卡片，但不允许点击；
+   * 选中高亮从第一张开始逐张向右轮转，速度由快变慢，最后落在 pickedIndex 对应的卡上并回调。
+   */
+  showAutoPick(
+    options: UpgradeOption[],
+    pickedIndex: number,
+    onDone: () => void,
+    title = '卡牌翻面 · 自动分配'
+  ): void {
+    this.cancelAuto();
+    this.overlay.element.classList.add('show');
+    this.overlay.clearKeys();
+    const panelCls = options.length > 5 ? ' wider' : options.length > 4 ? ' wide' : '';
+    const cardsCls = options.length > 5 ? ' many' : options.length > 4 ? ' five' : '';
+    this.overlay.element.innerHTML = `
+      <div class="panel${panelCls}">
+        <h2>${title}</h2>
+        <p class="sub">正在从 ${options.length} 张候选中自动选择 1 张…</p>
+        <div class="cards auto${cardsCls}">
+          ${options
+            .map(
+              (o) => `
+            <div class="card ${o.kind === 'new' ? 'new' : o.kind === 'curse' ? 'curse' : o.kind === 'rare' ? 'rare' : ''}">
+              <span class="tag">${CARD_TAGS[o.kind] ?? o.kind}</span>
+              <div class="icon">${o.icon}</div>
+              <div class="name">${o.name}</div>
+              <div class="desc">${o.desc}</div>
+              <div class="meta"><span>${o.meta}</span>
+                <span class="pips">${pipsHtml(o.pips, o.total)}</span>
+              </div>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>`;
+
+    const cards = Array.from(this.overlay.element.querySelectorAll<HTMLElement>('.cards.auto .card'));
+    const n = cards.length;
+    if (n === 0) {
+      onDone();
+      return;
+    }
+    const win = Math.min(n - 1, Math.max(0, pickedIndex));
+    // 从第 0 张开始完整轮转两圈，再多走到目标卡，保证画面落在正确卡牌上
+    const total = n * 2 + win + 1;
+    let step = 0;
+    const tick = (): void => {
+      cards.forEach((c) => c.classList.remove('active', 'picked'));
+      const idx = step % n;
+      const card = cards[idx];
+      card.classList.add('active');
+      step += 1;
+      if (step >= total) {
+        card.classList.add('picked');
+        sfx.play('chestStop');
+        this.autoTimer = window.setTimeout(() => {
+          this.autoTimer = null;
+          onDone();
+        }, 320);
+        return;
+      }
+      sfx.play('chestTick');
+      // 步进间隔由 45ms 逐级拉长到约 305ms：先快后慢，落地前明显减速
+      const t = step / total;
+      this.autoTimer = window.setTimeout(tick, 45 + Math.pow(t, 2.4) * 260);
+    };
+    tick();
   }
 
   /**
@@ -289,7 +373,7 @@ export class Panels {
     onQuit: () => void
   ): void {
     this.overlay.element.classList.add('show');
-    const threatLv = threatProgress(s.threatPoints).level;
+    const threatLv = threatLevel(s.threatXp);
     const gained = Math.max(0, threatLv - s.threatLevelFrom);
     const threatLine =
       gained > 0

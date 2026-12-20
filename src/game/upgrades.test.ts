@@ -9,6 +9,7 @@ import {
   drawSingleOption,
   drawUpgradeOptions,
   findCurse,
+  isAutoFlip,
   pickCardCount,
 } from './upgrades';
 
@@ -246,6 +247,18 @@ describe('升级抽卡', () => {
     expect(under.some((p) => p.kind === 'curse')).toBe(true);
     const over = drawUpgradeOptions(state(), rollWithTail(0.06));
     expect(over.some((p) => p.kind === 'curse')).toBe(false);
+  });
+
+  it('剔除诅咒规则后，即使掷出最低值也不会出现诅咒', () => {
+    const picks = drawUpgradeOptions(state(), rollWithTail(0), 4, false);
+    expect(picks).toHaveLength(4);
+    expect(picks.some((p) => p.kind === 'curse')).toBe(false);
+  });
+
+  it('卡牌翻面 80% 自动分配、20% 玩家自选', () => {
+    expect(isAutoFlip(() => 0.79)).toBe(true);
+    expect(isAutoFlip(() => 0.8)).toBe(false);
+    expect(isAutoFlip(() => 0.99)).toBe(false);
   });
 
   it('诅咒达到层数上限后不再出现在候选里', () => {

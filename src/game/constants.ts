@@ -141,18 +141,13 @@ export const ENEMY_HP_MUL = 1;
 export const BOSS_BASE_HP = BOSS.body.baseHp;
 /** Boss 血量增速：每过 1 分钟等比累乘 20% */
 export const BOSS_HP_PER_MIN = BOSS.body.hpPerMin;
+/** Boss 威胁血量倍率：每级 ×1.2 累乘（小怪为 ×1.1） */
+export const BOSS_THREAT_HP_PER_LV = 1.2;
 /** 小怪血量每分钟倍率：按 1.15^t 等比累乘（t 为分钟，公式里 t 只出现一次） */
 export const ENEMY_HP_PER_MIN = 1.15;
 /** Boss 技能伤害成长：每多一只 +12%，每过 1 分钟 +4% */
 export const BOSS_SKILL_DMG_PER_BOSS = BOSS.damage.skillPerBoss;
 export const BOSS_SKILL_DMG_PER_MIN = BOSS.damage.skillPerMin;
-/**
- * 低威胁局首领降压：威胁 0 时首领血量与全部伤害 ×0.75，
- * 威胁每提升 1 级回收 1/3 的差额，威胁 3 级起恢复原值。
- * 威胁 0 尚未解锁后续武器，只靠 5 把起手武器打首领，强度需要单独下调。
- */
-export const BOSS_EASE_FLOOR = 0.75;
-export const BOSS_EASE_THREAT = 3;
 /**
  * Boss 追击速度：远距离 1.4 倍、贴身 1 倍（与玩家同速），中间按距离线性过渡。
  * 阈值按屏幕尺度设定（近 1/4 屏、远约一屏），Boss 一旦离开画面中心就开始提速。
@@ -273,12 +268,11 @@ export const TREASURE_DROP_WEIGHTS: DropWeights = {
  */
 export const CHEST_DROP_RATE: readonly number[] = [0.0005, 0.0012, 0.0028, 0.0058];
 export const ELITE_CHEST_RATE = 0.042;
-/** 宝箱里有 8% 直接给一张局内属性卡，其余按「抽中」判定给 1-3 张升级卡 */
+/** 宝箱里有 8% 直接给一张局内属性卡，其余掷空箱与张数（每箱独立） */
 export const CHEST_UPGRADE_CHANCE = 0.08;
-/** 第 n 次开箱的抽中概率：0.5^n（本局第 1 次必中） */
-export const CHEST_HIT_DECAY = 0.5;
-/** 抽中后的张数权重：1 / 2 / 3 张 */
-export const CHEST_CARD_WEIGHTS: readonly number[] = [70, 25, 5];
+/** 非属性卡分支：cards = floor(log(2.7 / (1 - r)) / log(3))，一个随机数直接出张数 */
+export const CHEST_CARD_NUM = 2.7;
+export const CHEST_CARD_LOG_BASE = 3;
 
 /** 属性宝石单次加成幅度：只加单一属性 2% */
 export const GEM_BONUS = 0.02;
@@ -317,17 +311,17 @@ export const SPAWN_BIAS_SPREAD_START = 0.9;
 export const SPAWN_BIAS_SPREAD_END = 0.55;
 
 /**
- * 刷怪速率按分钟线性增长：开局 0.4 只/秒，每分钟 +0.2 只，
- * 10 分钟 2.4 只/秒、20 分钟 4.4 只/秒。
- * 威胁等级乘数与敌人血量相同（1 + 10%×等级）。
+ * 刷怪速率按分钟线性增长：开局 0.5 只/秒，每分钟 +0.2 只，
+ * 10 分钟 2.5 只/秒、20 分钟 4.5 只/秒。
+ * 威胁等级每级 ×1.1 累乘（1.1^等级）。
  */
 export const SPAWN_LINEAR_PER_MIN = 0.2;
 
 /**
- * 开局刷怪速率：基础 0.4 只/秒，乘威胁的血量倍率（1 + 10%×等级），
- * 因此威胁 0 的开局速率就是 0.4 只/秒，威胁每级把它抬高 10%。
+ * 开局刷怪速率：基础 0.5 只/秒，乘威胁的刷怪倍率（1.1^等级），
+ * 因此威胁 0 的开局速率就是 0.5 只/秒，威胁每级 ×1.1 累乘。
  */
-export const SPAWN_BASE = 0.4;
+export const SPAWN_BASE = 0.5;
 
 /** 同屏上限基准：常规刷怪共用，威胁等级在此基础上每级继续抬升 */
 export const ENEMY_CAP_BASE = 500;
@@ -350,20 +344,27 @@ export const FIRST_EVENT_AT_STEP = 3;
 export const FIRST_EVENT_AT_FLOOR = 30;
 
 /**
- * 跨局威胁：首级需 2 局，之后每级再多要 0.5 局（2 / 2.5 / 3 … 8→9 级正好 6 局）。
- * 等级无上限，越到后期需要的局数越多。
+ * 跨局威胁升级经验：首级 15 威胁点（3750 原始经验），之后每级 ×1.25 累乘（3750、4688、5859…），
+ * 等级无上限；门槛按原始经验精确计算，不再取整到 250 经验倍数。
  */
-export const THREAT_RUNS_BASE = 2;
-export const THREAT_RUNS_STEP = 0.5;
-/** 「一局」的基准威胁点数（10 分钟满局 1 万原始经验），用于门槛与 UI 局数换算 */
+export const THREAT_XP_BASE = 3750;
+/** 威胁升级门槛的每级累乘成长：×1.25 */
+export const THREAT_XP_GROWTH = 0.25;
+/** 「一局」的基准威胁点数（满 10 分钟约 2.4k 原始经验 ≈ 9.5 点，取整为 10 点） */
 export const THREAT_POINTS_PER_RUN = 10;
 /**
- * 威胁点按本局原始经验结算：每 1000 点经验记 1 点。
- * 只吃未乘经验倍率的原始经验，避免诅咒或局外升级的经验加成反过来加速威胁成长。
+ * 威胁点按本局原始经验结算：每 250 点经验记 1 点（10 分钟满局约 2.4k 原始经验 ≈ 10 点）。
+ * 只吃未乘经验倍率的原始经验，避免诅咒或局外升级的经验加成反过来加速威胁成长；
+ * 折算余数跨局累计，单局不设上限。
  */
-export const THREAT_XP_PER_POINT = 1000;
-/** 存活满 2 分钟仍未攒够 1000 经验时保底 1 点，避免速死局零进度 */
+export const THREAT_XP_PER_POINT = 250;
+/** 存活满 2 分钟仍未攒够 1 点经验时保底 1 点，避免速死局零进度 */
 export const THREAT_MIN_SECONDS = 120;
+/**
+ * UI 局数换算用的单局收益成长：每级 ×1.1 累乘（与实际刷怪曲线一致）。
+ * 与升级门槛成长（THREAT_XP_GROWTH）解耦，门槛按更高倍率累乘后每级所需局数会随等级上升。
+ */
+export const THREAT_POINT_GROWTH = 0.1;
 /** 威胁等级对同屏上限的抬升：每级 +4，不设硬顶 */
 export const THREAT_SPAWN_CAP = 4;
 /**

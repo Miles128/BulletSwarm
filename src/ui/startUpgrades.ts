@@ -2,8 +2,7 @@ import { META_UPGRADES } from '../game/config';
 import type { MetaProgress } from '../game/meta';
 import type { MetaUpgradeDef } from '../game/types';
 import { metaLevel, metaUpgradeCost, metaUpgradeText } from '../game/metaUpgrades';
-import { threatProgress, threatScaling } from '../game/rules';
-import { THREAT_POINTS_PER_RUN } from '../game/constants';
+import { threatProgress, threatScaling, threatTotalXp, threatXpPerRun } from '../game/rules';
 import { fmtNum } from './dom';
 import { META_ART, spriteSpan } from './sprites';
 
@@ -32,12 +31,12 @@ const metaCard = (def: MetaUpgradeDef, m: MetaProgress): string => {
 
 /** 升级页：威胁进度卡 + 按作用分组的局外强化格 */
 export function upgradePane(m: MetaProgress): string {
-  const { level: threat, into, need } = threatProgress(m.threatPoints);
+  const { level: threat, into, need } = threatProgress(threatTotalXp(m.threatPoints, m.threatXpRemainder));
   const ts = threatScaling(threat);
   const pct = (mul: number): number => Math.round((mul - 1) * 100);
   const percent = Math.min(100, Math.round((into / need) * 100));
-  // 局数换算：单局约得 THREAT_POINTS_PER_RUN × 刷怪倍率 点（威胁越高单局经验越多）
-  const perRun = THREAT_POINTS_PER_RUN * ts.spawn;
+  // 局数换算：单局约得 threatXpPerRun 原始经验，与升级门槛共用同一收益成长
+  const perRun = threatXpPerRun(threat);
   const remain = (Math.max(0, need - into) / perRun).toFixed(1);
   return `<div class="threat-card">
       <div class="threat-head">

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { DropBody } from './drops';
 import {
   COIN_SPLIT_THRESHOLD,
-  chestHitChance,
   coinDropPlan,
   dropChanceMul,
   rollChest,
@@ -106,27 +105,19 @@ describe('掉落构成', () => {
 });
 
 describe('抽奖宝箱', () => {
-  it('抽中概率按开箱次数减半，首箱必中', () => {
-    expect(chestHitChance(0)).toBe(1);
-    expect(chestHitChance(1)).toBe(0.5);
-    expect(chestHitChance(2)).toBe(0.25);
-    expect(chestHitChance(3)).toBe(0.125);
+  it('每箱独立：8% 属性卡，否则单随机数算张数（10% 空 / 60% 1 张 / 20% 2 张 / 6.7% 3 张…）', () => {
+    expect(rollChest(seq([0.5, 0.09]))).toEqual({ upgrade: false, cards: 0 });
+    expect(rollChest(seq([0.5, 0.11]))).toEqual({ upgrade: false, cards: 1 });
+    expect(rollChest(seq([0.5, 0.5]))).toEqual({ upgrade: false, cards: 1 });
+    expect(rollChest(seq([0.5, 0.69]))).toEqual({ upgrade: false, cards: 1 });
+    expect(rollChest(seq([0.5, 0.71]))).toEqual({ upgrade: false, cards: 2 });
+    expect(rollChest(seq([0.5, 0.89]))).toEqual({ upgrade: false, cards: 2 });
+    expect(rollChest(seq([0.5, 0.91]))).toEqual({ upgrade: false, cards: 3 });
+    expect(rollChest(seq([0.5, 0.97]))).toEqual({ upgrade: false, cards: 4 });
   });
 
   it('8% 分支直接给属性卡，不再抽卡', () => {
-    expect(rollChest(0, seq([0.05]))).toEqual({ upgrade: true, cards: 0 });
-  });
-
-  it('首箱非属性分支必定抽中', () => {
-    expect(rollChest(0, seq([0.5, 0.5, 0.1]))).toEqual({ upgrade: false, cards: 1 });
-    expect(rollChest(0, seq([0.5, 0.5, 0.8]))).toEqual({ upgrade: false, cards: 2 });
-    expect(rollChest(0, seq([0.5, 0.5, 0.97]))).toEqual({ upgrade: false, cards: 3 });
-  });
-
-  it('第二箱起按 50% 递减，落空返回 0 张', () => {
-    expect(rollChest(1, seq([0.5, 0.49, 0.1]))).toEqual({ upgrade: false, cards: 1 });
-    expect(rollChest(1, seq([0.5, 0.5]))).toEqual({ upgrade: false, cards: 0 });
-    expect(rollChest(2, seq([0.5, 0.3]))).toEqual({ upgrade: false, cards: 0 });
+    expect(rollChest(seq([0.05]))).toEqual({ upgrade: true, cards: 0 });
   });
 
   it('宝箱掉率随怪物档位提高，精英另计', () => {

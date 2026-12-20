@@ -112,7 +112,6 @@ import {
   bossEnrageTier,
   bossSkillDamage,
   bossChaseSpeed,
-  bossThreatEase,
   eliteEventCount,
   eventGap,
   eventPool,
@@ -520,9 +519,9 @@ export class EnemySystem {
     return terrainCtx(this.host.threatLevel(), def);
   }
 
-  /** Boss 地形大招上下文：随首领序号成长，不吃威胁等级，只吃低威胁降压 */
+  /** Boss 地形大招上下文：随首领序号成长，不吃威胁等级 */
   private bossTerrainCtx(bossNo: number): TerrainContext {
-    return bossTerrainCtx(bossNo, bossThreatEase(this.host.threatLevel()));
+    return bossTerrainCtx(bossNo);
   }
 
   private planSpecialMarks(def: ThreatEventDef, ctx: TerrainContext): EventMark[] {
@@ -1175,12 +1174,12 @@ export class EnemySystem {
 
   /** Boss 技能伤害统一走成长公式；elapsed 取局内时间，bossNo 区分第几只首领 */
   private bossSkillDmg(e: Enemy, base: number): number {
-    return bossSkillDamage(base, e.bossNo, this.host.elapsed(), this.host.threatLevel());
+    return bossSkillDamage(base, e.bossNo, this.host.elapsed());
   }
 
-  /** 首领固定伤害（普攻 / 幻影接触）：只吃低威胁降压，不随首领序号与局内时间成长 */
+  /** 首领固定伤害（普攻 / 幻影接触）：不随首领序号与局内时间成长 */
   private bossFlatDmg(base: number): number {
-    return Math.max(1, Math.round(base * bossThreatEase(this.host.threatLevel())));
+    return Math.max(1, Math.round(base));
   }
 
   private endBossSkill(e: Enemy, cd: number): void {

@@ -3,7 +3,6 @@ import {
   advanceOmniShot,
   bossHp,
   bossSkillDamage,
-  bossThreatEase,
   chargeSpawnQuota,
   chargeBonusMul,
   circleRadiusMul,
@@ -51,7 +50,14 @@ import {
   surroundCount,
   surroundLayout,
   surroundOutline,
+  threatLevel,
+  threatPointGain,
+  threatPointsPerRun,
+  threatProgress,
   threatScaling,
+  threatTotalXp,
+  threatXpPerRun,
+  threatXpToNext,
   trackLevelSum,
   turnToward,
   twinSpawnPoint,
@@ -75,23 +81,11 @@ import {
 import { ENEMY_BY_ID, EVOLUTION_BY_WEAPON, WEAPON_BY_ID } from './config';
 import type { EnemyDef, WeaponDef, WeaponLevel } from './types';
 
-describe('低威胁局首领降压', () => {
-  it('威胁 0 时 ×0.75，逐级回收，威胁 3 起恢复原值', () => {
-    expect(bossThreatEase(0)).toBeCloseTo(0.75, 6);
-    const lv1 = bossThreatEase(1);
-    const lv2 = bossThreatEase(2);
-    expect(lv1).toBeGreaterThan(bossThreatEase(0));
-    expect(lv2).toBeGreaterThan(lv1);
-    expect(bossThreatEase(3)).toBe(1);
-    expect(bossThreatEase(10)).toBe(1);
-    // 负等级按 0 处理，不会把首领反向上调
-    expect(bossThreatEase(-2)).toBeCloseTo(0.75, 6);
-  });
-
-  it('技能伤害按降压系数结算，威胁 3 起与原公式一致', () => {
+describe('首领技能伤害成长', () => {
+  it('随首领序号与局内时间成长，不存在低威胁降压', () => {
     const raw = 28 * (1 + (180 / 60) * 0.04);
-    expect(bossSkillDamage(28, 1, 180, 3)).toBe(Math.round(raw));
-    expect(bossSkillDamage(28, 1, 180, 0)).toBe(Math.round(raw * 0.75));
+    expect(bossSkillDamage(28, 1, 180)).toBe(Math.round(raw));
+    expect(bossSkillDamage(28, 2, 180)).toBe(Math.round(28 * 1.12 * (1 + 3 * 0.04)));
   });
 });
 
@@ -403,23 +397,23 @@ describe('刷怪规则', () => {
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
   });
 
-  it('开局刷怪速率 0.4 只/秒，之后按分钟线性增长，10 分钟 2.4 只/秒', () => {
-    expect(spawnRate(0)).toBeCloseTo(0.4, 6);
+  it('开局刷怪速率 0.5 只/秒，之后按分钟线性增长，10 分钟 2.5 只/秒', () => {
+    expect(spawnRate(0)).toBeCloseTo(0.5, 6);
     // 每分钟 +0.2，整条曲线无开局压低项
-    expect(spawnRate(600)).toBeCloseTo(2.4, 6);
-    expect(spawnRate(120)).toBeCloseTo(0.8, 6);
-    expect(spawnRate(0, 0)).toBeCloseTo(0.4, 6);
+    expect(spawnRate(600)).toBeCloseTo(2.5, 6);
+    expect(spawnRate(120)).toBeCloseTo(0.9, 6);
+    expect(spawnRate(0, 0)).toBeCloseTo(0.5, 6);
   });
 
-  it('10 分钟常规刷怪速率 2.4 只/秒', () => {
-    expect(spawnRate(600)).toBeCloseTo(2.4, 6);
-    expect(spawnRate(120)).toBeCloseTo(0.8, 6);
+  it('10 分钟常规刷怪速率 2.5 只/秒', () => {
+    expect(spawnRate(600)).toBeCloseTo(2.5, 6);
+    expect(spawnRate(120)).toBeCloseTo(0.9, 6);
   });
 
   it('威胁与生命同倍率放大整条刷怪曲线（开局与增长一起，每级 ×1.1 累乘）', () => {
-    // 开局速率 = 基准 0.4 × 1.1^等级
-    expect(spawnRate(0, 1)).toBeCloseTo(0.4 * 1.1, 6);
-    expect(spawnRate(0, 20)).toBeCloseTo(0.4 * 1.1 ** 20, 6);
+    // 开局速率 = 基准 0.5 × 1.1^等级
+    expect(spawnRate(0, 1)).toBeCloseTo(0.5 * 1.1, 6);
+    expect(spawnRate(0, 20)).toBeCloseTo(0.5 * 1.1 ** 20, 6);
     // 10 分钟整条曲线同倍率
     expect(spawnRate(600, 10)).toBeCloseTo(spawnRate(600, 0) * 1.1 ** 10, 6);
     expect(spawnRate(600, 20)).toBeCloseTo(spawnRate(600, 0) * 1.1 ** 20, 6);
@@ -625,6 +619,35 @@ describe('跨局威胁', () => {
     expect(threatScaling(10).dmg).toBeCloseTo(1.1 ** 10, 6);
     expect(threatScaling(10).spawn).toBeCloseTo(1.1 ** 10, 6);
     expect(threatScaling(6).hp).toBeCloseTo(threatScaling(5).hp * 1.1, 6);
+  });
+
+  it('威胁门槛首级 15 经验点（3750 原始经验），之后每级精确 ×1.25 累乘', () => {
+    expect(threatPointsPerRun(0)).toBe(10);
+    expect(threatXpPerRun(0)).toBe(2500);
+    expect(threatPointsPerRun(5)).toBeCloseTo(10 * 1.1 ** 5, 8);
+    // 首级 15 点 = 3750 经验，之后按原始经验 ×1.25 累乘，不取整到 250 经验倍数
+    expect(threatXpToNext(0)).toBe(3750);
+    expect(threatXpToNext(1)).toBe(4688);
+    expect(threatXpToNext(2)).toBe(5859);
+    for (let lv = 0; lv <= 12; lv++) {
+      expect(threatXpToNext(lv)).toBe(Math.round(3750 * Math.pow(1.25, lv)));
+    }
+    expect(threatTotalXp(16, 100)).toBe(4100);
+    // 累计门槛正好升一级，级内进度归零
+    expect(threatProgress(3750)).toEqual({ level: 1, into: 0, need: threatXpToNext(1) });
+    expect(threatLevel(3750 + threatXpToNext(1) - 1)).toBe(1);
+    expect(threatLevel(3750 + threatXpToNext(1))).toBe(2);
+  });
+
+  it('威胁点每 250 原始经验记 1 点，余数跨局累计，满 2 分钟保底 1 点', () => {
+    expect(threatPointGain(249, 60)).toEqual({ points: 0, remainder: 249 });
+    // 上一局余数 249 与 1 点经验凑满 250
+    expect(threatPointGain(1, 60, 249)).toEqual({ points: 1, remainder: 0 });
+    expect(threatPointGain(100, 120)).toEqual({ points: 1, remainder: 100 });
+    expect(threatPointGain(2500, 60)).toEqual({ points: 10, remainder: 0 });
+    // 非法 / 负数输入按 0 处理，余数夹回 [0, 250)
+    expect(threatPointGain(-50, 60, -30)).toEqual({ points: 0, remainder: 0 });
+    expect(threatPointGain(10, 60, 999)).toEqual({ points: 1, remainder: 9 });
   });
 
   it('同屏上限基准 500，威胁每级 +4 无硬顶，10 分钟仍受时间曲线限制', () => {
@@ -1199,21 +1222,27 @@ describe('敌人生成数值推导', () => {
     expect(s.size).toBe(1.5);
   });
 
-  it('首领：血量走时间成长并按威胁降压，追击速度以玩家速度为基准，贴图不再额外放大', () => {
+  it('首领：血量走时间成长、无降压系数，追击速度以玩家速度为基准，贴图不再额外放大', () => {
     const s = enemySpawnStats({ ...base, kind: 'boss', elite: false, elapsed: 180, speedMul: 1.5 });
-    expect(s.hp).toBe(Math.round(bossHp(180, 1) * bossThreatEase(0)));
+    expect(s.hp).toBe(bossHp(180, 1));
     expect(s.speed).toBe(300);
-    expect(s.dmg).toBe(Math.max(1, Math.round(BOSS_CONTACT_DMG * bossThreatEase(0))));
+    expect(s.dmg).toBe(Math.max(1, Math.round(BOSS_CONTACT_DMG)));
     expect(s.xp).toBe(300);
     expect(s.coins).toBe(400);
     expect(s.displayScale).toBe(s.size);
   });
 
-  it('威胁 3 级起首领恢复原血量与接触伤害', () => {
-    const s = enemySpawnStats({ ...base, kind: 'boss', elite: false, elapsed: 180, threat: 3 });
-    expect(s.hp).toBe(bossHp(180, 1));
+  it('首领威胁血量倍率按 1.2^等级累乘（独立于小怪的 1.1^等级）', () => {
+    const s = enemySpawnStats({
+      ...base,
+      kind: 'boss',
+      elite: false,
+      elapsed: 180,
+      threat: 3,
+      hpMul: 1.1 ** 3,
+    });
+    expect(s.hp).toBe(bossHp(180, 1.2 ** 3));
     expect(s.dmg).toBe(BOSS_CONTACT_DMG);
-    expect(bossThreatEase(9)).toBe(1);
   });
 
   it('威胁倍率与事件增益叠乘在普通怪血量上', () => {

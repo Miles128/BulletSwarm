@@ -1,7 +1,7 @@
 import {
-  CHEST_CARD_WEIGHTS,
+  CHEST_CARD_LOG_BASE,
+  CHEST_CARD_NUM,
   CHEST_DROP_RATE,
-  CHEST_HIT_DECAY,
   CHEST_UPGRADE_CHANCE,
   ELITE_CHEST_RATE,
   ELITE_DROP_RATE,
@@ -180,25 +180,18 @@ export interface ChestResult {
   cards: number;
 }
 
-/** 第 n 次开箱的抽中概率（n 从 0 开始）：100% / 50% / 25% … */
-export function chestHitChance(opened: number): number {
-  return Math.pow(CHEST_HIT_DECAY, Math.max(0, Math.floor(opened)));
-}
-
 /**
- * 开箱结算：先掷 8% 属性卡，再按 0.5^n 判定是否抽中升级卡，
- * 抽中后按 70 / 25 / 5 的权重给 1-3 张。概率不受局外加成影响。
+ * 开箱结算（每箱独立）：8% 直接给属性卡；否则一个随机数 r 直接算张数：
+ * cards = floor(log(2.7 / (1 - r)) / log(3))
+ * 10% 空箱、60% 1 张、20% 2 张、6.7% 3 张、2.2% 4 张，以此类推。
  */
-export function rollChest(opened: number, roll: () => number = Math.random): ChestResult {
+export function rollChest(roll: () => number = Math.random): ChestResult {
   if (roll() < CHEST_UPGRADE_CHANCE) return { upgrade: true, cards: 0 };
-  if (roll() >= chestHitChance(opened)) return { upgrade: false, cards: 0 };
-  const r = roll() * 100;
-  let acc = 0;
-  for (let i = 0; i < CHEST_CARD_WEIGHTS.length; i++) {
-    acc += CHEST_CARD_WEIGHTS[i];
-    if (r < acc) return { upgrade: false, cards: i + 1 };
-  }
-  return { upgrade: false, cards: 1 };
+  const r = Math.min(1 - 1e-9, Math.max(0, roll()));
+  return {
+    upgrade: false,
+    cards: Math.floor(Math.log(CHEST_CARD_NUM / (1 - r)) / Math.log(CHEST_CARD_LOG_BASE)),
+  };
 }
 
 /**

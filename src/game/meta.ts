@@ -1,8 +1,8 @@
 /** 本地元进度：累计金币、钱包、局外升级、最佳纪录、成就。localStorage 异常时静默降级。 */
 
 import { bumpWeaponEvolves, claimAchievements, mergeWeaponDamage } from './metaAchievements';
-import { THREAT_POINTS_PER_RUN } from './constants';
-import { threatPointsFromXp } from './rules';
+import { THREAT_POINTS_PER_RUN, THREAT_XP_PER_POINT } from './constants';
+import { threatPointGain } from './rules';
 import type { AchievementDef } from './types';
 
 /** 成就用到的最佳值与累计统计，旧存档缺省全部为 0 */
@@ -40,10 +40,12 @@ export interface MetaProgress {
   totalKills: number;
   runs: number;
   /**
-   * 威胁进度点数（10 点 ≈ 一局满 10 分钟）：局末按本局原始经验折算，
+   * 威胁进度点数（每 250 原始经验 1 点，满 10 分钟约 10 点）：局末按本局原始经验折算，
    * 存活满 2 分钟保底 1 点，单局获取量不设上限。
    */
   threatPoints: number;
+  /** 折算威胁点后剩余的原始经验（< 每点经验阈值），跨局累计避免取整丢失 */
+  threatXpRemainder: number;
   bossKills: number;
   wins: number;
   /** 成就用的最佳值与累计统计 */
@@ -114,6 +116,7 @@ const empty = (): MetaProgress => ({
   totalKills: 0,
   runs: 0,
   threatPoints: 0,
+  threatXpRemainder: 0,
   bossKills: 0,
   wins: 0,
   stats: emptyStats(),
@@ -182,6 +185,10 @@ export function loadMeta(): MetaProgress {
           : data.threatRuns !== undefined
             ? num(data.threatRuns) * THREAT_POINTS_PER_RUN
             : num(data.runs) * THREAT_POINTS_PER_RUN,
+      threatXpRemainder: Math.min(
+        THREAT_XP_PER_POINT - 1,
+        Math.max(0, Math.floor(num(data.threatXpRemainder)))
+      ),
       bossKills: num(data.bossKills),
       wins: num(data.wins),
       stats: readStats(data.stats),
@@ -279,8 +286,10 @@ export function recordRun(r: RunResult): {
   const carry = Math.floor(earned * WALLET_CARRY_RATE);
   const bossKills = Math.max(0, Math.round(r.bossKills));
   meta.runs += 1;
-  // 威胁进度按本局原始经验折算，单局获取量不设上限
-  meta.threatPoints += threatPointsFromXp(r.xp, r.time);
+  // 威胁进度按本局原始经验折算，余数跨局累计，单局获取量不设上限
+  const threatGain = threatPointGain(r.xp, r.time, meta.threatXpRemainder);
+  meta.threatPoints += threatGain.points;
+  meta.threatXpRemainder = threatGain.remainder;
   meta.lifetimeCoins += earned;
   meta.wallet += carry;
   meta.totalKills += Math.max(0, Math.round(r.kills));

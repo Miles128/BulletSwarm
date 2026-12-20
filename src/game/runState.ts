@@ -1,6 +1,6 @@
 import { BASE_HP } from './constants';
 import { emptyRareEffects } from './rareCards';
-import { threatLevel, threatScaling, nextXp } from './rules';
+import { threatLevel, threatScaling, threatTotalXp, nextXp } from './rules';
 import type { RareEffects, WeaponMod } from './types';
 
 /** 属性面板的对比基准：角色被动结算完成后的初始值 */
@@ -125,8 +125,6 @@ export interface RunState {
   reviveCount: number;
   /** 局外「多选」：升级候选卡的加成档位（每 1 点 = 多 1 张保底，小数部分为多 1 张的概率） */
   pickBonus: number;
-  /** 本局已开过的抽奖宝箱数量：决定本次抽中概率 0.5^n（第 1 次必中） */
-  chestOpened: number;
   /** 局外「鉴宝」：非首领宝物掉率倍率（1 + 0.01 × 等级），首领固定掉落不吃 */
   dropMul: number;
   /** 角色对单把武器的专属倍率：键为武器 id，空对象表示无 */
@@ -199,6 +197,8 @@ export interface RunState {
   /** 本局首次选卡是否已完成：未完成前的抽卡（含重抽）都保底恰好一张新武器 */
   firstPickDone: boolean;
   pendingPicks: number;
+  /** 待翻面结算的即时卡牌数量：每张 80% 自动选 1、20% 弹出候选面板让玩家选 */
+  pendingFlips: number;
   /** 局外「开局」待弹的开局抽卡次数 */
   startPicks: number;
   settleOpen: boolean;
@@ -216,9 +216,9 @@ export interface RunState {
   meters: RunMeters;
 }
 
-/** 生成一局全新的初始状态；threatPoints 为累计威胁点数（1 局 = 10 点） */
-export function createRunState(threatPoints: number): RunState {
-  const threat = threatLevel(threatPoints);
+/** 生成一局全新的初始状态；threatPoints / threatXpRemainder 为累计威胁点与折算余数经验 */
+export function createRunState(threatPoints: number, threatXpRemainder = 0): RunState {
+  const threat = threatLevel(threatTotalXp(threatPoints, threatXpRemainder));
   const scale = threatScaling(threat);
   return {
     hp: BASE_HP,
@@ -253,7 +253,6 @@ export function createRunState(threatPoints: number): RunState {
     undyingCharges: 0,
     reviveCount: 0,
     pickBonus: 0,
-    chestOpened: 0,
     dropMul: 1,
     weaponMods: {},
 
@@ -306,6 +305,7 @@ export function createRunState(threatPoints: number): RunState {
     levelUpOpen: false,
     firstPickDone: false,
     pendingPicks: 0,
+    pendingFlips: 0,
     startPicks: 0,
     settleOpen: false,
     settlePending: false,

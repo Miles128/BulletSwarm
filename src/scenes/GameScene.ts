@@ -114,7 +114,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
 
   private meta: MetaProgress = loadMeta();
   /** 本局全部可变状态：重开时整体替换，避免逐项复位漏字段 */
-  run: RunState = createRunState(this.meta.threatPoints);
+  run: RunState = createRunState(this.meta.threatPoints, this.meta.threatXpRemainder);
 
   private characterId = 'ranger';
   private running = false;

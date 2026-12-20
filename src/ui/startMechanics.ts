@@ -1,5 +1,5 @@
 import { ENEMIES, THREAT_EVENTS, WEAPONS } from '../game/config';
-import { eventGapBounds, spawnRate, spawnTuning, threatScaling } from '../game/rules';
+import { eventGapBounds, spawnRate, spawnTuning, threatScaling, threatXpToNext } from '../game/rules';
 import {
   BOSS_EVENT_RESUME_GAP,
   BOSS_TIMES,
@@ -41,15 +41,14 @@ import {
   THREAT_MIN_SECONDS,
   THREAT_SPAWN_CAP,
   THREAT_XP_COST,
+  THREAT_XP_GROWTH,
   THREAT_XP_PER_POINT,
 } from '../game/constants';
 import { BOSS_DROPS } from '../game/drops';
 import type { PickupKind } from '../game/drops';
 import { WALLET_CARRY_RATE } from '../game/meta';
 import {
-  CHEST_CARD_WEIGHTS,
   CHEST_DROP_RATE,
-  CHEST_HIT_DECAY,
   CHEST_UPGRADE_CHANCE,
   ELITE_CHEST_RATE,
 } from '../game/constants';
@@ -221,9 +220,11 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '威胁点',
-          `每 ${THREAT_XP_PER_POINT} 点本局原始经验记 1 点，单局不封顶；存活满 ${mins(
+          `每 ${THREAT_XP_PER_POINT} 点本局原始经验记 1 点，折算余数跨局累计、单局不封顶；存活满 ${mins(
             THREAT_MIN_SECONDS
-          )} 分钟保底 1 点。`
+          )} 分钟保底 1 点。威胁升级首级需 ${threatXpToNext(0) / THREAT_XP_PER_POINT} 经验点（${threatXpToNext(
+            0
+          )} 原始经验），之后每级 ×${(1 + THREAT_XP_GROWTH).toFixed(2)} 累乘。`
         )
       ),
     },
@@ -264,7 +265,7 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '抽奖宝箱',
-          `小怪按掉落等级 ${CHEST_DROP_RATE.map((v) => (v * 100).toFixed(2)).join(' / ')}% 掉落，精英 ${(ELITE_CHEST_RATE * 100).toFixed(1)}%，宝箱虫与首领固定 1 个；首箱必中，之后每箱抽中概率按 ${(CHEST_HIT_DECAY * 100).toFixed(0)}% 递减，抽中给 1-${CHEST_CARD_WEIGHTS.length} 张升级卡，另有 ${(CHEST_UPGRADE_CHANCE * 100).toFixed(0)}% 直接给一张局内属性卡。`
+          `小怪按掉落等级 ${CHEST_DROP_RATE.map((v) => (v * 100).toFixed(2)).join(' / ')}% 掉落，精英 ${(ELITE_CHEST_RATE * 100).toFixed(1)}%，宝箱虫与首领固定 1 个；每箱独立结算：10% 空箱、60% 给 1 张、20% 给 2 张、6.7% 给 3 张，之后每多 1 张概率 ÷3，另有 ${(CHEST_UPGRADE_CHANCE * 100).toFixed(0)}% 直接给一张局内属性卡。`
         ),
         row('首领掉落', `首领固定掉落 ${describeDrops(BOSS_DROPS)}，不受威胁掉率衰减影响。`)
       ),

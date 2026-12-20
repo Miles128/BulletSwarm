@@ -1,5 +1,5 @@
 import { ACHIEVEMENTS } from './config';
-import { threatLevel } from './rules';
+import { threatLevel, threatTotalXp } from './rules';
 import type { AchievementDef, AchievementMetric } from './types';
 import type { MetaProgress } from './meta';
 
@@ -19,7 +19,7 @@ const ACHIEVEMENT_METRIC_VALUE: Record<
   maxCombo: (m) => m.maxCombo,
   bossKills: (m) => m.bossKills,
   lifetimeCoins: (m) => m.lifetimeCoins,
-  threatLevel: (m) => threatLevel(m.threatPoints),
+  threatLevel: (m) => threatLevel(threatTotalXp(m.threatPoints, m.threatXpRemainder)),
   metaLevelSum: (m) => Object.values(m.upgrades).reduce((sum, lv) => sum + lv, 0),
   ultimateUnlocks: (m) => m.ultimateUnlocks.length,
   bestLevel: (m) => m.stats.bestLevel,
