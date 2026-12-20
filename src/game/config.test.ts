@@ -27,6 +27,8 @@ describe('数据配置', () => {
     expect(coins).toEqual([...coins].sort((a, b) => a - b));
     const threats = CHARACTERS.map((c) => c.unlockThreat);
     expect(threats).toEqual([...threats].sort((a, b) => a - b));
+    // 每个威胁等级只解锁一个角色
+    expect(new Set(threats).size).toBe(threats.length);
     // 每个角色最多 3 个属性改变数字，避免同质化的堆数值角色
     const defaults = { hpMul: 1, speedMul: 1, dmgTakenMul: 1, dmgMul: 1, critAdd: 0, cdMul: 1, regen: 0 };
     for (const c of CHARACTERS) {
