@@ -54,6 +54,7 @@ function makeHost() {
   let run = createRunState(0);
   let meta = loadMeta();
   let running = false;
+  let infinite = false;
   const live: AchievementDef[] = [];
   const host: RunFlowHost = {
     hostScene: rig.scene,
@@ -69,6 +70,7 @@ function makeHost() {
     setMeta: (next: MetaProgress) => (meta = next),
     getRunning: () => running,
     setRunning: (v: boolean) => (running = v),
+    getInfinite: () => infinite,
     getCharacterId: () => CHARACTERS[0].id,
     getUltimateId: () => null as UltimateKindId | null,
     getLiveUnlocked: () => live,
@@ -92,6 +94,7 @@ function makeHost() {
     player,
     getMeta: () => meta,
     isRunning: () => running,
+    setInfinite: (v: boolean) => (infinite = v),
   };
 }
 
@@ -206,6 +209,34 @@ describe('runFlow 单局生命周期', () => {
     const [summary] = settle.uiMocks.showGameOver.mock.calls[0];
     expect(summary.victory).toBe(true);
     expect(summary.cleared).toBe(true);
+  });
+
+  it('无限模式：重置为无限对局，跳过首领结算询问，结算不写存档且可保持无限重开', () => {
+    const rig = makeHost();
+    rig.setInfinite(true);
+    resetRun(rig.host);
+    expect(rig.host.getRun().infinite).toBe(true);
+
+    const run = rig.host.getRun();
+    run.reachedVictory = true;
+    askSettle(rig.host);
+    expect(rig.uiMocks.showSettle).not.toHaveBeenCalled();
+    expect(run.settleOpen).toBe(false);
+    expect(run.reachedVictory).toBe(true);
+
+    run.elapsed = 120;
+    run.kills = 50;
+    run.coins = 400;
+    finishRun(rig.host, false, true);
+    expect(rig.uiMocks.showGameOver).toHaveBeenCalledTimes(1);
+    const [summary, onRestart] = rig.uiMocks.showGameOver.mock.calls[0];
+    expect(summary.infinite).toBe(true);
+    expect(summary.carry).toBe(0);
+    expect(summary.threatGain).toBe(0);
+    expect(summary.coins).toBe(400);
+    onRestart();
+    expect(rig.host.getRun().infinite).toBe(true);
+    expect(rig.host.getRun().kills).toBe(0);
   });
 });
 

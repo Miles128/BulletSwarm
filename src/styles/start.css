@@ -615,6 +615,60 @@ details.fold .fi .gspr {
   border-radius: 0;
 }
 
+.mode-row {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.625rem;
+}
+
+.mode-label {
+  font-size: 0.96875rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.mode-switch {
+  display: inline-flex;
+  gap: 0.1875rem;
+  padding: 0.1875rem;
+  background: var(--panel-2);
+  border-radius: 999px;
+}
+
+.mode-btn {
+  padding: 0.3125rem 0.875rem;
+  font: 700 1rem/1 var(--ui-font);
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    color 0.12s,
+    background 0.12s;
+}
+
+.mode-btn:hover:not(.sel) {
+  color: var(--text);
+}
+
+.mode-btn.sel {
+  color: var(--btn-ink);
+  background: linear-gradient(180deg, #ffd23f, #ff9f1c);
+}
+
+.mode-btn[data-mode='infinite'].sel {
+  color: #062522;
+  background: linear-gradient(180deg, #6ff5e6, #2bb8c9);
+}
+
+.mode-note {
+  font-size: 0.96875rem;
+  color: #9fe7df;
+}
+
 .run-summary h4 {
   margin: 0;
   font-size: 1rem;
@@ -704,6 +758,22 @@ details.fold .fi .gspr {
   100% {
     left: 122%;
   }
+}
+
+.btn-start.is-infinite {
+  color: #06131f;
+  background: linear-gradient(135deg, #2bc8d9 0%, #4f8cff 48%, #9a6bff 100%);
+  box-shadow:
+    0 16px 32px -16px rgba(79, 140, 255, 0.95),
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    inset 0 -2px 0 rgba(6, 19, 31, 0.22);
+}
+
+.btn-start.is-infinite:hover {
+  box-shadow:
+    0 22px 40px -18px rgba(79, 140, 255, 1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -2px 0 rgba(6, 19, 31, 0.22);
 }
 
 .btn-start:hover {

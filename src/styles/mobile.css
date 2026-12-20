@@ -352,6 +352,17 @@
     backdrop-filter: none;
   }
 
+  .mode-row {
+    flex: none;
+    gap: 4px 8px;
+  }
+
+  .mode-label,
+  .mode-note,
+  .mode-btn {
+    font-size: 12px;
+  }
+
   .sum-strip {
     flex: none;
     gap: 2px 8px;

@@ -53,6 +53,8 @@ export interface GameOverSummary {
   threatXp: number;
   /** 结算前的威胁等级：用于展示本次提升了多少级 */
   threatLevelFrom: number;
+  /** 无限模式（不写入存档） */
+  infinite?: boolean;
 }
 
 /** 威胁升级弹窗数据：升级前后等级与每一级新解锁的内容 */
@@ -395,7 +397,9 @@ export class Panels {
           <div class="s"><b>${s.bossKills}</b><span>首领击杀</span></div>
         </div>
         <div class="meta-line">
-          本局金币 <b>${s.coins}</b> · 结转 <b>+${s.carry}</b> · 钱包 <b>${s.wallet}</b> · ${threatLine}
+          本局金币 <b>${s.coins}</b> · 结转 <b>+${s.carry}</b> · 钱包 <b>${s.wallet}</b> · ${threatLine}${
+            s.infinite ? ' · <b>无限模式（不计入存档）</b>' : ''
+          }
         </div>
         ${weaponDamageHtml(s.weapons)}
         ${killRateHtml(s.killRate, s.killTimeline, s.kills)}

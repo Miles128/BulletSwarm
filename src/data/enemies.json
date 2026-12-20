@@ -102,7 +102,7 @@
     "name": "雷电兽",
     "hp": 140,
     "speedMul": 0.8,
-    "dmg": 6,
+    "dmg": 3,
     "radius": 12,
     "xp": 11,
     "coins": 11,

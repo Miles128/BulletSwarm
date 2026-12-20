@@ -16,6 +16,7 @@ import { sfx } from '../audio/sfx';
 import { checkLiveAchievements, loadMeta } from '../game/meta';
 import type { MetaProgress, RunResult } from '../game/meta';
 import { buyMetaUpgrade } from '../game/metaUpgrades';
+import { infiniteMeta as buildInfiniteMeta } from '../game/infinite';
 import {
   buyUltimate,
   loadUltimateChoice,
@@ -106,6 +107,10 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   fx!: FxSystem;
 
   private meta: MetaProgress = loadMeta();
+  /** 无限模式：局内用派生全满存档计算，不写入真实存档 */
+  private infinite = false;
+  /** 无限模式派生的全满元进度视图（按需生成，进入 / 退出模式时清空） */
+  private infiniteMeta: MetaProgress | null = null;
   /** 本局全部可变状态：重开时整体替换，避免逐项复位漏字段 */
   run: RunState = createRunState(this.meta.threatPoints, this.meta.threatXpRemainder);
 
@@ -234,8 +239,17 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.toast(`配色 · ${THEME_BY_ID[this.theme].name}`);
   }
 
+  /** 当前生效的局外进度：无限模式返回派生的全满视图，其余走真实存档 */
+  private activeMeta(): MetaProgress {
+    if (!this.infinite) return this.meta;
+    if (!this.infiniteMeta) this.infiniteMeta = buildInfiniteMeta(this.meta);
+    return this.infiniteMeta;
+  }
+
   /** 展示开始页并等待玩家选角开局 */
   private showStart(): void {
+    this.infinite = false;
+    this.infiniteMeta = null;
     this.resetRun();
     // 开始页要压成暗底：把主题背景两层染暗，怪与弹幕才是亮的，避免整屏发灰
     this.bg.setTint(0x242032);
@@ -253,7 +267,9 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       this.ultimateId = (first as UltimateKindId | undefined) ?? null;
     }
     this.ui.showStart(this.meta, CHARACTERS, this.characterId, ULTIMATES, this.ultimateId, {
-      onStart: (charId) => {
+      onStart: (charId, infinite) => {
+        this.infinite = infinite;
+        this.infiniteMeta = infinite ? buildInfiniteMeta(this.meta) : null;
         this.characterId = charId;
         // 正式对局接管画布，演示层连同补间一起清掉，背景恢复主题原色
         this.demo.stop();
@@ -333,7 +349,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       player: () => this.player,
       input: () => playerInput(this),
       ui: this.ui,
-      meta: () => this.meta,
+      meta: () => this.activeMeta(),
       running: () => this.running,
       enemies: () => this.enemySystem.enemies,
       killEnemy: (e) => this.killEnemy(e),
@@ -567,11 +583,15 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   }
 
   getMeta(): MetaProgress {
-    return this.meta;
+    return this.activeMeta();
   }
 
   setMeta(meta: MetaProgress): void {
     this.meta = meta;
+  }
+
+  getInfinite(): boolean {
+    return this.infinite;
   }
 
   getRunning(): boolean {
@@ -686,10 +706,13 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.achAcc += dt;
     if (this.achAcc >= 0.5) {
       this.achAcc = 0;
-      const unlocked = checkLiveAchievements(this.runSnapshot(false));
-      if (unlocked.length > 0) {
-        this.liveUnlocked.push(...unlocked);
-        this.toastAchievements(unlocked);
+      // 无限模式是无存档沙盒：不检测 / 颁发成就，避免写读真实存档
+      if (!this.run.infinite) {
+        const unlocked = checkLiveAchievements(this.runSnapshot(false));
+        if (unlocked.length > 0) {
+          this.liveUnlocked.push(...unlocked);
+          this.toastAchievements(unlocked);
+        }
       }
     }
   }
