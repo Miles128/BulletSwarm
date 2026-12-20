@@ -18,7 +18,7 @@
   display: flex;
 }
 
-/* 自动分配结果停留 3 秒后的淡出 */
+/* 自动分配结果停留 2 秒后的淡出 */
 #overlay.fade-out {
   animation: overlayFadeOut 0.26s ease-out forwards;
 }

@@ -201,9 +201,9 @@ export class Panels {
     // 从第 0 张开始完整轮转两圈，再多走到目标卡，保证画面落在正确卡牌上
     const total = n * 2 + win + 1;
     const steps = total - 1;
-    // 转动阶段总时长约 3.6 秒 + 落地停留 3 秒 + 淡出 0.26 秒出结果
+    // 转动阶段总时长约 3.6 秒 + 落地停留 2 秒 + 淡出 0.26 秒出结果
     const DURATION_MS = 3600;
-    const HOLD_MS = 3000;
+    const HOLD_MS = 2000;
     const FADE_MS = 260;
     const START_DELAY = 55;
     // 按 0..1 的进度用 2.4 次幂分配延迟：开头几十毫秒一跳，结尾逐步拉长到一秒左右
@@ -220,7 +220,7 @@ export class Panels {
       if (step >= total) {
         card.classList.add('picked');
         sfx.play('chestStop');
-        // 落地结果完整停留 3 秒，再淡出并交给结算回调
+        // 落地结果完整停留 2 秒，再淡出并交给结算回调
         this.autoTimer = window.setTimeout(() => {
           this.overlay.element.classList.add('fade-out');
           this.autoTimer = window.setTimeout(() => {
