@@ -148,7 +148,13 @@ const ULT_NAMES: Readonly<Record<number, string>> = {
 const statVal = (v: number): string => (Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2))));
 
 /** 折叠卡：图鉴统一形态，默认收起，点开后看描述与数值；locked 为未解锁置灰 */
-const fold = (icon: string, name: string, tag: string, body: string, locked = false): string => `<details class="fold${locked ? ' locked' : ''}">
+const fold = (
+  icon: string,
+  name: string,
+  tag: string,
+  body: string,
+  locked = false
+): string => `<details class="fold${locked ? ' locked' : ''}">
   <summary><span class="fi">${icon}</span>${name}${tag ? `<span class="ftag">${tag}</span>` : ''}</summary>
   <div class="fbody">${body}</div>
 </details>`;
@@ -206,12 +212,7 @@ const weaponFold = (def: (typeof WEAPONS)[number], level: number): string => {
 const evoFold = (def: (typeof EVOLUTIONS)[number]): string => {
   const weapon = WEAPONS.find((w) => w.id === def.weaponId);
   const name = weapon?.name ?? def.weaponId;
-  return fold(
-    spriteSpan(WEAPON_ART[def.weaponId]) || weapon?.icon || '超',
-    def.name,
-    `源自 ${name}`,
-    def.desc
-  );
+  return fold(spriteSpan(WEAPON_ART[def.weaponId]) || weapon?.icon || '超', def.name, `源自 ${name}`, def.desc);
 };
 
 /** 属性卡折叠卡：属性、层数上限与等级门槛 */
@@ -243,9 +244,12 @@ const ultFold = (def: UltimateDef): string =>
 
 /** 地形事件折叠卡：解锁威胁与独立冷却 */
 const eventFold = (def: (typeof THREAT_EVENTS)[number]): string =>
-  fold(def.label.slice(0, 1), def.label, `威胁 ≥${def.unlockThreat}`, `${def.sub}${stats([
-    ['单事件冷却', `${def.cooldown} 秒`],
-  ])}`);
+  fold(
+    def.label.slice(0, 1),
+    def.label,
+    `威胁 ≥${def.unlockThreat}`,
+    `${def.sub}${stats([['单事件冷却', `${def.cooldown} 秒`]])}`
+  );
 
 /** 图鉴分节：首领、怪物、地形事件、武器、进化、卡牌、大招、词缀与诅咒 */
 export function codexSections(threatLv: number): DocSection[] {
@@ -332,9 +336,9 @@ export function codexSections(threatLv: number): DocSection[] {
       body: `<h4 class="cdx-h4">精英词缀</h4>
         <div class="cdx-grid">${AFFIXES.map((a) => fold(a.name.slice(0, 1), a.name, '词缀', a.desc)).join('')}</div>
         <h4 class="cdx-h4">诅咒</h4>
-        <div class="cdx-grid">${CURSES.map((c) =>
-          fold(c.icon, c.name, `诅咒 · 最多 ${c.max} 层`, c.desc)
-        ).join('')}</div>`,
+        <div class="cdx-grid">${CURSES.map((c) => fold(c.icon, c.name, `诅咒 · 最多 ${c.max} 层`, c.desc)).join(
+          ''
+        )}</div>`,
     },
   ];
 }
@@ -353,10 +357,7 @@ export function docsPane(threat: number): string {
         (g) => `<div class="codex-group">
           <span class="codex-group-t">${g.title}</span>
           ${g.sections
-            .map(
-              (s) =>
-                `<button class="${s.id === firstId ? 'sel' : ''}" data-sec="${s.id}">${s.title}</button>`
-            )
+            .map((s) => `<button class="${s.id === firstId ? 'sel' : ''}" data-sec="${s.id}">${s.title}</button>`)
             .join('')}
         </div>`
       )

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceOmniShot,
+  boomerangEngageRange,
   bossHp,
   bossSkillDamage,
   chargeSpawnQuota,
@@ -132,7 +133,8 @@ describe('诅咒回春节拍', () => {
   });
 });
 
-describe('AOE 半径折算', () => {  it('AOE：射程 +10% 只放大半径 2.5%（提升量的 25%）', () => {
+describe('AOE 半径折算', () => {
+  it('AOE：射程 +10% 只放大半径 2.5%（提升量的 25%）', () => {
     expect(circleRadiusMul(1)).toBeCloseTo(1, 5);
     expect(circleRadiusMul(1.1)).toBeCloseTo(1.025, 5);
     expect(circleRadiusMul(1.5)).toBeCloseTo(1.125, 5);
@@ -244,8 +246,7 @@ describe('刷怪规则', () => {
       expect(enemyTable(0, lv)).not.toEqual(enemyTable(0, lv - 1));
     }
     // 威胁只加速解锁、不再额外跳过开局时间，这里用 1 分钟的快照比较配比
-    const weight = (lv: number, id: string): number =>
-      enemyTable(60, lv).find((r) => r.id === id)?.w ?? 0;
+    const weight = (lv: number, id: string): number => enemyTable(60, lv).find((r) => r.id === id)?.w ?? 0;
     const share = (lv: number, id: string): number => {
       const table = enemyTable(60, lv);
       const total = table.reduce((s, r) => s + r.w, 0);
@@ -264,8 +265,7 @@ describe('刷怪规则', () => {
     expect(enemyTable(600, 5).map((r) => r.id)).toEqual(
       expect.arrayContaining(['pouncer', 'thunder', 'bulwark', 'stalker', 'flame'])
     );
-    const weight = (lv: number): number =>
-      enemyTable(600, lv).find((r) => r.id === 'pouncer')?.w ?? 0;
+    const weight = (lv: number): number => enemyTable(600, lv).find((r) => r.id === 'pouncer')?.w ?? 0;
     expect(weight(2)).toBeGreaterThan(weight(1));
     // 超出 3 级后权重封顶，不再继续膨胀
     expect(highThreatWeight(1, 1)).toBe(1);
@@ -741,8 +741,7 @@ describe('合围方圆混合布点', () => {
     const square = surroundLayout(40, 0, hw, hh, 0.1, 0);
     const tol = 1e-4;
     for (const p of square.points) {
-      const onEdge =
-        Math.abs(Math.abs(p.x) - hw) < tol || Math.abs(Math.abs(p.y) - hh) < tol;
+      const onEdge = Math.abs(Math.abs(p.x) - hw) < tol || Math.abs(Math.abs(p.y) - hh) < tol;
       expect(onEdge).toBe(true);
       expect(Math.abs(p.x)).toBeLessThanOrEqual(hw + tol);
       expect(Math.abs(p.y)).toBeLessThanOrEqual(hh + tol);
@@ -970,6 +969,11 @@ describe('回旋镖数值', () => {
     expect(lv.range).toBeCloseTo(360 * 1.2 ** 4, 5);
     expect(lv.width).toBeCloseTo(58.594, 3);
     expect(lv.secondHit).toBeCloseTo(1.6, 5);
+  });
+
+  it('开火判定半径为射程 2 倍，并随全局射程倍率放大', () => {
+    expect(boomerangEngageRange(360, 1)).toBe(720);
+    expect(boomerangEngageRange(360, 1.1)).toBeCloseTo(792, 5);
   });
 });
 

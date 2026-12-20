@@ -1,0 +1,121 @@
+/* 界面与局内飘字共用的像素中文字体（缝合像素字体 12px，OFL-1.1） */
+@font-face {
+  font-family: 'Fusion Pixel';
+  src: url('../assets/fusion-pixel.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* 全站统一字体：像素中文字体，任何控件都不再单独改字体族 */
+  --ui-font: 'Fusion Pixel', 'PingFang SC', 'SF Pro Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* 统一深色表面：面板 / 卡片 / 按钮全部共用这两级底色，主题只换强调色 */
+  --bg: #0b141c;
+  --panel: #121f2a;
+  --panel-2: #0d1822;
+  /* 悬浮态只抬一级亮度，选中态才用强调色 */
+  --panel-hi: #1a2b3a;
+  --border: #1c2d3b;
+  --text: #e8f2f8;
+  --muted: #93a9b8;
+  --accent: #4fd1c5;
+  --hp: #ef6b6b;
+  --xp: #5eead4;
+  --coin: #ffd166;
+  /* 面板 / 控件底色，集中成变量方便整套换肤 */
+  --hud-panel: rgba(18, 31, 42, 0.88);
+  --hud-panel-strong: rgba(18, 31, 42, 0.94);
+  --hud-panel-soft: rgba(18, 31, 42, 0.82);
+  --chip-bg: #0a1218;
+  --bar-bg: #091117;
+  --pips-off: #2c4557;
+  --tag-bg: #0d2b32;
+  --tag-border: #2e5b63;
+  --overlay-bg: rgba(6, 12, 18, 0.82);
+  --btn-ink: #06212a;
+  /* 新武器卡高亮色 */
+  --new-weapon: #46d8ff;
+  --new-weapon-bg: #0e2635;
+  --new-weapon-tag-bg: #0c2c40;
+}
+
+/*
+ * 界面缩放基准：所有界面尺寸都以 rem 书写，根字号就是全局 UI 缩放旋钮。
+ * 桌面 16px 与原 px 设计完全等价；手机按屏幕宽度逐档收缩，避免整块界面过大。
+ */
+html {
+  font-size: 16px;
+}
+
+@media (max-width: 900px) {
+  html {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 680px) {
+  html {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 430px) {
+  html {
+    font-size: 13px;
+  }
+}
+
+/* 横屏手机高度优先：按矮屏收一档，纵向控件不挤占视野 */
+@media (max-height: 430px) {
+  html {
+    font-size: 13px;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ui-font);
+  /* 像素字体在 macOS 上用灰度抗锯齿会糊掉笔画，关掉更接近点阵屏 */
+  -webkit-font-smoothing: none;
+  /* iOS 旋转 / 切后台返回时会自动放大字号，锁住避免界面突然变大 */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+#app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  /* iOS Safari 地址栏会吃掉 100vh，动态视口单位更稳 */
+  height: 100dvh;
+}
+
+/* 手势锁只作用在画布上：整页 touch-action: none 会连覆盖层内部的原生滚动一起禁掉，
+   手机上开始页资料、升级四选一都靠滚动才能看全 */
+#game canvas {
+  display: block;
+  touch-action: none;
+}
+
+/* 覆盖层 / 面板 / 长内容恢复原生滚动，纵横两向都放开（资料页锚点条要能横滑） */
+#overlay,
+.panel,
+.start-body,
+.codex-nav {
+  touch-action: pan-x pan-y;
+}
+
+.hidden {
+  display: none !important;
+}

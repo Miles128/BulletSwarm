@@ -198,7 +198,7 @@ export function buildUpgradePool(state: UpgradeState, includeNewWeapons = true):
 
   // 吸血：击杀敌人回复「初始生命」的 0.2% / 层，精英 / 首领击杀有倍率，每秒回血另有上限
   if (state.leechStacks < LEECH_MAX) {
-    const pct = Number((((state.leechStacks + 1) * LEECH_KILL_RATIO) * 100).toFixed(3));
+    const pct = Number(((state.leechStacks + 1) * LEECH_KILL_RATIO * 100).toFixed(3));
     pool.push({
       opt: {
         kind: 'leech',
@@ -219,9 +219,7 @@ export function buildUpgradePool(state: UpgradeState, includeNewWeapons = true):
   if (includeNewWeapons) {
     const owned = new Set(state.weapons.map((w) => w.id));
     // 新武器按跨局威胁等级解锁：初始 5 把，每提升 1 级威胁再解锁 1 把
-    const candidates = WEAPONS.filter(
-      (def) => !owned.has(def.id) && def.unlockThreat <= state.threat
-    );
+    const candidates = WEAPONS.filter((def) => !owned.has(def.id) && def.unlockThreat <= state.threat);
     if (candidates.length > 0) {
       const base = pool.reduce((n, p) => n + p.w, 0);
       const share = newWeaponShare(state.elapsed);
@@ -247,8 +245,7 @@ export function buildUpgradePool(state: UpgradeState, includeNewWeapons = true):
 
   // 稀有卡：按跨局威胁等级解锁；每张固定 0.1% 出现概率，移出一张不影响其他卡
   const rarePool = RARE_CARDS.filter(
-    (card) =>
-      state.threat >= card.unlockThreat && rareAvailable(card, state.rareStacks.get(card.id) ?? 0)
+    (card) => state.threat >= card.unlockThreat && rareAvailable(card, state.rareStacks.get(card.id) ?? 0)
   );
   if (rarePool.length > 0) {
     const base = pool.reduce((n, p) => n + p.w, 0);
@@ -352,10 +349,7 @@ function curseOption(curse: CurseDef, curseStacks: ReadonlyMap<string, number>):
 }
 
 /** 掉落卡牌：只出一张、拾取即生效，5% 概率是诅咒 */
-export function drawSingleOption(
-  state: UpgradeState,
-  roll: () => number = Math.random
-): UpgradeOption {
+export function drawSingleOption(state: UpgradeState, roll: () => number = Math.random): UpgradeOption {
   if (roll() < INSTANT_CURSE_CHANCE) {
     const avail = availableCurses(state.curseStacks);
     if (avail.length > 0) {

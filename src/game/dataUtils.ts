@@ -5,8 +5,7 @@
 
 export type DataObj = Record<string, unknown>;
 
-export const isObj = (v: unknown): v is DataObj =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
+export const isObj = (v: unknown): v is DataObj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -45,11 +44,7 @@ export function intOf(o: DataObj, key: string, path: string): number {
   return v;
 }
 
-export function listOf<T>(
-  v: unknown,
-  path: string,
-  parse: (item: unknown, p: string) => T
-): T[] {
+export function listOf<T>(v: unknown, path: string, parse: (item: unknown, p: string) => T): T[] {
   if (!Array.isArray(v) || v.length === 0) fail(path, '必须是非空数组');
   return v.map((item, i) => parse(item, `${path}[${i}]`));
 }

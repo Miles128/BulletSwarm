@@ -58,9 +58,7 @@ describe('稀有卡权重', () => {
 
   it('少一张稀有卡不会改变其他稀有卡的概率', () => {
     const full = buildUpgradePool(state());
-    const reduced = buildUpgradePool(
-      state({ rareStacks: new Map<string, number>([['executioner', 1]]) })
-    );
+    const reduced = buildUpgradePool(state({ rareStacks: new Map<string, number>([['executioner', 1]]) }));
     const share = (pool: ReturnType<typeof buildUpgradePool>, id: string): number => {
       const total = pool.reduce((n, p) => n + p.w, 0);
       const hit = pool.find((p) => p.opt.kind === 'rare' && p.opt.id === id);

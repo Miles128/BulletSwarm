@@ -1,23 +1,28 @@
-
-
 import {
   BOSS_ATK_SPEED_MUL,
   BOSS_BASE_HP,
+  BOSS_BIG_LOCK,
   BOSS_CHASE_FAR,
   BOSS_CHASE_FAR_PER_BOSS,
   BOSS_CHASE_MAX,
   BOSS_CHASE_MIN,
   BOSS_CHASE_NEAR,
+  BOSS_ENRAGE_CD,
   BOSS_ENRAGE_TIME,
   BOSS_ENRAGE_TIME_2,
   BOSS_HP_PER_MIN,
   BOSS_RAGE_HP,
   BOSS_SKILL_DMG_PER_BOSS,
   BOSS_SKILL_DMG_PER_MIN,
+  BOSS_SWEEP_BEAMS,
+  BOSS_SWEEP_DARK,
+  BOSS_SWEEP_HALF_WIDTH,
+  BOSS_SWEEP_LEN,
+  BOSS_SWEEP_LIT,
   BOSS_ULT_PROJ_MUL,
   BOSS_ULT_PROJ_PER_THREAT,
 } from '../constants';
-
+import { BOSS_ULTIMATE_SKILLS, bossUltimateCooldownMul } from '../bossSkills';
 
 /** Boss 普通远程攻击弹速：固定为玩家当前移速的 200% */
 export function bossBoltSpeed(playerSpeed: number): number {
@@ -33,12 +38,7 @@ export function bossHp(elapsed: number, hpMul = 1): number {
  * Boss 追击速度：远离玩家时提速到 1.4 倍（首领序号每 +1 再 +7%），贴身时与玩家同速（1 倍），
  * 中间按距离线性过渡。既不会被轻易甩开，也不会贴脸时快得无法拉开。
  */
-export function bossChaseSpeed(
-  playerSpeed: number,
-  bossSpeedMul: number,
-  distance: number,
-  bossNo = 1
-): number {
+export function bossChaseSpeed(playerSpeed: number, bossSpeedMul: number, distance: number, bossNo = 1): number {
   const t = Math.max(0, Math.min(1, (distance - BOSS_CHASE_NEAR) / (BOSS_CHASE_FAR - BOSS_CHASE_NEAR)));
   const farMax = BOSS_CHASE_MAX + BOSS_CHASE_FAR_PER_BOSS * Math.max(0, bossNo - 1);
   const mul = BOSS_CHASE_MIN + (farMax - BOSS_CHASE_MIN) * t;
@@ -143,14 +143,57 @@ export function nextBossPhase(hpRatio: number, phase: number): number {
  * 追踪弹索敌比较：Boss（bossNo > 0）总优先于普通敌人，同为 Boss 或同为普通时取距离最近。
  * 距离用平方值；bestDist2 初始传入射程平方作哨兵，射程外的目标需在调用侧提前剔除。
  */
-export function homingTargetWins(
-  candBoss: boolean,
-  candDist2: number,
-  bestBoss: boolean,
-  bestDist2: number
-): boolean {
+export function homingTargetWins(candBoss: boolean, candDist2: number, bestBoss: boolean, bestDist2: number): boolean {
   if (candBoss !== bestBoss) return candBoss;
   return candDist2 < bestDist2;
 }
 
 /** 按连乘叠加的增益字段 */
+
+/**
+ * Boss 技能结束后的冷却：专属大招吃威胁冷却缩减，狂暴档位压低冷却（下限 50%）。
+ * 常驻四招不吃威胁缩减。
+ */
+export function bossEndCooldown(skill: number, cd: number, aliveSeconds: number, threat = 0): number {
+  const threatMul = BOSS_ULTIMATE_SKILLS.has(skill) ? bossUltimateCooldownMul(threat) : 1;
+  const enrage = bossEnrageTier(aliveSeconds);
+  return cd * threatMul * Math.max(0.5, 1 - BOSS_ENRAGE_CD * enrage);
+}
+
+/** 大招共享互斥锁时长：威胁每 +1 级按 0.98 缩短 */
+export function bossBigLockSeconds(threat = 0): number {
+  return BOSS_BIG_LOCK * bossUltimateCooldownMul(threat);
+}
+
+/** 旋光扫射是否命中位于 (dx, dy) 的目标：三束辐条、有效长度、半宽与分段亮暗缝 */
+export function bossSweepHit(angle: number, dx: number, dy: number): boolean {
+  for (let i = 0; i < BOSS_SWEEP_BEAMS; i++) {
+    const a = angle + (i / BOSS_SWEEP_BEAMS) * Math.PI * 2;
+    const cos = Math.cos(a);
+    const sin = Math.sin(a);
+    const along = dx * cos + dy * sin;
+    if (along < 0 || along > BOSS_SWEEP_LEN) continue;
+    if (Math.abs(-dx * sin + dy * cos) > BOSS_SWEEP_HALF_WIDTH) continue;
+    if (along % (BOSS_SWEEP_LIT + BOSS_SWEEP_DARK) >= BOSS_SWEEP_LIT) continue;
+    return true;
+  }
+  return false;
+}
+
+/** 裂隙落点偏移：绕玩家均匀铺开并叠少量随机抖动，返回相对玩家的偏移（按序号错开爆炸延迟） */
+export function bossRiftOffsets(
+  count: number,
+  minR: number,
+  maxR: number,
+  rand: () => number = Math.random
+): { x: number; y: number }[] {
+  const out: { x: number; y: number }[] = [];
+  const n = Math.max(0, Math.floor(count));
+  const span = maxR - minR;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+    const r = minR + rand() * span;
+    out.push({ x: Math.cos(a) * r, y: Math.sin(a) * r });
+  }
+  return out;
+}

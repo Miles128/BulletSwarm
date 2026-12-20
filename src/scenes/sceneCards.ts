@@ -6,16 +6,10 @@ import { tickMeters } from '../game/runState';
 import { drawUpgradeOptions, findCurse, isAutoFlip, pickCardCount } from '../game/upgrades';
 import type { UpgradeState, WeaponView } from '../game/upgrades';
 import { applyRareCardEffects } from '../game/rareCards';
+import { nextCardStep } from '../game/cardQueue';
 import { rollChest } from '../game/drops';
 import { dmgTakenAfterStack, levelUpVitals, nextXp, rerollCost } from '../game/rules';
-import {
-  CD_MUL_FLOOR,
-  HEAL_MIN,
-  HEAL_RATIO,
-  LEECH_KILL_RATIO,
-  LEECH_MAX,
-  REGEN_MAX,
-} from '../game/constants';
+import { CD_MUL_FLOOR, HEAL_MIN, HEAL_RATIO, LEECH_KILL_RATIO, LEECH_MAX, REGEN_MAX } from '../game/constants';
 import type { WeaponsSystem } from '../game/weapons';
 import type { FxSystem } from '../game/fx';
 import type { PlayerAura } from '../game/playerAura';
@@ -130,23 +124,7 @@ function showPick(host: CardsHost, title: string): void {
       host.ui.hideOverlay();
       host.resumeScene();
       host.updateHud();
-      // 待翻面的即时卡先结算完，再继续开局抽卡
-      if (cur.pendingFlips > 0 && !cur.over) {
-        pumpFlips(host);
-        return;
-      }
-      // 局外「开局」抽卡逐张弹完，再处理额外抽卡与溢出经验
-      if (cur.startPicks > 0 && !cur.over) {
-        openStartPick(host);
-        return;
-      }
-      // 已拾取的额外抽卡机会排队弹出，全部用完后再处理溢出经验
-      if (cur.pendingPicks > 0 && !cur.over) {
-        cur.pendingPicks -= 1;
-        showPick(host, '额外抽卡！');
-        return;
-      }
-      if (cur.xp >= cur.xpNext && !cur.over) levelUp(host);
+      advanceCardQueue(host);
     },
     {
       coins: run.coins,
@@ -198,12 +176,7 @@ function pumpFlips(host: CardsHost): void {
   }
   // 玩家自选：与升级面板一致的 4 选 1 或更多选 1
   const opts = buildOptions(host, true);
-  host.ui.showLevelUp(
-    opts,
-    (opt) => resolveInstantFlip(host, opt),
-    undefined,
-    '卡牌翻面！'
-  );
+  host.ui.showLevelUp(opts, (opt) => resolveInstantFlip(host, opt), undefined, '卡牌翻面！');
 }
 
 /** 翻面选中的卡牌落地，并继续结算队列 / 额外抽卡 / 溢出经验 */
@@ -216,21 +189,32 @@ function resolveInstantFlip(host: CardsHost, opt: UpgradeOption): void {
   instantCardBurst(host, opt);
   host.resumeScene();
   host.updateHud();
-  if (run.over) return;
-  if (run.pendingFlips > 0) {
-    pumpFlips(host);
-    return;
+  advanceCardQueue(host);
+}
+
+/**
+ * 选卡落地后的队列推进：待翻面的即时卡先结算完，再逐张弹开局抽卡，
+ * 接着用完额外抽卡机会，最后才结算溢出的经验升级。
+ */
+function advanceCardQueue(host: CardsHost): void {
+  const run = host.getRun();
+  switch (nextCardStep(run)) {
+    case 'flip':
+      pumpFlips(host);
+      return;
+    case 'startPick':
+      openStartPick(host);
+      return;
+    case 'extraPick':
+      run.pendingPicks -= 1;
+      showPick(host, '额外抽卡！');
+      return;
+    case 'levelUp':
+      levelUp(host);
+      return;
+    case 'idle':
+      return;
   }
-  if (run.startPicks > 0) {
-    openStartPick(host);
-    return;
-  }
-  if (run.pendingPicks > 0) {
-    run.pendingPicks -= 1;
-    showPick(host, '额外抽卡！');
-    return;
-  }
-  if (run.xp >= run.xpNext) levelUp(host);
 }
 
 /** 即时卡牌落地的战斗反馈：卡名飘字 + 冲击环 + 光环脉冲 */
@@ -293,12 +277,7 @@ function upgradeState(host: CardsHost): UpgradeState {
 
 function buildOptions(host: CardsHost, allowCurse = true): UpgradeOption[] {
   const run = host.getRun();
-  return drawUpgradeOptions(
-    upgradeState(host),
-    Math.random,
-    pickCardCount(run.pickBonus),
-    allowCurse
-  );
+  return drawUpgradeOptions(upgradeState(host), Math.random, pickCardCount(run.pickBonus), allowCurse);
 }
 
 /** 卡牌落地：新武器 / 武器升级 / 吸血 / 回血 / 稀有 / 诅咒 / 属性 */

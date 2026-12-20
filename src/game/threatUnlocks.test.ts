@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { threatUnlocks } from './threatUnlocks';
 
-const flat = (groups: ReturnType<typeof threatUnlocks>): string[] =>
-  groups.flatMap((g) => g.items);
+const flat = (groups: ReturnType<typeof threatUnlocks>): string[] => groups.flatMap((g) => g.items);
 
 describe('威胁升级解锁', () => {
   it('没有跨级时返回空数组', () => {

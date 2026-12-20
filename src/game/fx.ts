@@ -58,10 +58,7 @@ export class FxSystem {
     scene: Phaser.Scene,
     private readonly host: FxHost
   ) {
-    this.sparkPool = new ObjectPool(
-      () => scene.add.image(0, 0, host.tex('spark')),
-      hideSprite
-    );
+    this.sparkPool = new ObjectPool(() => scene.add.image(0, 0, host.tex('spark')), hideSprite);
     for (let i = 0; i < TEXT_POOL_SIZE; i++) {
       const t = scene.add
         .text(0, 0, '', {
@@ -233,11 +230,7 @@ export class FxSystem {
     slot.life = TEXT_LIFE;
     slot.vy = TEXT_RISE;
     if (t.text !== msg) t.setText(msg);
-    t.setColor(this.host.textColor(color))
-      .setPosition(x, y)
-      .setVisible(true)
-      .setAlpha(1)
-      .setScale(scale);
+    t.setColor(this.host.textColor(color)).setPosition(x, y).setVisible(true).setAlpha(1).setScale(scale);
   }
 
   /** 每帧推进飘字、冲击波与火花；lightning 等武器特效仍由场景自行维护 */

@@ -21,12 +21,7 @@ export const BS = {
 } as const;
 
 /** 首领常驻四招 */
-const BASE_SKILLS: readonly number[] = [
-  BS.CHARGE_WINDUP,
-  BS.RING_WINDUP,
-  BS.FAN_WINDUP,
-  BS.RIFT_WINDUP,
-];
+const BASE_SKILLS: readonly number[] = [BS.CHARGE_WINDUP, BS.RING_WINDUP, BS.FAN_WINDUP, BS.RIFT_WINDUP];
 
 /** 第 2 只首领起解锁的专属大招 */
 const TIER2_SKILLS: readonly number[] = [BS.METEOR_WINDUP, BS.SWEEP_WINDUP];

@@ -53,13 +53,7 @@ export interface AffixDef {
 }
 
 /** 威胁特殊事件的地形形态：地火喷口、熔岩火墙、毒雾、滚石、陨石雨 */
-export const THREAT_EVENT_PATTERNS = [
-  'flame_vent',
-  'lava_wall',
-  'poison_fog',
-  'boulder',
-  'meteor_rain',
-] as const;
+export const THREAT_EVENT_PATTERNS = ['flame_vent', 'lava_wall', 'poison_fog', 'boulder', 'meteor_rain'] as const;
 
 export type ThreatEventPattern = (typeof THREAT_EVENT_PATTERNS)[number];
 
@@ -168,12 +162,7 @@ export interface MeteorRainDef extends ThreatEventBase {
 }
 
 /** 威胁等级解锁的特殊事件：数据驱动，解锁、权重、冷却与地形参数全在 JSON */
-export type ThreatEventDef =
-  | FlameVentDef
-  | LavaWallDef
-  | PoisonFogDef
-  | BoulderDef
-  | MeteorRainDef;
+export type ThreatEventDef = FlameVentDef | LavaWallDef | PoisonFogDef | BoulderDef | MeteorRainDef;
 
 /** 冲锋怪行为参数 */
 export interface ChargeConfig {

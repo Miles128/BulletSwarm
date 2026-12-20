@@ -1,0 +1,263 @@
+/* ---------- HUD ---------- */
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  /*
+   * 局内信息块统一淡化：HUD 直接压在战斗画面上，底色留太多会挡住弹幕与敌人。
+   * 变量只在本层覆盖，开始页 / 各面板仍用 :root 的不透明底色。
+   */
+  --hud-panel: rgba(18, 31, 42, 0.6);
+  --hud-panel-strong: rgba(18, 31, 42, 0.68);
+  --hud-panel-soft: rgba(18, 31, 42, 0.5);
+}
+
+.hud-tl {
+  position: absolute;
+  left: 1.125rem;
+  top: 1rem;
+  width: 16.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.lv-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lvl {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.bar {
+  position: relative;
+  height: 0.875rem;
+  background: var(--bar-bg);
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.xp {
+  flex: 1;
+  height: 0.5rem;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transition: transform 0.12s linear;
+}
+
+.xp i {
+  background: var(--xp);
+}
+
+.hp i {
+  background: var(--hp);
+  transition: transform 0.18s ease-out;
+}
+
+.hp span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.03125rem;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.hud-tr {
+  position: absolute;
+  right: 1.125rem;
+  top: 1rem;
+  display: flex;
+  gap: 0.625rem;
+}
+
+.stat {
+  min-width: 4.625rem;
+  padding: 0.5rem 0.75rem;
+  /* 局内信息块不再画底板，靠文字描边阴影直接压在画面上，边界感降到最低 */
+  background: none;
+  border: 0;
+  border-radius: 0.75rem;
+  box-shadow: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  text-align: center;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(0, 0, 0, 0.55);
+}
+
+.stat .k {
+  font-size: 0.8125rem;
+  color: var(--text);
+}
+
+.stat b {
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#coins {
+  color: var(--coin);
+}
+
+/* 实时输出：数值过千按 k 缩写，颜色沿用伤害口径 */
+#dps {
+  color: var(--accent);
+}
+
+/* 武器芯片贴屏幕左边缘，自下而上一列堆叠 */
+.hud-bl {
+  position: absolute;
+  left: 0.625rem;
+  bottom: 1.125rem;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  gap: 0.375rem;
+}
+
+.wchip {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3125rem 0.5rem 0.3125rem 0.3125rem;
+  /* 武器芯片同样不画底板，只留图标与等级文字 */
+  background: none;
+  border: 0;
+  border-radius: 0.625rem;
+  box-shadow: none;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(0, 0, 0, 0.55);
+}
+
+.wchip .ic {
+  width: 1.5rem;
+  height: 1.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: 0.4375rem;
+  background: var(--chip-bg);
+  color: var(--accent);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.pips {
+  display: flex;
+  gap: 0.1875rem;
+}
+
+/* 武器芯片按升级轨分组成段，组间留双倍间距 */
+.pips b {
+  display: flex;
+  gap: 0.1875rem;
+  font-weight: inherit;
+  margin-right: 0.25rem;
+}
+
+.pips b:last-child {
+  margin-right: 0;
+}
+
+.pips i {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 0.1875rem;
+  background: var(--pips-off);
+}
+
+.pips i.on {
+  background: var(--accent);
+}
+
+.hud-bc {
+  position: absolute;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  font-size: 0.875rem;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.375rem 0.875rem;
+  box-shadow: none;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(0, 0, 0, 0.55);
+}
+
+.hud-bc .ready {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* 属性面板：紧凑双列，宽度贴合内容，不画底板，直接融入画面 */
+.hud-buffs {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  width: max-content;
+  max-width: 100%;
+  gap: 0 0.625rem;
+  margin-top: 0.125rem;
+  padding: 0.125rem 0;
+  background: none;
+  border: 0;
+  border-radius: 0.5625rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.9),
+    0 0 8px rgba(0, 0, 0, 0.55);
+}
+
+.brow {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.brow .k {
+  /* 属性名不画底板后直接用正文色，浅色主题下也读得清 */
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.brow b {
+  font-variant-numeric: tabular-nums;
+}
+
+.brow em {
+  text-align: right;
+  font-style: normal;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.brow em.up {
+  color: var(--xp);
+}
+
+.brow em.down {
+  color: var(--hp);
+}

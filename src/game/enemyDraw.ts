@@ -215,11 +215,7 @@ function drawBossTelegraphs(
       const k = Phaser.Math.Clamp(1 - e.chargeT / 0.7, 0, 1);
       g.fillStyle(0xef6b6b, 0.08 + 0.06 * pulse).fillCircle(x, y, BOSS_SLAM_RADIUS);
       g.lineStyle(4, 0xef6b6b, 0.55 + 0.35 * pulse).strokeCircle(x, y, BOSS_SLAM_RADIUS);
-      g.lineStyle(2, 0xffffff, 0.75).strokeCircle(
-        x,
-        y,
-        BOSS_SLAM_RADIUS - (BOSS_SLAM_RADIUS - 30) * k
-      );
+      g.lineStyle(2, 0xffffff, 0.75).strokeCircle(x, y, BOSS_SLAM_RADIUS - (BOSS_SLAM_RADIUS - 30) * k);
     }
 
     if (e.bossSkill === BS.CHARGE_WINDUP) {
@@ -261,12 +257,7 @@ function drawBossTelegraphs(
       for (let i = 0; i < BOSS_RING_COUNT; i++) {
         const a = (i / BOSS_RING_COUNT) * Math.PI * 2 + now * 0.0006;
         g.lineStyle(3, 0xb06bff, 0.35 + 0.35 * pulse);
-        g.lineBetween(
-          x + Math.cos(a) * 178,
-          y + Math.sin(a) * 178,
-          x + Math.cos(a) * 206,
-          y + Math.sin(a) * 206
-        );
+        g.lineBetween(x + Math.cos(a) * 178, y + Math.sin(a) * 178, x + Math.cos(a) * 206, y + Math.sin(a) * 206);
       }
     } else if (e.bossSkill === BS.FAN_WINDUP) {
       // 扇形：填充预警锥 + 三条边界射线
@@ -347,11 +338,7 @@ function drawBossTelegraphs(
     if (e.twinT > 0 && e.twinSwitch && e.twinT <= BOSS_TWIN_WARN) {
       const k = Phaser.Math.Clamp(1 - e.twinT / BOSS_TWIN_WARN, 0, 1);
       g.fillStyle(0xff5d8f, 0.1 + 0.12 * pulse).fillCircle(e.twinX, e.twinY, 110);
-      g.lineStyle(4, 0xff5d8f, 0.5 + 0.4 * pulse).strokeCircle(
-        e.twinX,
-        e.twinY,
-        110 * (1 - k) + 30
-      );
+      g.lineStyle(4, 0xff5d8f, 0.5 + 0.4 * pulse).strokeCircle(e.twinX, e.twinY, 110 * (1 - k) + 30);
     }
   }
 }
@@ -368,23 +355,14 @@ function drawAffixTelegraphs(
   for (const e of enemies) {
     const affix = e.affix ? AFFIX_BY_ID.get(e.affix) : undefined;
     if (!affix) continue;
-    if (
-      e.x < view.x - 60 ||
-      e.x > view.right + 60 ||
-      e.y < view.y - 60 ||
-      e.y > view.bottom + 60
-    ) {
+    if (e.x < view.x - 60 || e.x > view.right + 60 || e.y < view.y - 60 || e.y > view.bottom + 60) {
       continue;
     }
     const r = e.radius + 13;
     g.lineStyle(2, affix.color, 0.22 + 0.18 * pulse).strokeCircle(e.x, e.y, r);
     for (let i = 0; i < 3; i++) {
       const a = now * 0.0032 + (i / 3) * Math.PI * 2;
-      g.fillStyle(affix.color, 0.5 + 0.3 * pulse).fillCircle(
-        e.x + Math.cos(a) * r,
-        e.y + Math.sin(a) * r,
-        3.2
-      );
+      g.fillStyle(affix.color, 0.5 + 0.3 * pulse).fillCircle(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r, 3.2);
     }
     // 迅捷前摇：朝锁定方向画一条冲刺轨迹，提示该往哪边闪
     if (affix.id === 'swift' && e.windupT > 0) {
@@ -398,11 +376,7 @@ function drawAffixTelegraphs(
 }
 
 /** 危险区预警：落点填充 + 收缩环 + 十字准星，陨石额外画出拖尾 */
-function drawHazardTelegraphs(
-  g: Phaser.GameObjects.Graphics,
-  pulse: number,
-  hazards: readonly BossHazard[]
-): void {
+function drawHazardTelegraphs(g: Phaser.GameObjects.Graphics, pulse: number, hazards: readonly BossHazard[]): void {
   for (const h of hazards) {
     if (h.kind === 'flame' || h.kind === 'lava') {
       drawBeamHazard(g, h, pulse);
@@ -444,11 +418,7 @@ function drawPoisonHazard(g: Phaser.GameObjects.Graphics, h: BossHazard, pulse: 
   if (!active) {
     g.fillStyle(h.color, 0.05 + 0.05 * pulse).fillCircle(h.x, h.y, h.radius);
     g.lineStyle(3, h.color, 0.45 + 0.35 * pulse).strokeCircle(h.x, h.y, h.radius);
-    g.lineStyle(2, HAZARD_STYLE.ring, 0.6 + 0.25 * pulse).strokeCircle(
-      h.x,
-      h.y,
-      h.radius * (1 - k) + 6
-    );
+    g.lineStyle(2, HAZARD_STYLE.ring, 0.6 + 0.25 * pulse).strokeCircle(h.x, h.y, h.radius * (1 - k) + 6);
     return;
   }
   g.fillStyle(h.color, 0.16 + 0.1 * pulse).fillCircle(h.x, h.y, h.radius);
@@ -514,8 +484,7 @@ function drawBeamHazard(g: Phaser.GameObjects.Graphics, h: BossHazard, pulse: nu
   const ny = cos * width * 0.5;
   const active = h.t <= (h.duration ?? 0);
   // 危险带四边形；地火前摇用固定透明度，不呼吸闪烁
-  const fillAlpha =
-    h.kind === 'flame' && !active ? 0.11 : active ? 0.2 + 0.12 * pulse : 0.06 + 0.05 * pulse;
+  const fillAlpha = h.kind === 'flame' && !active ? 0.11 : active ? 0.2 + 0.12 * pulse : 0.06 + 0.05 * pulse;
   g.fillStyle(h.color, fillAlpha);
   g.beginPath();
   g.moveTo(h.x + nx, h.y + ny);
@@ -591,11 +560,7 @@ function drawEventTelegraph(
         const inner = outline.points.map((q) => ({ x: p.x + q.x * 0.95, y: p.y + q.y * 0.95 }));
         g.lineStyle(3, color, pulse).strokePoints(outer, false, false);
         g.lineStyle(1, color, pulse * 0.6).strokePoints(inner, false, false);
-        g.fillStyle(color, 0.35 + 0.35 * pulse).fillCircle(
-          p.x + outline.gap.x,
-          p.y + outline.gap.y,
-          7
-        );
+        g.fillStyle(color, 0.35 + 0.35 * pulse).fillCircle(p.x + outline.gap.x, p.y + outline.gap.y, 7);
       }
     }
   } else {
@@ -630,11 +595,7 @@ function drawSweepBeam(
     // 亮段沿长度方向流动的能量脉动，让光束看起来在「输出」而不是静止贴图
     const flick = 0.72 + 0.28 * Math.sin(phase - idx * 0.9);
     if (active) g.lineStyle(20, 0x4fc3ff, 0.12 * alpha * flick).lineBetween(x1, y1, x2, y2);
-    g.lineStyle(
-      active ? 6 : 2,
-      active ? 0x9be7ff : 0x4fc3ff,
-      (active ? 0.7 : 0.4) * alpha * flick
-    );
+    g.lineStyle(active ? 6 : 2, active ? 0x9be7ff : 0x4fc3ff, (active ? 0.7 : 0.4) * alpha * flick);
     g.lineBetween(x1, y1, x2, y2);
     // 亮段中心加一颗白核，命中判定区域一眼可辨
     if (active) {

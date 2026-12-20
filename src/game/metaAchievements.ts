@@ -7,10 +7,7 @@ import type { MetaProgress } from './meta';
  * 成就进度口径的取值器：全部读取单调不减的累计值或历史最佳，
  * 所以成就面板可以直接显示「当前 / 目标」，进度不会因为某局打崩而回退。
  */
-const ACHIEVEMENT_METRIC_VALUE: Record<
-  AchievementMetric,
-  (m: MetaProgress, def: AchievementDef) => number
-> = {
+const ACHIEVEMENT_METRIC_VALUE: Record<AchievementMetric, (m: MetaProgress, def: AchievementDef) => number> = {
   runs: (m) => m.runs,
   wins: (m) => m.wins,
   bestTime: (m) => m.bestTime,
@@ -39,10 +36,7 @@ const ACHIEVEMENT_METRIC_VALUE: Record<
 };
 
 /** 合并本局武器伤害到跨局累计表（返回新对象，不修改存档） */
-export function mergeWeaponDamage(
-  base: Record<string, number>,
-  add: Record<string, number>
-): Record<string, number> {
+export function mergeWeaponDamage(base: Record<string, number>, add: Record<string, number>): Record<string, number> {
   const out = { ...base };
   for (const [id, dmg] of Object.entries(add)) {
     out[id] = (out[id] ?? 0) + Math.max(0, Math.round(dmg));
@@ -51,10 +45,7 @@ export function mergeWeaponDamage(
 }
 
 /** 本局进化过的武器各记一次；同一把武器一局最多进化一次 */
-export function bumpWeaponEvolves(
-  base: Record<string, number>,
-  ids: readonly string[]
-): Record<string, number> {
+export function bumpWeaponEvolves(base: Record<string, number>, ids: readonly string[]): Record<string, number> {
   const out = { ...base };
   for (const id of new Set(ids)) out[id] = (out[id] ?? 0) + 1;
   return out;
@@ -176,4 +167,3 @@ export function claimAchievements(meta: MetaProgress, view: MetaProgress): Achie
   meta.achievements = Array.from(has);
   return claimed;
 }
-

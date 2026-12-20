@@ -32,9 +32,7 @@ describe('数据配置', () => {
     // 每个角色最多 3 个属性改变数字，避免同质化的堆数值角色
     const defaults = { hpMul: 1, speedMul: 1, dmgTakenMul: 1, dmgMul: 1, critAdd: 0, cdMul: 1, regen: 0 };
     for (const c of CHARACTERS) {
-      const changed = (Object.keys(defaults) as (keyof typeof defaults)[]).filter(
-        (k) => c[k] !== defaults[k]
-      );
+      const changed = (Object.keys(defaults) as (keyof typeof defaults)[]).filter((k) => c[k] !== defaults[k]);
       expect(changed.length, `${c.id} ${changed.join(',')}`).toBeLessThanOrEqual(3);
     }
     // 每个角色起手一把不同武器，避免同质化
@@ -43,9 +41,7 @@ describe('数据配置', () => {
     for (const c of CHARACTERS) {
       const weapon = WEAPONS.find((w) => w.id === c.weapon);
       expect(weapon, c.id).toBeDefined();
-      expect(weapon?.unlockThreat ?? 99, `${c.id} 起手武器解锁晚于角色`).toBeLessThanOrEqual(
-        c.unlockThreat
-      );
+      expect(weapon?.unlockThreat ?? 99, `${c.id} 起手武器解锁晚于角色`).toBeLessThanOrEqual(c.unlockThreat);
     }
   });
 
@@ -141,13 +137,25 @@ describe('数据配置', () => {
     // 同口径目标不递增直接报错
     expect(() =>
       parseAchievements([
-        { ...base, levels: [{ name: 'a', goal: 10, reward: 10 }, { name: 'b', goal: 10, reward: 20 }] },
+        {
+          ...base,
+          levels: [
+            { name: 'a', goal: 10, reward: 10 },
+            { name: 'b', goal: 10, reward: 20 },
+          ],
+        },
       ])
     ).toThrow(/achievements\[0\]\.levels\[1\]\.goal/);
     // 逐层口径同样要在白名单内
     expect(() =>
       parseAchievements([
-        { ...base, levels: [{ name: 'a', goal: 10, reward: 10 }, { name: 'b', goal: 20, reward: 20, metric: 'luck' }] },
+        {
+          ...base,
+          levels: [
+            { name: 'a', goal: 10, reward: 10 },
+            { name: 'b', goal: 20, reward: 20, metric: 'luck' },
+          ],
+        },
       ])
     ).toThrow(/achievements\[0\]\.levels\[1\]\.metric/);
   });
@@ -248,44 +256,42 @@ describe('数据配置', () => {
         tickInterval: 0.5,
       },
     };
-    expect(() => parseThreatEvents([{ ...base, pattern: 'spike' }])).toThrow(
-      /threatEvents\[0\]\.pattern/
+    expect(() => parseThreatEvents([{ ...base, pattern: 'spike' }])).toThrow(/threatEvents\[0\]\.pattern/);
+    expect(() => parseThreatEvents([{ ...base, params: { ...base.params, tickInterval: 0 } }])).toThrow(
+      /threatEvents\[0\]\.params/
     );
-    expect(() =>
-      parseThreatEvents([{ ...base, params: { ...base.params, tickInterval: 0 } }])
-    ).toThrow(/threatEvents\[0\]\.params/);
     expect(() => parseThreatEvents([{ ...base, weight: 0 }])).toThrow(/threatEvents\[0\]\.weight/);
     expect(() => parseThreatEvents([{ ...lava, params: { ...lava.params, width: 0 } }])).toThrow(
       /threatEvents\[0\]\.params/
     );
-    expect(() =>
-      parseThreatEvents([{ ...poison, params: { ...poison.params, radius: 0 } }])
-    ).toThrow(/threatEvents\[0\]\.params\.radius/);
-    expect(() =>
-      parseThreatEvents([{ ...poison, params: { ...poison.params, radiusMax: 60 } }])
-    ).toThrow(/threatEvents\[0\]\.params\.radiusMax/);
-    expect(() =>
-      parseThreatEvents([{ ...lava, params: { ...lava.params, drift: -1 } }])
-    ).toThrow(/threatEvents\[0\]\.params\.drift/);
-    expect(() =>
-      parseThreatEvents([{ ...lava, params: { ...lava.params, widthMax: 40 } }])
-    ).toThrow(/threatEvents\[0\]\.params\.widthMax/);
-    expect(() =>
-      parseThreatEvents([{ ...lava, params: { ...lava.params, count: 0 } }])
-    ).toThrow(/threatEvents\[0\]\.params\.count/);
-    expect(() =>
-      parseThreatEvents([{ ...boulder, params: { ...boulder.params, speed: 0 } }])
-    ).toThrow(/threatEvents\[0\]\.params/);
-    expect(() =>
-      parseThreatEvents([{ ...boulder, params: { ...boulder.params, warn: 0 } }])
-    ).toThrow(/threatEvents\[0\]\.params\.warn/);
+    expect(() => parseThreatEvents([{ ...poison, params: { ...poison.params, radius: 0 } }])).toThrow(
+      /threatEvents\[0\]\.params\.radius/
+    );
+    expect(() => parseThreatEvents([{ ...poison, params: { ...poison.params, radiusMax: 60 } }])).toThrow(
+      /threatEvents\[0\]\.params\.radiusMax/
+    );
+    expect(() => parseThreatEvents([{ ...lava, params: { ...lava.params, drift: -1 } }])).toThrow(
+      /threatEvents\[0\]\.params\.drift/
+    );
+    expect(() => parseThreatEvents([{ ...lava, params: { ...lava.params, widthMax: 40 } }])).toThrow(
+      /threatEvents\[0\]\.params\.widthMax/
+    );
+    expect(() => parseThreatEvents([{ ...lava, params: { ...lava.params, count: 0 } }])).toThrow(
+      /threatEvents\[0\]\.params\.count/
+    );
+    expect(() => parseThreatEvents([{ ...boulder, params: { ...boulder.params, speed: 0 } }])).toThrow(
+      /threatEvents\[0\]\.params/
+    );
+    expect(() => parseThreatEvents([{ ...boulder, params: { ...boulder.params, warn: 0 } }])).toThrow(
+      /threatEvents\[0\]\.params\.warn/
+    );
   });
 
   it('武器基础数值缺少必填项或升级轨没有效果时报错并指出路径', () => {
     const weapon = { id: 'dagger', name: 'x', icon: 'x', tag: 'x', desc: 'x' };
-    expect(() =>
-      parseWeapons([{ ...weapon, base: { cd: 1, range: 10 }, tracks: [] }])
-    ).toThrow(/weapons\[0\]\.base\.dmg/);
+    expect(() => parseWeapons([{ ...weapon, base: { cd: 1, range: 10 }, tracks: [] }])).toThrow(
+      /weapons\[0\]\.base\.dmg/
+    );
     expect(() =>
       parseWeapons([
         {
@@ -543,5 +549,4 @@ describe('武器成长', () => {
     }
     expect(prev).toBeCloseTo(60 * 1.15 ** 3, 5);
   });
-
 });

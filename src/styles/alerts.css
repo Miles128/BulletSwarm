@@ -1,0 +1,433 @@
+/* ---------- 趣味性系统 HUD ---------- */
+
+#lowhp {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s linear;
+  background: radial-gradient(ellipse at center, rgba(120, 0, 0, 0) 42%, rgba(160, 20, 20, 0.85) 100%);
+}
+
+.hud-tc {
+  position: absolute;
+  left: 50%;
+  top: 0.875rem;
+  transform: translateX(-50%);
+}
+
+.combo {
+  font-size: 1.375rem;
+  font-weight: 800;
+  letter-spacing: 0.0625rem;
+  color: var(--accent);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 0.15s;
+  white-space: nowrap;
+}
+
+.combo.show {
+  opacity: 1;
+}
+
+.combo.c1 {
+  color: var(--xp);
+}
+
+.combo.c2 {
+  color: var(--coin);
+}
+
+.combo.c3 {
+  color: #ff9f43;
+}
+
+.combo.c4 {
+  color: var(--hp);
+}
+
+.bossbar {
+  position: absolute;
+  top: 3.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(35rem, 72vw);
+  text-align: center;
+}
+
+.bossbar .bossname {
+  font-size: 0.875rem;
+  letter-spacing: 0.125rem;
+  color: #ffb3b3;
+  margin-bottom: 0.25rem;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+
+.bar.boss {
+  height: 0.75rem;
+  background: #2b1017;
+}
+
+.bar.boss i {
+  background: linear-gradient(90deg, #ef6b6b, #ff9f43);
+}
+
+/* 特殊事件预警：顶部事件卡 + 全屏边缘脉冲 */
+.eventbar {
+  position: absolute;
+  top: 6.125rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 18.75rem;
+  max-width: 74vw;
+  padding: 0.5rem 0.875rem 0.75rem;
+  /* 无边界：不画描边，改用事件色染一层柔光和顶部渐隐底色区分类型 */
+  border: 0;
+  border-radius: 0.875rem;
+  background: rgba(11, 17, 22, 0.86);
+  background:
+    radial-gradient(120% 160% at 50% -30%, color-mix(in srgb, currentColor 26%, transparent), transparent 72%),
+    rgba(11, 17, 22, 0.86);
+  box-shadow:
+    0 16px 32px -22px currentColor,
+    0 0 26px -8px currentColor;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -8px);
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.eventbar.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.eventbar.hidden {
+  display: none;
+}
+
+.eventbar .event-icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 0.625rem;
+  background: currentColor;
+  color: #0b1116;
+  font-size: 1.1875rem;
+  font-weight: 800;
+}
+
+.eventbar .event-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.eventbar .event-text b {
+  color: currentColor;
+  font-size: 1rem;
+  letter-spacing: 0.125rem;
+  white-space: nowrap;
+}
+
+.eventbar .event-text span {
+  font-size: 0.8125rem;
+  color: #cfe0ec;
+  white-space: nowrap;
+}
+
+.eventbar .event-timer {
+  position: absolute;
+  left: 0.625rem;
+  right: 0.625rem;
+  bottom: 0.25rem;
+  height: 0.1875rem;
+  border-radius: 0.125rem;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+
+.eventbar .event-timer i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}
+
+.eventbar.hunt,
+.danger.hunt {
+  color: #ef6b6b;
+}
+
+.eventbar.rush,
+.danger.rush {
+  color: #ff9f43;
+}
+
+.eventbar.treasure,
+.danger.treasure {
+  color: #ffd166;
+}
+
+.eventbar.elite,
+.danger.elite {
+  color: #b06bff;
+}
+
+.eventbar.supply,
+.danger.supply {
+  color: #7bd88f;
+}
+
+.eventbar.surround,
+.danger.surround {
+  color: #ff5d8f;
+}
+
+.eventbar.special,
+.danger.special {
+  color: #ff8a3d;
+}
+
+/* 事件预警期间屏幕四边低频脉冲，混战里也能立刻察觉 */
+.danger {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+  box-shadow: inset 0 0 120px -10px currentColor;
+}
+
+.danger.show {
+  animation: dangerPulse 1s ease-in-out infinite;
+}
+
+@keyframes dangerPulse {
+  0%,
+  100% {
+    opacity: 0.5;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Boss 前摇：屏幕边缘高频脉冲，颜色与技能预警一致 */
+.boss-danger {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+  box-shadow:
+    inset 0 0 110px -6px currentColor,
+    inset 0 0 22px 0 currentColor;
+}
+
+.boss-danger.show {
+  animation: bossDangerPulse 0.7s ease-in-out infinite;
+}
+
+.boss-danger.charge {
+  color: #ff4d4d;
+}
+
+.boss-danger.ring {
+  color: #b06bff;
+}
+
+.boss-danger.fan {
+  color: #4fc3ff;
+}
+
+.boss-danger.rift {
+  color: #ff7a45;
+}
+
+.boss-danger.rage {
+  color: #ffd166;
+}
+
+.boss-danger.meteor {
+  color: #ff8a5c;
+}
+
+.boss-danger.sweep {
+  color: #4fc3ff;
+}
+
+.boss-danger.soul {
+  color: #c04dff;
+}
+
+.boss-danger.phantom {
+  color: #6bd6ff;
+}
+
+.boss-danger.twin {
+  color: #ff5d8f;
+}
+
+.boss-danger.terrain {
+  color: #ff8a5c;
+}
+
+@keyframes bossDangerPulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.banner {
+  position: absolute;
+  left: 50%;
+  top: 26%;
+  transform: translate(-50%, -8px);
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.banner.show {
+  animation: bannerIn 2.2s ease-out forwards;
+}
+
+.banner-t {
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: 0.1875rem;
+  color: #ffd166;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.75);
+}
+
+.banner-s {
+  margin-top: 0.375rem;
+  font-size: 0.9375rem;
+  letter-spacing: 0.0625rem;
+  color: #e8f2f8;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+@keyframes bannerIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px) scale(0.96);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  78% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -10px);
+  }
+}
+
+.toasts {
+  position: absolute;
+  right: 1.125rem;
+  top: 10.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  align-items: flex-end;
+}
+
+.toast {
+  padding: 0.375rem 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--btn-ink);
+  background: var(--accent);
+  border-radius: 999px;
+  animation: toastIn 0.2s ease-out;
+}
+
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 成就提示：金色渐变 + 微光，和普通提示拉开层级 */
+.toast.ach {
+  font-size: 0.9375rem;
+  color: #3a2400;
+  background: linear-gradient(135deg, #ffe9a8, var(--coin));
+  box-shadow:
+    0 0 0 1px rgba(255, 209, 102, 0.55),
+    0 6px 18px rgba(255, 209, 102, 0.3);
+}
+
+/* ---------- 图标按钮 ---------- */
+
+/* sprite 只做符号定义，不参与布局与绘制 */
+.icon-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.icon {
+  display: block;
+  width: 1.125rem;
+  height: 1.125rem;
+  pointer-events: none;
+}
+
+.sfx-btn {
+  pointer-events: auto;
+  position: absolute;
+  right: 1.125rem;
+  top: 5.25rem;
+  display: grid;
+  place-items: center;
+  width: 2.375rem;
+  height: 2.375rem;
+  padding: 0;
+  color: var(--accent);
+  background: var(--hud-panel);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.sfx-btn.off {
+  color: var(--muted);
+}
+
+/* 暂停中显示播放三角，恢复显示暂停条 */
+.sfx-btn .i-play {
+  display: none;
+}
+
+.pause-btn.paused .i-pause {
+  display: none;
+}
+
+.pause-btn.paused .i-play {
+  display: block;
+}

@@ -1,4 +1,3 @@
-
 import {
   COMBO_COIN_GAIN,
   COMBO_COIN_MAX,
@@ -18,8 +17,7 @@ import {
 export const CIRCLE_RADIUS_RATIO = 1 / 4;
 
 /** 把线性射程倍率折算成 AOE 半径倍率（只取提升量的 25%） */
-export const circleRadiusMul = (areaMul: number): number =>
-  1 + (areaMul - 1) * CIRCLE_RADIUS_RATIO;
+export const circleRadiusMul = (areaMul: number): number => 1 + (areaMul - 1) * CIRCLE_RADIUS_RATIO;
 
 /**
  * 环形刀刃环绕半径的折算率：线性射程 +10% 只让环绕半径 +5%（提升量的 50%）。
@@ -28,8 +26,12 @@ export const circleRadiusMul = (areaMul: number): number =>
 export const ORBIT_RADIUS_RATIO = 1 / 2;
 
 /** 把线性射程倍率折算成环形刀刃环绕半径倍率（只取提升量的 50%） */
-export const orbitRadiusMul = (areaMul: number): number =>
-  1 + (areaMul - 1) * ORBIT_RADIUS_RATIO;
+export const orbitRadiusMul = (areaMul: number): number => 1 + (areaMul - 1) * ORBIT_RADIUS_RATIO;
+
+/** 回旋镖开火判定半径：射程的 2 倍，并吃全局射程倍率 */
+export function boomerangEngageRange(range: number, areaMul: number): number {
+  return range * areaMul * 2;
+}
 
 /**
  * 环形刀刃的接触判定：同一段连续接触只结算一次伤害。
@@ -105,11 +107,7 @@ export interface DamageResult {
 }
 
 /** 单次伤害结算：全局增伤 × 武器倍率，暴击再乘暴伤，至少 1 点 */
-export function rollDamage(
-  base: number,
-  mods: CombatMods,
-  roll: () => number = Math.random
-): DamageResult {
+export function rollDamage(base: number, mods: CombatMods, roll: () => number = Math.random): DamageResult {
   const crit = roll() < mods.critChance;
   let dmg = base * (1 + mods.dmgBonus);
   if (crit) dmg *= mods.critMult;
@@ -148,10 +146,7 @@ export function lifestealAccrue(budget: number, cap: number, dt: number): number
  * 结算血池：攒够 1 点才回血，单次不超过剩余额度；
  * 溢出血池直接丢弃，避免下次额度恢复时瞬间爆发。
  */
-export function lifestealHeal(
-  pool: number,
-  budget: number
-): { heal: number; pool: number; budget: number } {
+export function lifestealHeal(pool: number, budget: number): { heal: number; pool: number; budget: number } {
   const heal = Math.min(Math.floor(pool), Math.floor(budget));
   if (heal <= 0) return { heal: 0, pool, budget };
   return { heal, pool: 0, budget: budget - heal };
@@ -225,5 +220,3 @@ export function advanceOmniShot(
   if (left > 0) return { remaining: left, omni: false };
   return { remaining: draw(), omni: true };
 }
-
-

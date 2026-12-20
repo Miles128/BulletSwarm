@@ -46,5 +46,4 @@ describe('ObjectPool', () => {
     expect(again).toBe(item);
     expect(created()).toBe(1);
   });
-
 });

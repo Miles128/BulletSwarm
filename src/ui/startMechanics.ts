@@ -47,11 +47,7 @@ import {
 import { BOSS_DROPS } from '../game/drops';
 import type { PickupKind } from '../game/drops';
 import { WALLET_CARRY_RATE } from '../game/meta';
-import {
-  CHEST_DROP_RATE,
-  CHEST_UPGRADE_CHANCE,
-  ELITE_CHEST_RATE,
-} from '../game/constants';
+import { CHEST_DROP_RATE, CHEST_UPGRADE_CHANCE, ELITE_CHEST_RATE } from '../game/constants';
 import { RARE_CARD_CHANCE } from '../game/rareCards';
 import { OPTION_COUNT } from '../game/upgrades';
 
@@ -118,8 +114,7 @@ const slotBrief = (): string =>
     .join(' · ');
 
 /** 机制行：左侧固定标签 + 右侧说明 */
-const row = (name: string, desc: string): string =>
-  `<div class="mech-row"><b>${name}</b><span>${desc}</span></div>`;
+const row = (name: string, desc: string): string => `<div class="mech-row"><b>${name}</b><span>${desc}</span></div>`;
 
 /** 机制段落：若干行包成一组 */
 const rows = (...items: string[]): string => `<div class="mech-list">${items.join('')}</div>`;
@@ -140,9 +135,7 @@ export function mechanicSections(threat: number): DocSection[] {
       id: 'basic',
       group: '机制',
       title: '基础玩法',
-      note: `金币同时提供经验，经验满后暂停并 ${OPTION_COUNT} 选一升级；首只首领在 ${mins(
-        BOSS_TIMES[0]
-      )} 分钟出现。`,
+      note: `金币同时提供经验，经验满后暂停并 ${OPTION_COUNT} 选一升级；首只首领在 ${mins(BOSS_TIMES[0])} 分钟出现。`,
       body: rows(
         row(
           '操作',
@@ -158,10 +151,7 @@ export function mechanicSections(threat: number): DocSection[] {
             COMBO_COIN_MAX
           )}%），每 ${COMBO_XP_STEP} 连经验加成 +${p(COMBO_XP_GAIN)}%（上限 +${p(COMBO_XP_MAX)}%）。`
         ),
-        row(
-          '进化',
-          `有进化条目的武器在 ${tracks} 条轨合计投入 ${EVO_LEVELS_REQUIRED} 级后自动进化，不占卡牌位。`
-        ),
+        row('进化', `有进化条目的武器在 ${tracks} 条轨合计投入 ${EVO_LEVELS_REQUIRED} 级后自动进化，不占卡牌位。`),
         row(
           '稀有卡',
           `混在普通卡池，单张 ${(RARE_CARD_CHANCE * 100).toFixed(1)}%；不可叠的卡抽到后永久移出卡池，其他卡的概率不受影响，部分需要威胁等级解锁。`
@@ -178,10 +168,7 @@ export function mechanicSections(threat: number): DocSection[] {
             REVIVE_HEAL
           )}% 生命并无敌 ${REVIVE_IFRAME} 秒。`
         ),
-        row(
-          '局外',
-          `结算时本局剩余金币的 ${p(WALLET_CARRY_RATE)}% 进入钱包，用于局外强化、解锁角色与领取成就奖励。`
-        )
+        row('局外', `结算时本局剩余金币的 ${p(WALLET_CARRY_RATE)}% 进入钱包，用于局外强化、解锁角色与领取成就奖励。`)
       ),
     },
     {
@@ -190,7 +177,10 @@ export function mechanicSections(threat: number): DocSection[] {
       title: '威胁',
       count: `当前 Lv.${threat}`,
       body: rows(
-        row('敌人强化', `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；每级按 ×1.1 累乘，刷怪速率整条曲线与生命同倍率放大。`),
+        row(
+          '敌人强化',
+          `生命 +${pct(ts.hp)}% · 伤害 +${pct(ts.dmg)}% · 移速不变；每级按 ×1.1 累乘，刷怪速率整条曲线与生命同倍率放大。`
+        ),
         row(
           '同屏上限',
           `开局 ${spawnTuning(0, 0).cap} 只，随局内时间平滑抬高；跨局威胁每级把硬顶再 +${THREAT_SPAWN_CAP}（基准 ${ENEMY_CAP_BASE}），两者取较小值。`

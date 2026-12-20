@@ -1,10 +1,10 @@
 import type { UpgradeOption } from '../game/types';
-import type { BalanceAdvice, WeaponDps } from '../game/balance';
+import type { WeaponDps } from '../game/balance';
 import { threatLevel } from '../game/rules';
 import { REVIVE_COST_RATIO } from '../game/constants';
 import type { ThreatUnlockGroup } from '../game/threatUnlocks';
 import { sfx } from '../audio/sfx';
-import { balanceAdviceHtml, bindWeaponSort, killRateHtml, weaponDamageHtml } from './analysis';
+import { bindWeaponSort, killRateHtml, weaponDamageHtml } from './analysis';
 import { fmtTime, pipsHtml } from './dom';
 import type { Overlay } from './overlay';
 
@@ -44,11 +44,6 @@ export interface GameOverSummary {
   killRate: number;
   /** 每分钟击杀分段 */
   killTimeline: number[];
-  advices: BalanceAdvice[];
-  /** 本地已记录的局数 */
-  recorded: number;
-  /** 历史平均清怪速率 */
-  avgKillRate: number;
   /** 本局剩余金币结转进钱包的数额 */
   carry: number;
   wallet: number;
@@ -139,11 +134,7 @@ export class Panels {
               )
               .join('')}
           </div>
-          ${
-            reroll
-              ? `<button class="reroll" id="btn-reroll" ${afford ? '' : 'disabled'}>${rerollLabel}</button>`
-              : ''
-          }
+          ${reroll ? `<button class="reroll" id="btn-reroll" ${afford ? '' : 'disabled'}>${rerollLabel}</button>` : ''}
           <div class="hint kb-hint">按 1 - ${opts.length} 快速选择</div>
         </div>`;
 
@@ -171,12 +162,7 @@ export class Panels {
    * 自动分配动画：复用升级几选一的面板与卡片，但不允许点击；
    * 选中高亮从第一张开始逐张向右轮转，速度由快变慢，最后落在 pickedIndex 对应的卡上并回调。
    */
-  showAutoPick(
-    options: UpgradeOption[],
-    pickedIndex: number,
-    onDone: () => void,
-    title = '卡牌翻面 · 自动分配'
-  ): void {
+  showAutoPick(options: UpgradeOption[], pickedIndex: number, onDone: () => void, title = '卡牌翻面 · 自动分配'): void {
     this.cancelAuto();
     this.overlay.element.classList.remove('fade-out');
     this.overlay.element.classList.add('show');
@@ -223,8 +209,7 @@ export class Panels {
     // 按 0..1 的进度用 2.4 次幂分配延迟：开头几十毫秒一跳，结尾逐步拉长到一秒左右
     let weightSum = 0;
     for (let i = 1; i <= steps; i++) weightSum += Math.pow(i / total, 2.4);
-    const slowWeight =
-      weightSum > 0 ? Math.max(0, DURATION_MS - START_DELAY * steps) / weightSum : 0;
+    const slowWeight = weightSum > 0 ? Math.max(0, DURATION_MS - START_DELAY * steps) / weightSum : 0;
     let step = 0;
     const tick = (): void => {
       cards.forEach((c) => c.classList.remove('active', 'picked'));
@@ -357,9 +342,7 @@ export class Panels {
         <div class="meta-line">
           复活后回复 <b>${Math.round(s.heal * 100)}%</b> 生命并获得短暂无敌，同时清空场上敌方弹幕
         </div>
-        <p class="sub">${
-          afford ? '复活会消耗本局金币，结算时结转进钱包的数额也会相应减少' : '金币不足，无法复活'
-        }</p>
+        <p class="sub">${afford ? '复活会消耗本局金币，结算时结转进钱包的数额也会相应减少' : '金币不足，无法复活'}</p>
         <div class="pause-actions">
           <button class="btn" id="btn-revive" ${afford ? '' : 'disabled'}>花 ${s.cost} 金币复活</button>
           <button class="btn ghost" id="btn-giveup">结束本局</button>
@@ -383,12 +366,7 @@ export class Panels {
     };
   }
 
-  showGameOver(
-    s: GameOverSummary,
-    onRestart: () => void,
-    newAchievements: string[],
-    onQuit: () => void
-  ): void {
+  showGameOver(s: GameOverSummary, onRestart: () => void, newAchievements: string[], onQuit: () => void): void {
     this.overlay.element.classList.add('show');
     const threatLv = threatLevel(s.threatXp);
     const gained = Math.max(0, threatLv - s.threatLevelFrom);
@@ -421,7 +399,6 @@ export class Panels {
         </div>
         ${weaponDamageHtml(s.weapons)}
         ${killRateHtml(s.killRate, s.killTimeline, s.kills)}
-        ${balanceAdviceHtml(s.advices, s.recorded, s.avgKillRate)}
         ${newAchievements.length > 0 ? `<div class="newach">新成就：${newAchievements.join(' · ')}</div>` : ''}
         <div class="pause-actions">
           <button class="btn" id="btn-restart">再来一局</button>

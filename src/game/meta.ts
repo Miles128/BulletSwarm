@@ -185,19 +185,14 @@ export function loadMeta(): MetaProgress {
           : data.threatRuns !== undefined
             ? num(data.threatRuns) * THREAT_POINTS_PER_RUN
             : num(data.runs) * THREAT_POINTS_PER_RUN,
-      threatXpRemainder: Math.min(
-        THREAT_XP_PER_POINT - 1,
-        Math.max(0, Math.floor(num(data.threatXpRemainder)))
-      ),
+      threatXpRemainder: Math.min(THREAT_XP_PER_POINT - 1, Math.max(0, Math.floor(num(data.threatXpRemainder)))),
       bossKills: num(data.bossKills),
       wins: num(data.wins),
       stats: readStats(data.stats),
       evolvedWeapons: readIds(data.evolvedWeapons),
       achievements: readIds(data.achievements),
       // 旧存档没有层级表：已解锁成就按满级补齐，未解锁保持 0
-      achievementLevels: data.achievementLevels !== undefined
-        ? readUpgrades(data.achievementLevels)
-        : {},
+      achievementLevels: data.achievementLevels !== undefined ? readUpgrades(data.achievementLevels) : {},
       // 武器累计表与等级表同为「正整数计数」结构，复用同一套清洗
       weaponEvolveCounts: readUpgrades(data.weaponEvolveCounts),
       weaponDamage: readUpgrades(data.weaponDamage),

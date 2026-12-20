@@ -67,12 +67,7 @@ export function ringRadius(count: number, gap: number): number {
  * 地火喷口转向：激活期间以固定方向匀速转满 180° 后熄灭。
  * dir 取 ±1（整次事件统一顺时针或逆时针），超出 duration 按转满处理。
  */
-export function flameRotateAngle(
-  base: number,
-  dir: number,
-  activeElapsed: number,
-  duration: number
-): number {
+export function flameRotateAngle(base: number, dir: number, activeElapsed: number, duration: number): number {
   const t = duration > 0 ? Math.max(0, Math.min(1, activeElapsed / duration)) : 1;
   return base + dir * SPECIAL_FLAME_SPIN * t;
 }
@@ -89,9 +84,7 @@ export function specialEventPool(threat: number, defs: readonly ThreatEventDef[]
 }
 
 /** 同池抽取结果：普通事件或地形事件 */
-export type EventCandidate =
-  | { type: 'normal'; kind: EventKindId }
-  | { type: 'special'; def: ThreatEventDef };
+export type EventCandidate = { type: 'normal'; kind: EventKindId } | { type: 'special'; def: ThreatEventDef };
 
 /**
  * 普通事件与地形事件共用一个池子，每个条目概率完全相同。
@@ -115,14 +108,7 @@ export function terrainDamageMul(threat: number): number {
 }
 
 /** 点到线段的距离；线段零长度时退化为点到点 */
-export function pointSegmentDistance(
-  px: number,
-  py: number,
-  sx: number,
-  sy: number,
-  ex: number,
-  ey: number
-): number {
+export function pointSegmentDistance(px: number, py: number, sx: number, sy: number, ex: number, ey: number): number {
   const dx = ex - sx;
   const dy = ey - sy;
   const len2 = dx * dx + dy * dy;

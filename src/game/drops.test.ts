@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DropBody } from './drops';
-import {
-  COIN_SPLIT_THRESHOLD,
-  coinDropPlan,
-  dropChanceMul,
-  rollChest,
-  specialDrops,
-  stepDrop,
-} from './drops';
+import { COIN_SPLIT_THRESHOLD, coinDropPlan, dropChanceMul, rollChest, specialDrops, stepDrop } from './drops';
 
 const body = (overrides: Partial<DropBody> = {}): DropBody => ({
   x: 100,
@@ -63,29 +56,12 @@ describe('掉落物运动', () => {
 
 describe('掉落构成', () => {
   it('宝箱虫必掉 4 件：首件固定宝石 + 固定宝箱 + 两次独立抽取', () => {
-    expect(specialDrops('treasure', seq([0.1, 0.2])).map((d) => d.kind)).toEqual([
-      'gem',
-      'chest',
-      'gem',
-      'gem',
-    ]);
-    expect(specialDrops('treasure', seq([0.5, 0.5])).map((d) => d.kind)).toEqual([
-      'gem',
-      'chest',
-      'coins',
-      'coins',
-    ]);
+    expect(specialDrops('treasure', seq([0.1, 0.2])).map((d) => d.kind)).toEqual(['gem', 'chest', 'gem', 'gem']);
+    expect(specialDrops('treasure', seq([0.5, 0.5])).map((d) => d.kind)).toEqual(['gem', 'chest', 'coins', 'coins']);
   });
 
   it('首领必掉 6 件固定组合', () => {
-    expect(specialDrops('boss').map((d) => d.kind)).toEqual([
-      'gem',
-      'gem',
-      'gem',
-      'coins',
-      'chest',
-      'draw',
-    ]);
+    expect(specialDrops('boss').map((d) => d.kind)).toEqual(['gem', 'gem', 'gem', 'coins', 'chest', 'draw']);
   });
 
   it('威胁让非首领宝物掉率每级累乘下降 4%', () => {

@@ -2,14 +2,7 @@ import Phaser from 'phaser';
 import type { Enemy } from './entities';
 import type { UltimateDef } from './types';
 import { ULTIMATE_BY_ID } from './config';
-import {
-  curseRegenTick,
-  executeDamage,
-  highestHpIndex,
-  sanctuaryRegen,
-  smiteDamage,
-  ultimateCooldown,
-} from './rules';
+import { curseRegenTick, executeDamage, highestHpIndex, sanctuaryRegen, smiteDamage, ultimateCooldown } from './rules';
 import { ultimateCdLevel } from './ultimates';
 import {
   BASE_SPEED,
@@ -214,8 +207,7 @@ export class PlayerController {
     }
 
     const dashMul = 3.4 * run.rareEffects.dashDistanceMul;
-    const speed =
-      BASE_SPEED * run.speedMul * this.ultMoveSpeedMul() * (run.dashT > 0 ? dashMul : 1);
+    const speed = BASE_SPEED * run.speedMul * this.ultMoveSpeedMul() * (run.dashT > 0 ? dashMul : 1);
     this.player.x += ix * speed * dt;
     this.player.y += iy * speed * dt;
     this.player.setRotation(run.facing);
@@ -352,12 +344,7 @@ export class PlayerController {
     this.host.ui.showBanner(`大招 · ${def.name}`, def.desc);
     sfx.play('bossRage');
 
-    if (
-      def.id === 'frenzy' ||
-      def.id === 'rush' ||
-      def.id === 'ironwall' ||
-      def.id === 'timelapse'
-    ) {
+    if (def.id === 'frenzy' || def.id === 'rush' || def.id === 'ironwall' || def.id === 'timelapse') {
       run.ultKind = def.id;
       run.ultBuffT = def.duration;
       run.ultTickT = 0;
@@ -414,13 +401,7 @@ export class PlayerController {
     target.flashUntil = this.scene.time.now + 120;
     target.spr.setTint(0xffffff);
     this.host.fx.text(target.x, target.y - target.radius - 8, `-${dmg}`, '#ffd166', 1.8);
-    this.host.fx.text(
-      target.x,
-      target.y - target.radius - 40,
-      `${Math.round(def.value * 100)}%`,
-      '#ff9f43',
-      1.3
-    );
+    this.host.fx.text(target.x, target.y - target.radius - 40, `${Math.round(def.value * 100)}%`, '#ff9f43', 1.3);
     sfx.play('crit');
     this.host.addHitstop(0.06, 0);
     if (target.hp <= 0) this.host.killEnemy(target);
@@ -458,12 +439,7 @@ export class PlayerController {
         run.regenT -= REGEN_INTERVAL;
         if (run.hp >= run.maxHp) continue;
         run.hp = Math.min(run.maxHp, run.hp + perTick);
-        this.host.fx.text(
-          this.player.x,
-          this.player.y - 30,
-          `+${Number(perTick.toFixed(1))}`,
-          '#7bd88f'
-        );
+        this.host.fx.text(this.player.x, this.player.y - 30, `+${Number(perTick.toFixed(1))}`, '#7bd88f');
         this.host.updateHud();
       }
     }

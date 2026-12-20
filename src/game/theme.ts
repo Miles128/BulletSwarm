@@ -679,7 +679,7 @@ function mixHex(a: string, b: string, t: number): string {
   const blend = (shift: number): number => {
     const va = (ca >> shift) & 255;
     const vb = (cb >> shift) & 255;
-    return (Math.round(va + (vb - va) * t) << shift);
+    return Math.round(va + (vb - va) * t) << shift;
   };
   return toHex(blend(16) | blend(8) | blend(0));
 }

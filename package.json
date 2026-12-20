@@ -9,7 +9,8 @@
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "vitest run",
     "lint": "eslint src",
-    "format": "prettier --write \"src/**/*.{ts,css}\" \"*.{json,md,html}\""
+    "format": "prettier --write \"src/**/*.{ts,css}\" \"*.{json,md}\" \"index.html\"",
+    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"*.{json,md}\" \"index.html\""
   },
   "dependencies": {
     "phaser": "^3.90.0"

@@ -39,24 +39,17 @@ export interface WeaponSample {
 export interface WeaponDps extends WeaponSample {
   /** 每秒伤害，四舍五入后的整数 */
   dps: number;
-  /** 理论强度：每张卡 +25%、进化 +50%，按叠乘累计 */
+  /** 武器强度：DPS ÷ 有效升级评分，越高说明每点评分换来的输出越多 */
   strength: number;
-  /** 强度性价比：DPS ÷ 强度，越高说明每点强度换来的输出越多 */
-  eff: number;
 }
 
-/** 单张升级卡提供的强度增量 */
-export const CARD_STRENGTH = 0.25;
-/** 一次大招进化提供的强度增量 */
-export const EVO_STRENGTH = 0.5;
-
-/** 强度模型：1.25^卡数 × 1.5^进化 */
-export function weaponStrength(cards: number, evolved: boolean): number {
-  return Math.pow(1 + CARD_STRENGTH, Math.max(0, cards)) * (evolved ? 1 + EVO_STRENGTH : 1);
+/** 武器强度 = DPS ÷ 评分（评分至少按 1 兜底避免除零） */
+export function weaponStrength(dps: number, score: number): number {
+  return dps / Math.max(1, score);
 }
 
 /** 武器统计排序口径 */
-export type WeaponSort = 'dmg' | 'dps' | 'strength' | 'eff';
+export type WeaponSort = 'dmg' | 'dps' | 'strength' | 'cards';
 
 /** 按指定口径从高到低排序，同值用总伤害兜底保证顺序稳定 */
 export function sortWeapons(list: readonly WeaponDps[], mode: WeaponSort): WeaponDps[] {
@@ -64,7 +57,7 @@ export function sortWeapons(list: readonly WeaponDps[], mode: WeaponSort): Weapo
     dmg: (w) => w.dmg,
     dps: (w) => w.dps,
     strength: (w) => w.strength,
-    eff: (w) => w.eff,
+    cards: (w) => w.cards,
   };
   const get = pick[mode];
   return [...list].sort((a, b) => get(b) - get(a) || b.dmg - a.dmg);
@@ -114,18 +107,43 @@ export interface RunBalanceReport {
   advices: BalanceAdvice[];
 }
 
+/** 运行时武器状态供统计换算的结构子集：与 WeaponState 结构兼容，不反向依赖武器系统 */
+export interface WeaponSampleSource {
+  def: { id: string; icon: string; name: string };
+  evoName?: string;
+  dealt: number;
+  time: number;
+  trackLv: readonly number[];
+}
+
+/**
+ * 把本局武器运行状态统一换算成统计样本：
+ * 评分、升级总量与进化展示名只在这一处计算，暂停页与结算页共用同一口径。
+ */
+export function weaponSamples(list: readonly WeaponSampleSource[]): WeaponSample[] {
+  return list.map((w) => ({
+    id: w.def.id,
+    icon: w.def.icon,
+    name: w.evoName ?? w.def.name,
+    dmg: w.dealt,
+    time: w.time,
+    score: weaponScore(w.trackLv, w.evoName !== undefined),
+    cards: w.trackLv.reduce((n, lv) => n + lv, 0),
+    evolved: w.evoName !== undefined,
+  }));
+}
+
 /** 相对倍数转成百分比差值：1.35 → 35 */
 const pct = (ratio: number): number => Math.round((ratio - 1) * 100);
 
-/** 伤害 ÷ 使用时间得到 DPS，并补上评分 / 强度 / 性价比，默认按 DPS 从高到低 */
+/** 伤害 ÷ 使用时间得到 DPS，并补上强度（DPS ÷ 评分），默认按 DPS 从高到低 */
 export function weaponDpsList(list: readonly WeaponSample[]): WeaponDps[] {
   const rows = list.map((w) => {
     const dmg = Math.max(0, Math.round(w.dmg));
     const time = Math.max(0, w.time);
     const score = Math.max(0, w.score);
     const dps = Math.round(dmg / Math.max(1, time));
-    const strength = weaponStrength(w.cards, w.evolved);
-    return { ...w, dmg, time, score, dps, strength, eff: dps / strength };
+    return { ...w, dmg, time, score, dps, strength: weaponStrength(dps, score) };
   });
   return rows.sort((a, b) => b.dps - a.dps || b.dmg - a.dmg);
 }
@@ -255,17 +273,42 @@ export function averageKillRate(log: readonly BalanceEntry[]): number {
   return Math.round(rates.reduce((n, r) => n + r, 0) / rates.length);
 }
 
+const isFiniteNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+const isWeaponRow = (v: unknown): boolean => {
+  if (typeof v !== 'object' || v === null) return false;
+  const w = v as Partial<WeaponDps>;
+  return (
+    typeof w.id === 'string' &&
+    typeof w.name === 'string' &&
+    isFiniteNum(w.dmg) &&
+    isFiniteNum(w.time) &&
+    isFiniteNum(w.dps) &&
+    isFiniteNum(w.score) &&
+    isFiniteNum(w.cards)
+  );
+};
+
+const isAdviceRow = (v: unknown): boolean => {
+  if (typeof v !== 'object' || v === null) return false;
+  const a = v as Partial<BalanceAdvice>;
+  return typeof a.tone === 'string' && typeof a.text === 'string';
+};
+
 const isEntry = (v: unknown): v is BalanceEntry => {
   if (typeof v !== 'object' || v === null) return false;
   const e = v as Partial<BalanceEntry>;
   return (
-    typeof e.at === 'number' &&
-    typeof e.time === 'number' &&
-    typeof e.kills === 'number' &&
-    typeof e.killRate === 'number' &&
+    isFiniteNum(e.at) &&
+    isFiniteNum(e.time) &&
+    isFiniteNum(e.kills) &&
+    isFiniteNum(e.killRate) &&
     Array.isArray(e.killTimeline) &&
+    e.killTimeline.every(isFiniteNum) &&
     Array.isArray(e.weapons) &&
-    Array.isArray(e.advices)
+    e.weapons.every(isWeaponRow) &&
+    Array.isArray(e.advices) &&
+    e.advices.every(isAdviceRow)
   );
 };
 

@@ -1,5 +1,5 @@
 import { sortWeapons } from '../game/balance';
-import type { BalanceAdvice, WeaponDps, WeaponSort } from '../game/balance';
+import type { WeaponDps, WeaponSort } from '../game/balance';
 import { fmtTime } from './dom';
 
 /** 排序口径：与 weaponDamageHtml 的按钮一一对应 */
@@ -7,13 +7,13 @@ export const WEAPON_SORTS: { id: WeaponSort; label: string }[] = [
   { id: 'dmg', label: '总伤害' },
   { id: 'dps', label: 'DPS' },
   { id: 'strength', label: '强度' },
-  { id: 'eff', label: 'DPS÷强度' },
+  { id: 'cards', label: '升级' },
 ];
 
-/** 强度保留两位小数：1.25^卡数容易长出长尾 */
+/** 强度保留两位小数：DPS ÷ 评分的小数值 */
 const fmtStrength = (v: number): string => (v >= 100 ? Math.round(v).toString() : v.toFixed(2));
 
-/** 武器行：伤害条 + 总伤害 + DPS + 强度 + 性价比 + 持有时间 */
+/** 武器行：伤害条 + 总伤害 + DPS + 升级总量 + 评分 + 强度（DPS÷评分） + 持有时间 */
 export const weaponRowsHtml = (list: readonly WeaponDps[]): string => {
   const total = list.reduce((n, w) => n + w.dmg, 0);
   return list
@@ -26,16 +26,16 @@ export const weaponRowsHtml = (list: readonly WeaponDps[]): string => {
               <span class="dbar"><i style="width:${pct}%"></i></span>
               <b>${w.dmg.toLocaleString('zh-CN')}</b>
               <span class="dps">${w.dps.toLocaleString('zh-CN')}<i>/s</i></span>
+              <span class="up" title="三条升级轨等级合计">升${w.cards}</span>
               <span class="score" title="有效升级分数：初始 4 分 · 每张升级卡 +1 · 进化 +2">评${w.score}</span>
-              <span class="pw" title="1.25^卡数 × 1.5^进化">${fmtStrength(w.strength)}</span>
-              <span class="eff">${fmtStrength(w.eff)}</span>
+              <span class="pw" title="DPS ÷ 评分">${fmtStrength(w.strength)}</span>
               <span class="uptime">${fmtTime(w.time)}</span>
             </div>`;
     })
     .join('');
 };
 
-/** 结算页武器伤害排行：按占比画条，附 DPS、强度、性价比与持有时间，可切换排序口径 */
+/** 结算页武器伤害排行：按占比画条，附 DPS、升级总量、评分、强度与持有时间，可切换排序口径 */
 export const weaponDamageHtml = (list: readonly WeaponDps[], mode: WeaponSort = 'dmg'): string => {
   if (list.length === 0) return '';
   const total = list.reduce((n, w) => n + w.dmg, 0);
@@ -47,7 +47,7 @@ export const weaponDamageHtml = (list: readonly WeaponDps[], mode: WeaponSort = 
             (s) => `<button class="dsort-btn${s.id === mode ? ' on' : ''}" data-sort="${s.id}">${s.label}</button>`
           ).join('')}</div>
         </div>
-        <div class="dmg-key">强度 = 1.25^卡数 × 1.5^进化 · 性价比 = DPS ÷ 强度</div>
+        <div class="dmg-key">升级 = 三条轨等级合计 · 评分 = 初始 4 + 升级 + 进化 2 · 强度 = DPS ÷ 评分</div>
         <div data-dmg-rows>${weaponRowsHtml(sortWeapons(list, mode))}</div>
       </div>`;
 };
@@ -82,16 +82,5 @@ export const killRateHtml = (rate: number, timeline: readonly number[], kills: n
             )
             .join('')}
         </div>
-      </div>`;
-};
-
-/** 结算页平衡建议：按语气配色，并展示已记录的局数 */
-export const balanceAdviceHtml = (advices: readonly BalanceAdvice[], recorded: number, avgRate: number): string => {
-  return `
-      <div class="advice">
-        <div class="dmg-title">平衡性建议 · 已记录 ${recorded} 局${
-          avgRate > 0 ? ` · 历史平均清怪 ${avgRate} 个/分` : ''
-        }</div>
-        <ul>${advices.map((a) => `<li class="${a.tone}">${a.text}</li>`).join('')}</ul>
       </div>`;
 };

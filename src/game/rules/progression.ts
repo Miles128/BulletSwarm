@@ -1,8 +1,36 @@
-
-
-import { CURSE_REGEN_INTERVAL, ELITE_AFFIX_CAP, ELITE_AFFIX_FIRST, LEVEL_UP_HEAL_RATIO, LEVEL_UP_HP_GAIN, REROLL_COST, REROLL_MAX, REROLL_STEP, REROLL_STEP_LEVELS, REVIVE_COST_GROWTH, REVIVE_COST_RATIO, THREAT_COIN, THREAT_DMG, THREAT_HP, THREAT_MIN_SECONDS, THREAT_POINT_GROWTH, THREAT_POINTS_PER_RUN, THREAT_SPEED, THREAT_XP_BASE, THREAT_XP_COST, THREAT_XP_GROWTH, THREAT_XP_PER_POINT, ULT_CD_BASE, ULT_CD_FLOOR, ULT_CD_STEP, ULT_SANCTUARY_REGEN_RATIO, ULT_SMITE_GROWTH_PER_MIN, XP_COST_COEF, XP_COST_OFFSET, XP_COST_POW } from '../constants';
+import {
+  CURSE_REGEN_INTERVAL,
+  ELITE_AFFIX_CAP,
+  ELITE_AFFIX_FIRST,
+  LEVEL_UP_HEAL_RATIO,
+  LEVEL_UP_HP_GAIN,
+  REROLL_COST,
+  REROLL_MAX,
+  REROLL_STEP,
+  REROLL_STEP_LEVELS,
+  REVIVE_COST_GROWTH,
+  REVIVE_COST_RATIO,
+  THREAT_COIN,
+  THREAT_DMG,
+  THREAT_HP,
+  THREAT_MIN_SECONDS,
+  THREAT_POINT_GROWTH,
+  THREAT_POINTS_PER_RUN,
+  THREAT_SPEED,
+  THREAT_XP_BASE,
+  THREAT_XP_COST,
+  THREAT_XP_GROWTH,
+  THREAT_XP_PER_POINT,
+  ULT_CD_BASE,
+  ULT_CD_FLOOR,
+  ULT_CD_STEP,
+  ULT_SANCTUARY_REGEN_RATIO,
+  ULT_SMITE_GROWTH_PER_MIN,
+  XP_COST_COEF,
+  XP_COST_OFFSET,
+  XP_COST_POW,
+} from '../constants';
 import { forecastCoins } from './forecast';
-
 
 /**
  * 从当前等级升到下一级所需经验：a·L^p + c（基础 = 15 + 2.5 × L²），
@@ -34,16 +62,12 @@ export const threatPointsPerRun = (level: number): number => {
 };
 
 /** 本级单局约可获得的原始经验：单局威胁点数 × 每点经验 */
-export const threatXpPerRun = (level: number): number =>
-  threatPointsPerRun(level) * THREAT_XP_PER_POINT;
+export const threatXpPerRun = (level: number): number => threatPointsPerRun(level) * THREAT_XP_PER_POINT;
 
 /** 累计威胁点 + 折算余数 → 累计原始经验 */
 export const threatTotalXp = (points: number, remainder = 0): number => {
   const p = Math.max(0, Math.floor(Number.isFinite(points) ? points : 0));
-  const r = Math.min(
-    THREAT_XP_PER_POINT - 1,
-    Math.max(0, Math.floor(Number.isFinite(remainder) ? remainder : 0))
-  );
+  const r = Math.min(THREAT_XP_PER_POINT - 1, Math.max(0, Math.floor(Number.isFinite(remainder) ? remainder : 0)));
   return p * THREAT_XP_PER_POINT + r;
 };
 
@@ -60,10 +84,7 @@ export interface ThreatPointGain {
  * 存活满 2 分钟保底 1 点，单局不设上限。
  */
 export function threatPointGain(totalXp: number, seconds: number, carried = 0): ThreatPointGain {
-  const carry = Math.min(
-    THREAT_XP_PER_POINT - 1,
-    Math.max(0, Math.floor(Number.isFinite(carried) ? carried : 0))
-  );
+  const carry = Math.min(THREAT_XP_PER_POINT - 1, Math.max(0, Math.floor(Number.isFinite(carried) ? carried : 0)));
   const xp = Math.floor(Math.max(0, Number.isFinite(totalXp) ? totalXp : 0)) + carry;
   const earned = Math.floor(xp / THREAT_XP_PER_POINT);
   const remainder = xp % THREAT_XP_PER_POINT;
@@ -140,11 +161,7 @@ export function sanctuaryRegen(maxHp: number): number {
 }
 
 /** 诅咒回春：按 5 秒固定节拍结算，返回新计时与本次应回复量（满血溢出由调用方处理） */
-export function curseRegenTick(
-  t: number,
-  amount: number,
-  dt: number
-): { t: number; heal: number } {
+export function curseRegenTick(t: number, amount: number, dt: number): { t: number; heal: number } {
   if (amount <= 0) return { t: 0, heal: 0 };
   let next = t + dt;
   let heal = 0;
@@ -204,4 +221,3 @@ export function threatScaling(level: number): ThreatScaling {
     spawn: Math.pow(1 + THREAT_HP, lv),
   };
 }
-

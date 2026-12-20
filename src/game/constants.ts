@@ -580,4 +580,3 @@ export const ULT_SANCTUARY_REGEN_RATIO = 0.05;
 export const CURSE_MAX_STACK = 2;
 /** 诅咒回春的独立节拍（秒），与再生的 4 秒节拍分开 */
 export const CURSE_REGEN_INTERVAL = 5;
-

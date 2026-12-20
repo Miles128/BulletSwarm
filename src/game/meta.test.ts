@@ -165,9 +165,7 @@ describe('成就系统', () => {
     expect(saved.runs).toBe(9);
     expect(saved.bestTime).toBe(0);
     // 重复检查不会重复发奖
-    expect(
-      checkLiveAchievements({ ...result(0, 0, 0, 730), kills: 0, noHitTime: 0, level: 30 })
-    ).toHaveLength(0);
+    expect(checkLiveAchievements({ ...result(0, 0, 0, 730), kills: 0, noHitTime: 0, level: 30 })).toHaveLength(0);
     const settled = recordRun({ ...result(0, 0, 0, 730), noHitTime: 0, level: 30 });
     expect(settled.unlocked.map((a) => a.id)).toEqual(['veteran_path']);
     expect(settled.meta.wallet).toBe(4000);
@@ -278,9 +276,7 @@ describe('成就系统', () => {
     expect(first.meta.weaponEvolveCounts).toEqual({ dagger: 1, orbit: 1 });
     expect(first.meta.weaponDamage).toEqual({ dagger: 120_000, orbit: 300_000 });
     expect(first.meta.totalHeal).toBe(8000);
-    expect(first.unlocked.map((a) => a.id)).toEqual(
-      expect.arrayContaining(['weapon_dmg_chain'])
-    );
+    expect(first.unlocked.map((a) => a.id)).toEqual(expect.arrayContaining(['weapon_dmg_chain']));
     expect(first.unlocked.map((a) => a.id)).not.toContain('weapon_evo_chain');
     // 第二局：同一把武器再进化一次，累计伤害与回血继续叠加
     const second = recordRun({

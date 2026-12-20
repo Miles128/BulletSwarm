@@ -23,11 +23,7 @@ export function targetPixelRatio(raw: number): number {
 }
 
 /** 后备缓冲尺寸：按像素比放大后取整，最小 1×1（0 尺寸会让 WebGL 帧缓冲失效） */
-export function backingSize(
-  cssWidth: number,
-  cssHeight: number,
-  ratio: number
-): { width: number; height: number } {
+export function backingSize(cssWidth: number, cssHeight: number, ratio: number): { width: number; height: number } {
   return {
     width: Math.max(1, Math.round(cssWidth * ratio)),
     height: Math.max(1, Math.round(cssHeight * ratio)),

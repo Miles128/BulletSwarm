@@ -9,6 +9,7 @@ import {
   saveBalanceEntry,
   sortWeapons,
   weaponDpsList,
+  weaponSamples,
   weaponScore,
   weaponStrength,
 } from './balance';
@@ -78,6 +79,38 @@ describe('每分钟清怪速率', () => {
   });
 });
 
+describe('武器统计样本', () => {
+  const def = { id: 'dagger', icon: '刀', name: '飞刀' };
+
+  it('未进化武器：按升级轨换算评分与升级总量，名称用原武器名', () => {
+    const [row] = weaponSamples([{ def, dealt: 1200, time: 60, trackLv: [2, 1, 0] }]);
+    expect(row).toEqual({
+      id: 'dagger',
+      icon: '刀',
+      name: '飞刀',
+      dmg: 1200,
+      time: 60,
+      score: 7,
+      cards: 3,
+      evolved: false,
+    });
+  });
+
+  it('已进化武器：展示进化名，评分额外 +2，进化标记为真', () => {
+    const [row] = weaponSamples([{ def, evoName: '千刃风暴', dealt: 900, time: 30, trackLv: [4, 4, 0] }]);
+    expect(row).toEqual({
+      id: 'dagger',
+      icon: '刀',
+      name: '千刃风暴',
+      dmg: 900,
+      time: 30,
+      score: 14,
+      cards: 8,
+      evolved: true,
+    });
+  });
+});
+
 describe('平衡性建议', () => {
   it('DPS 显著高于 / 低于队伍平均时分别给出削弱与加强建议', () => {
     const report = analyzeRun({
@@ -138,31 +171,30 @@ describe('平衡性建议', () => {
   });
 });
 
-describe('武器强度与性价比', () => {
-  it('强度按 1.25^卡数 × 1.5^进化 叠乘', () => {
-    expect(weaponStrength(0, false)).toBeCloseTo(1, 5);
-    expect(weaponStrength(4, false)).toBeCloseTo(1.25 ** 4, 5);
-    expect(weaponStrength(8, false)).toBeCloseTo(1.25 ** 8, 5);
-    expect(weaponStrength(8, true)).toBeCloseTo(1.25 ** 8 * 1.5, 5);
+describe('武器强度', () => {
+  it('强度 = DPS ÷ 评分，评分至少按 1 兜底', () => {
+    expect(weaponStrength(20, 8)).toBeCloseTo(2.5, 5);
+    expect(weaponStrength(20, 0)).toBe(20);
   });
 
-  it('DPS 与性价比随卡数与进化一起结算', () => {
-    const [row] = weaponDpsList([weapon({ dmg: 2000, time: 100, cards: 8, evolved: true })]);
+  it('DPS 与强度随评分一起结算，保留升级总量', () => {
+    const [row] = weaponDpsList([weapon({ dmg: 2000, time: 100, score: 8, cards: 8, evolved: true })]);
     expect(row.dps).toBe(20);
-    expect(row.strength).toBeCloseTo(1.25 ** 8 * 1.5, 5);
-    expect(row.eff).toBeCloseTo(20 / (1.25 ** 8 * 1.5), 5);
+    expect(row.cards).toBe(8);
+    expect(row.score).toBe(8);
+    expect(row.strength).toBeCloseTo(20 / 8, 5);
   });
 
   it('四种口径各自从高到低排序，同值用总伤害兜底', () => {
     const list = weaponDpsList([
-      weapon({ id: 'a', dmg: 3000, time: 100, cards: 0 }),
-      weapon({ id: 'b', dmg: 1000, time: 25, cards: 12 }),
-      weapon({ id: 'c', dmg: 1000, time: 100, cards: 4 }),
+      weapon({ id: 'a', dmg: 3000, time: 100, cards: 0, score: 4 }),
+      weapon({ id: 'b', dmg: 1000, time: 25, cards: 12, score: 10 }),
+      weapon({ id: 'c', dmg: 1000, time: 100, cards: 4, score: 4 }),
     ]);
     expect(sortWeapons(list, 'dmg').map((w) => w.id)).toEqual(['a', 'b', 'c']);
     expect(sortWeapons(list, 'dps').map((w) => w.id)).toEqual(['b', 'a', 'c']);
-    expect(sortWeapons(list, 'strength').map((w) => w.id)).toEqual(['b', 'c', 'a']);
-    expect(sortWeapons(list, 'eff').map((w) => w.id)).toEqual(['a', 'c', 'b']);
+    expect(sortWeapons(list, 'cards').map((w) => w.id)).toEqual(['b', 'c', 'a']);
+    expect(sortWeapons(list, 'strength').map((w) => w.id)).toEqual(['a', 'b', 'c']);
   });
 });
 
@@ -201,5 +233,19 @@ describe('平衡记录存档', () => {
 
     store.set('bulletswarm.balance.v1', '{oops');
     expect(loadBalanceLog()).toEqual([]);
+  });
+
+  it('过滤嵌套字段损坏的记录，合法记录照常保留', () => {
+    const valid = {
+      ...entry(60),
+      weapons: weaponDpsList([weapon()]),
+      advices: [{ tone: 'ok', text: '均衡' }],
+    };
+    const brokenWeapon = { ...entry(50), weapons: [{ id: 'dagger' }] };
+    const brokenAdvice = { ...entry(40), advices: [{ tone: 'ok' }] };
+    store.set('bulletswarm.balance.v1', JSON.stringify([valid, brokenWeapon, brokenAdvice]));
+    const log = loadBalanceLog();
+    expect(log).toHaveLength(1);
+    expect(log[0].killRate).toBe(60);
   });
 });
