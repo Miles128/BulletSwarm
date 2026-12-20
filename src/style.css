@@ -397,6 +397,17 @@ body {
   display: flex;
 }
 
+/* 自动分配结果停留 3 秒后的淡出 */
+#overlay.fade-out {
+  animation: overlayFadeOut 0.26s ease-out forwards;
+}
+
+@keyframes overlayFadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
 /* 主界面：整屏界面，不再是一张浮在演示上的卡片；画布只作背景底噪 */
 #overlay:has(.start-panel) {
   display: block;

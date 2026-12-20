@@ -9,7 +9,7 @@ export class Overlay {
   }
 
   hide(): void {
-    this.element.classList.remove('show');
+    this.element.classList.remove('show', 'fade-out');
     this.element.innerHTML = '';
     this.clearKeys();
   }
