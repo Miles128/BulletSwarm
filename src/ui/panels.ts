@@ -212,6 +212,16 @@ export class Panels {
     const win = Math.min(n - 1, Math.max(0, pickedIndex));
     // 从第 0 张开始完整轮转两圈，再多走到目标卡，保证画面落在正确卡牌上
     const total = n * 2 + win + 1;
+    const steps = total - 1;
+    // 转动阶段总时长约 3.6 秒 + 落地停留 0.32 秒 ≈ 4 秒出结果
+    const DURATION_MS = 3600;
+    const HOLD_MS = 320;
+    const START_DELAY = 55;
+    // 按 0..1 的进度用 2.4 次幂分配延迟：开头几十毫秒一跳，结尾逐步拉长到一秒左右
+    let weightSum = 0;
+    for (let i = 1; i <= steps; i++) weightSum += Math.pow(i / total, 2.4);
+    const slowWeight =
+      weightSum > 0 ? Math.max(0, DURATION_MS - START_DELAY * steps) / weightSum : 0;
     let step = 0;
     const tick = (): void => {
       cards.forEach((c) => c.classList.remove('active', 'picked'));
@@ -225,13 +235,13 @@ export class Panels {
         this.autoTimer = window.setTimeout(() => {
           this.autoTimer = null;
           onDone();
-        }, 320);
+        }, HOLD_MS);
         return;
       }
       sfx.play('chestTick');
-      // 步进间隔由 45ms 逐级拉长到约 305ms：先快后慢，落地前明显减速
       const t = step / total;
-      this.autoTimer = window.setTimeout(tick, 45 + Math.pow(t, 2.4) * 260);
+      const delay = START_DELAY + slowWeight * Math.pow(t, 2.4);
+      this.autoTimer = window.setTimeout(tick, delay);
     };
     tick();
   }
