@@ -55,8 +55,6 @@ export interface AffixDef {
 /** 威胁特殊事件的地形形态：地火喷口、熔岩火墙、毒雾、滚石、陨石雨 */
 export const THREAT_EVENT_PATTERNS = ['flame_vent', 'lava_wall', 'poison_fog', 'boulder', 'meteor_rain'] as const;
 
-export type ThreatEventPattern = (typeof THREAT_EVENT_PATTERNS)[number];
-
 /** 所有特殊事件共用的展示、解锁与调度字段 */
 interface ThreatEventBase {
   id: string;

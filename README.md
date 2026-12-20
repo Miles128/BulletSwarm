@@ -13,6 +13,7 @@ npm test         # vitest 单元测试
 npm run lint         # ESLint 检查
 npm run format       # Prettier 格式化
 npm run format:check # Prettier 格式校验（CI 同款）
+npm run font:subset  # 新增中文文案后重裁像素字体（需 fonttools）
 ```
 
 ## 部署
@@ -40,7 +41,7 @@ npm run format:check # Prettier 格式校验（CI 同款）
 - **特殊掉落**：按怪物等级掉落回血包、属性宝石（一次免费随机属性卡，按 +2% 结算，全部满级后折算回血）、额外金币、即时卡牌与额外抽卡机会（立即四选一）；大怪掉率与品质更高，宝箱虫必掉 3 件，首领必掉 6 件（3 宝石 + 金币 + 即时卡 + 抽卡券）。
 - **局外成长**：角色选择、本地元进度（累计金币解锁角色 / 钱包、12 项局外升级、威胁等级、成就与皮肤切换）；结算时本局剩余金币的 50% 结转入钱包。威胁点按本局原始经验折算（250 经验 = 1 点，折算余数跨局累计、存活满 2 分钟保底 1 点、单局不封顶），每级门槛首级需 15 经验点（3750 原始经验）、之后每级 ×1.25 累乘，等级无上限。
 - **复活**：阵亡后可花本局金币原地复活，最多 3 次；费用按该时间点预估累计金币的 25% 计算，预估随威胁等级成长，每次复活再 ×1.8，复活回复 50% 生命并短暂无敌。
-- **局末复盘**：结算页展示各武器 DPS、升级总量 / 评分 / 强度与每分钟清怪曲线；历史记录保留每局武器统计与平衡分析数据（`balance.ts` 仍会计算调参建议，但结算页当前不展示建议列表）。
+- **局末复盘**：结算页展示各武器 DPS、升级总量 / 评分 / 强度与每分钟清怪曲线；历史记录保留每局武器统计与清怪曲线，供后续局横向对比。
 - **皮肤与音效**：四套预设皮肤（糖果 / 霓虹 / 贴纸 / 像素）加随机主题，预设每次启动会做一次色相漂移；贴图按需生成。`T` 切换皮肤、`M` 切换音效、`Esc` / `P` 暂停。
 - **失败条件**：生命归零且不再复活后结算，可立即重开。
 
@@ -48,7 +49,7 @@ npm run format:check # Prettier 格式校验（CI 同款）
 
 | 类型                          | 内容                                                                                                                                                                                            |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 武器（13 把可用，无持有上限） | 飞刀、散射飞镖、环形刀刃、连锁闪电、火球、冰霜新星、回旋镖、地雷、随身无人机、追踪导弹、绞肉漩涡、破城重弩、机关枪；已停用的巨剑与穿刺激光归档在 `src/game/archive/`，主流程不加载              |
+| 武器（13 把可用，无持有上限） | 飞刀、散射飞镖、环形刀刃、连锁闪电、火球、冰霜新星、回旋镖、地雷、随身无人机、追踪导弹、绞肉漩涡、破城重弩、机关枪；已停用的巨剑与穿刺激光归档在 `archive/`，主流程不加载                       |
 | 武器成长                      | 每把武器 3 条升级轨 × 每条 4 级；有进化条目的武器在三条轨合计 8 级后自动进化，不占卡牌位                                                                                                        |
 | 武器进化（13 条）             | 千刃风暴、弹幕风暴、剑刃风暴、天罚雷链、陨石雨、绝对零度、刃轮回旋、地雷风暴、蜂群矩阵、蜂群导弹、奇点、弑神弩、加特林风暴，每把可用武器各有进化                                                |
 | 属性升级（7 条）              | 力量、急速、远射、精准、致命、体质（生命 +10% 并附带每 4 秒回血）、护甲                                                                                                                         |
@@ -74,6 +75,7 @@ npm run format:check # Prettier 格式校验（CI 同款）
 - **零美术资源**：所有贴图都由 `BootScene` 在运行时用 `Graphics.generateTexture` 生成；启动只生成当前主题，切换到未加载主题时再按需补齐。
 - **零音频资源**：音效由 WebAudio 程序化合成。
 - **零后端**：纯单机，元进度、皮肤偏好、音效开关与平衡记录存在 `localStorage`。
+- **字体子集化**：`fusion-pixel.woff2` 按当前界面文案裁剪（约 45 KB），新增中文文案后运行 `npm run font:subset` 重裁；未覆盖字符回退系统字体。
 
 ### 目录结构
 
@@ -120,7 +122,7 @@ BulletSwarm/
 │   │   ├── meta.ts         # 本地元进度、钱包、成就与局末结转
 │   │   ├── metaAchievements.ts # 成就定义、层级与奖励结算
 │   │   ├── metaUpgrades.ts # 局外升级价格曲线与购买
-│   │   ├── balance.ts      # 局末平衡分析：武器 DPS、清怪曲线与调参建议
+│   │   ├── balance.ts      # 局末统计：武器 DPS、清怪曲线与历史记录
 │   │   ├── theme.ts        # 四套预设皮肤 + 随机主题、色相漂移与持久化
 │   │   └── *.test.ts       # 规则 / 升级 / 掉落 / 对象池 / 数据 / 空间 / 主题 / 元进度 / Boss 技能 / 单局状态 / 平衡测试
 │   ├── scenes/
@@ -157,11 +159,11 @@ BulletSwarm/
 
 ## 扩展内容
 
-- **新增武器**：在 `src/data/weapons.json` 增加定义与基础数值，补齐 3 条升级轨 × 每条 4 级 → 在 `BootScene` 生成贴图并补主题调色板 → 在 [weaponsFire.ts](src/game/weaponsFire.ts) 新增 `fireXxx()` 并在 `weapons.ts` 的 `fireImpl` 表登记；持续型武器参考 `orbit` / `drone`。若需要进化，在 `evolutions.json` 补条目；暂时停用的武器移入 `src/game/archive/`（按 `disabledWeapons.ts` 顶部注释归档 / 恢复）。
+- **新增武器**：在 `src/data/weapons.json` 增加定义与基础数值，补齐 3 条升级轨 × 每条 4 级 → 在 `BootScene` 生成贴图并补主题调色板 → 在 [weaponsFire.ts](src/game/weaponsFire.ts) 新增 `fireXxx()` 并在 `weapons.ts` 的 `fireImpl` 表登记；持续型武器参考 `orbit` / `drone`。若需要进化，在 `evolutions.json` 补条目；暂时停用的武器移入 `archive/`（按 `disabledWeapons.ts` 顶部注释归档 / 恢复）。
 - **新增敌人**：在 `src/data/enemies.json` 增加数值并同步 `types/enemy.ts` 的 `ENEMY_KINDS` → 在 `BootScene` 生成贴图 → 在 `rules/spawn.ts` 的 `ENEMY_UNLOCKS` 中加解锁条件 → 行为写在 [enemyBehaviors.ts](src/game/enemyBehaviors.ts) 并在 `EnemySystem.behaviors` 表登记；掉落规则改 `drops.ts`。
 - **新增 Boss 技能**：状态编号、常驻牌组与专属大招牌组集中在 [bossSkills.ts](src/game/bossSkills.ts)；技能状态机与释放逻辑在 [bossRuntime.ts](src/game/bossRuntime.ts)，纯冷却 / 扫射 / 裂隙计算在 `rules/boss.ts`，预警绘制在 `enemyDraw.ts`，数值在 `src/data/boss-skills.json`（由 `bossTuning.ts` 校验）。
 - **新增升级 / 掉落**：属性卡加进 `upgrades.json` 并在 `sceneCards.ts` 的 `applyStatUpgrade()` 中结算；稀有卡改 `rare-cards.json` 与 `rareCards.ts`；大招改 `ultimates.json` 与 `ultimates.ts`；新掉落物需扩展 `PickupKind` 并补齐 `loot.ts`、贴图与掉落判定。
 - **新增地形事件**：在 `src/data/threat-events.json` 补条目（形态、解锁威胁、冷却、参数），落点与波次在 `terrainEvents.ts`，抽取与成长在 `threatEvents.ts`。
 - **新增局外升级**：数据写进 `src/data/meta-upgrades.json`，价格曲线在 `metaUpgrades.ts`，效果在 `metaBonus()` / `applyRunSetup()` 中接入；新增 stat 时同步 `types/meta.ts` 与 `config/meta.ts` 校验。
-- **调整平衡**：基础移速 / 生命、威胁、复活与重抽参数在 `src/game/constants.ts`；Boss 与事件参数在 `src/data/boss-skills.json` / `events.json`；刷怪节奏与敌人数上限在 `rules/spawn.ts` 的 `spawnTuning()`；升级卡池权重在 `upgrades.ts`；局外升级价格在 `src/data/meta-upgrades.json`；局末平衡建议阈值在 `balance.ts` 顶部常量。
+- **调整平衡**：基础移速 / 生命、威胁、复活与重抽参数在 `src/game/constants.ts`；Boss 与事件参数在 `src/data/boss-skills.json` / `events.json`；刷怪节奏与敌人数上限在 `rules/spawn.ts` 的 `spawnTuning()`；升级卡池权重在 `upgrades.ts`；局外升级价格在 `src/data/meta-upgrades.json`；结算统计排序口径在 `balance.ts`。
 - **调试**：浏览器控制台可通过 `window.game.scene.getScene('Game')` 读取场景内部状态（如 `enemySystem.boss`、`weapons`、`run.elapsed`），便于快进验证首领与结算流程。

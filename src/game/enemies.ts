@@ -34,6 +34,7 @@ import {
   huntSpeedMul,
   surroundChargerRatio,
   surroundCount,
+  surroundGapLateral,
   surroundGapWidth,
   surroundLayout,
   turnToward,
@@ -43,7 +44,7 @@ import { pickEventCandidate, specialEventAlertSeconds, specialEventPool } from '
 import { sfx } from '../audio/sfx';
 import { drawEnemyBars, drawTelegraphs } from './enemyDraw';
 import { planSpecialMarks, terrainCtx, triggerSpecial, updateThreatWaves } from './terrainEvents';
-import type { TerrainContext, TerrainEnv, ThreatWave } from './terrainEvents';
+import type { TerrainEnv, ThreatWave } from './terrainEvents';
 import { spawnEnemies, spawnEnemy, updateBossSpawn } from './enemySpawn';
 import type { SpawnEnv, SpawnState } from './enemySpawn';
 import { createBehaviors, restoreTint, updateSwiftElite } from './enemyBehaviors';
@@ -275,8 +276,8 @@ export class EnemySystem {
   update(dt: number): void {
     this.trackPlayer(dt);
     this.cleanupEnemies();
-    this.spawnEnemies(dt);
-    this.updateBossSpawn();
+    spawnEnemies(this.spawnEnv, dt);
+    updateBossSpawn(this.spawnEnv);
     this.updateEvents(dt);
     updateBossEffects(this.bossEnv, dt);
     this.updateEnemies(dt);
@@ -287,16 +288,6 @@ export class EnemySystem {
       this.drawEnemyBars();
     }
     this.rebuildHash();
-  }
-
-  /** 常规刷怪 + 精英（实现在 enemySpawn.ts，顺序不变） */
-  private spawnEnemies(dt: number): void {
-    spawnEnemies(this.spawnEnv, dt);
-  }
-
-  /** 按时间表召出首领（实现在 enemySpawn.ts） */
-  private updateBossSpawn(): void {
-    updateBossSpawn(this.spawnEnv);
   }
 
   /** 生成一只敌人（实现在 enemySpawn.ts），返回新实体供调用方继续定制；容量满时由调用方自行节流 */
@@ -333,7 +324,7 @@ export class EnemySystem {
 
   /** 周期事件波：首次 90 秒起（威胁越高越早），间隔随威胁从 80–120 秒压缩到 30–50 秒；先预警 2.2 秒再刷怪 */
   private updateEvents(dt: number): void {
-    this.updateThreatWaves(dt);
+    updateThreatWaves(this.terrainEnv, dt);
     const elapsed = this.host.elapsed();
 
     // 预警阶段：只推进倒计时并绘制落点，时间到才真正刷怪
@@ -361,9 +352,9 @@ export class EnemySystem {
       const def = picked.def;
       this.specialCd.set(def.id, elapsed + def.cooldown);
       // 特殊事件自带地面预警；事件卡时长要覆盖陨石雨的全部波次
-      const ctx = this.terrainCtx(def);
+      const ctx = terrainCtx(this.host.threatLevel(), def);
       this.host.eventAlert('special', def.label, def.sub, specialEventAlertSeconds(def), def.icon, def.color);
-      this.triggerSpecial(def, this.planSpecialMarks(def, ctx), ctx);
+      triggerSpecial(this.terrainEnv, def, planSpecialMarks(this.terrainEnv, def, ctx), ctx);
       return;
     }
 
@@ -393,23 +384,6 @@ export class EnemySystem {
   /** 当前可用的特殊事件：已解锁且不在冷却中 */
   private availableSpecialEvents(threat: number, elapsed: number): ThreatEventDef[] {
     return specialEventPool(threat, THREAT_EVENTS).filter((def) => (this.specialCd.get(def.id) ?? 0) <= elapsed);
-  }
-
-  /** 普通地形事件上下文：随跨局威胁等级成长 */
-  private terrainCtx(def: ThreatEventDef): TerrainContext {
-    return terrainCtx(this.host.threatLevel(), def);
-  }
-
-  private planSpecialMarks(def: ThreatEventDef, ctx: TerrainContext): EventMark[] {
-    return planSpecialMarks(this.terrainEnv, def, ctx);
-  }
-
-  private triggerSpecial(def: ThreatEventDef, marks: EventMark[], ctx: TerrainContext, announce = true): void {
-    triggerSpecial(this.terrainEnv, def, marks, ctx, announce);
-  }
-
-  private updateThreatWaves(dt: number): void {
-    updateThreatWaves(this.terrainEnv, dt);
   }
 
   /** 预警阶段就确定静止类事件的落点，保证地面标记与实际刷怪位置一致 */
@@ -472,8 +446,21 @@ export class EnemySystem {
         surround?.gapT,
         surround?.roundness
       );
+      // 缺口方向固定为从玩家指向缺口中心；合拢时同侧敌人沿通道两边推进，不会把缺口合死
+      const gapAngle = Math.atan2(layout.gap.y, layout.gap.x);
+      const ux = Math.cos(gapAngle);
+      const uy = Math.sin(gapAngle);
+      const nx = -uy;
+      const ny = ux;
       for (const pt of layout.points) {
-        this.spawnEnemy(pt.charger ? 'charger' : 'runner', false, { x: p.x + pt.x, y: p.y + pt.y }, scale);
+        const e = this.spawnEnemy(pt.charger ? 'charger' : 'runner', false, { x: p.x + pt.x, y: p.y + pt.y }, scale);
+        const lat = pt.x * nx + pt.y * ny;
+        e.surroundGap = {
+          ux,
+          uy,
+          halfWidth: layout.gapWidth / 2 + e.radius,
+          side: lat >= 0 ? 1 : -1,
+        };
       }
     } else {
       // 多精英：每只独立按威胁等级掷词缀，威胁 0 全员白板，威胁越高带词缀的越多
@@ -570,6 +557,25 @@ export class EnemySystem {
       if (d > 1) {
         e.x += mx * sp * dt;
         e.y += my * sp * dt;
+      }
+      if (e.surroundGap) {
+        const g = e.surroundGap;
+        const rx = e.x - p.x;
+        const ry = e.y - p.y;
+        const along = rx * g.ux + ry * g.uy;
+        if (along <= 0) {
+          // 已推进到玩家身侧或身后：恢复普通追击，通道仍由前方敌人维持
+          e.surroundGap = undefined;
+        } else {
+          const gnx = -g.uy;
+          const gny = g.ux;
+          const lat = rx * gnx + ry * gny;
+          const clamped = surroundGapLateral(along, lat, g.halfWidth, g.side);
+          if (clamped !== lat) {
+            e.x += (clamped - lat) * gnx;
+            e.y += (clamped - lat) * gny;
+          }
+        }
       }
       e.spr.setPosition(e.x, e.y);
       if (behavior.facePlayer) e.spr.setRotation(Math.atan2(dy, dx));

@@ -10,7 +10,7 @@ import type { RunState } from '../game/runState';
 import { WeaponsSystem } from '../game/weapons';
 import { EnemySystem } from '../game/enemies';
 import { PlayerController } from '../game/player';
-import { PlayerAura } from '../game/playerAura';
+import { PlayerAura, PLAYER_FORM_NAMES, TIER_TINT, playerFormTexBase, playerFormTier } from '../game/playerAura';
 import { LootSystem } from '../game/loot';
 import { sfx } from '../audio/sfx';
 import { checkLiveAchievements, loadMeta } from '../game/meta';
@@ -68,6 +68,9 @@ import { dealDamage as flowDealDamage, killEnemy as flowKillEnemy, updateCombo a
 import type { CombatHost } from './combatFlow';
 import { StartDemo } from './startDemo';
 
+/** 升级时本体缩放回弹的总时长（秒） */
+const PLAYER_PULSE_TIME = 0.26;
+
 /** 触屏短按也走的最小步长时间（毫秒），避免轻点点不出位移 */
 /** 场外特效表现层（火花 / 拖尾 / 冲击环 / 飘字）自行创建，掉落物磁吸参数见 loot.ts */
 export default class GameScene extends Phaser.Scene implements InputHost, RunFlowHost, CardsHost, CombatHost {
@@ -89,6 +92,10 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   private playerCtl!: PlayerController;
   /** 玩家光环：随等级提升档位的表现层（详见 playerAura.ts） */
   aura!: PlayerAura;
+  /** 当前已套用的玩家形态档位：跨档时切换本体贴图并播放进化反馈 */
+  private formTier = -1;
+  /** 升级回弹剩余时间（秒）：只改视觉缩放，不影响判定 */
+  private playerPulseT = 0;
   /** 掉落物（金币合并经验、宝物、空投补给） */
   loot!: LootSystem;
 
@@ -235,6 +242,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.bgFar.setTint(0x1a1626);
     this.cameras.main.setBackgroundColor(0x07060e);
     // 画布交给演示层：正式对局的玩家先收起来，避免和演示的玩家重影
+    this.playerPulseT = 0;
+    this.player.setScale(1);
     this.player.setVisible(false);
     this.aura.setVisible(false);
     this.demo.start();
@@ -305,33 +314,36 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     });
     // 飘字纹理按相机缩放 × 设备像素比生成，避免高 DPR 屏上数字被放大发虚
     this.fx.setTextResolution(this.viewZoom * renderPixelRatio());
+    // 各系统反复取用的场景能力集中成一份，避免每个 Host 重复写闭包
+    const shared = {
+      tex: (key: string) => this.tex(key),
+      blendMode: () => this.blendMode(),
+      playerPos: () => ({ x: this.player.x, y: this.player.y }),
+      fx: this.fx,
+      addHitstop: (sec: number, throttleMs: number) => this.addHitstop(sec, throttleMs),
+    };
     // 光环只读玩家坐标与等级，主题切换时按需换贴图
     this.aura = new PlayerAura(this, {
-      tex: (key) => this.tex(key),
-      blendMode: () => this.blendMode(),
+      tex: shared.tex,
+      blendMode: shared.blendMode,
     });
     this.playerCtl = new PlayerController(this, {
+      ...shared,
       run: () => this.run,
       player: () => this.player,
       input: () => playerInput(this),
       ui: this.ui,
-      fx: this.fx,
       meta: () => this.meta,
       running: () => this.running,
       enemies: () => this.enemySystem.enemies,
       killEnemy: (e) => this.killEnemy(e),
       dealDamage: (e, base, color, fxK) => this.dealDamage(e, base, color, fxK),
-      addHitstop: (sec, throttle) => this.addHitstop(sec, throttle),
       endRun: () => this.endRun(),
       updateHud: () => this.updateHud(),
       toggleTheme: () => this.toggleTheme(),
-      tex: (key) => this.tex(key),
-      blendMode: () => this.blendMode(),
     });
     this.enemySystem = new EnemySystem(this, {
-      tex: (key) => this.tex(key),
-      blendMode: () => this.blendMode(),
-      playerPos: () => ({ x: this.player.x, y: this.player.y }),
+      ...shared,
       playerSpeed: () => BASE_SPEED * this.run.speedMul,
       playerInvulnerable: () => this.run.iframeT > 0,
       damagePlayer: (dmg) => this.playerCtl.damagePlayer(dmg),
@@ -342,8 +354,6 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       enemySpeedMul: () => this.run.enemySpeedMul,
       bossSpeedMul: () => this.run.bossSpeedMul,
       ultSlowMul: () => this.playerCtl.ultSlowMul(),
-      fx: this.fx,
-      addHitstop: (sec, throttle) => this.addHitstop(sec, throttle),
       banner: (title, sub) => this.ui.showBanner(title, sub),
       eventAlert: (kind, title, sub, seconds, icon, color) =>
         this.ui.showEventAlert(kind, title, sub, seconds, icon, color),
@@ -351,14 +361,10 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       bossWarning: (kind, seconds) => this.ui.showBossWarning(kind, seconds),
     });
     this.weapons = new WeaponsSystem(this, {
-      tex: (key) => this.tex(key),
-      blendMode: () => this.blendMode(),
-      playerPos: () => ({ x: this.player.x, y: this.player.y }),
+      ...shared,
       playerSpeed: () => BASE_SPEED * this.run.speedMul * this.playerCtl.ultMoveSpeedMul(),
       hash: () => this.enemySystem.hash,
-      fx: this.fx,
       dealDamage: (e, base) => this.dealDamage(e, base),
-      addHitstop: (sec, throttle) => this.addHitstop(sec, throttle),
       facing: () => this.run.facing,
       setFacing: (rad) => {
         this.run.facing = rad;
@@ -370,10 +376,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       now: () => this.time.now,
     });
     this.loot = new LootSystem(this, {
-      tex: (key) => this.tex(key),
-      playerPos: () => ({ x: this.player.x, y: this.player.y }),
+      ...shared,
       run: () => this.run,
-      fx: this.fx,
       gainXp: (n) => cardsGainXp(this, n),
       openChest: () => cardsOpenChest(this),
       queueExtraPick: () => cardsQueueExtraPick(this),
@@ -456,6 +460,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.resumeScene();
     this.ui.hideHud();
     this.ui.setLowHp(0);
+    this.playerPulseT = 0;
+    this.player.setScale(1);
     this.showStart();
     this.player.setVisible(false);
     this.aura.setVisible(false);
@@ -466,6 +472,35 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   /** 当前主题下的贴图键 */
   private tex(base: string): string {
     return `${this.theme}_${base}`;
+  }
+
+  /** 同步玩家形态贴图：跨档时换贴图并播一次进化反馈；纯表现，不改判定 */
+  private syncPlayerForm(): void {
+    const tier = playerFormTier(this.run.level);
+    if (tier === this.formTier) return;
+    const prev = this.formTier;
+    this.formTier = tier;
+    this.player.setTexture(this.tex(playerFormTexBase(this.run.level)));
+    if (prev >= 0 && tier > prev && this.running && !this.run.over) this.playFormEvolve(tier);
+  }
+
+  /** 跨档进化反馈：比普通升级更粗的双环 + 星火 + 形态名 */
+  private playFormEvolve(tier: number): void {
+    const x = this.player.x;
+    const y = this.player.y;
+    const color = TIER_TINT[tier] ?? 0xffd166;
+    const css = `#${color.toString(16).padStart(6, '0')}`;
+    this.fx.ring(x, y, 156, color);
+    this.fx.ring(x, y, 96, 0xffffff);
+    for (let i = 0; i < 16; i++) {
+      this.fx.spark(x, y, i % 2 === 0 ? color : 0xffffff, 1.2, 0.5);
+    }
+    this.fx.text(x, y - 58, `形态进化 · ${PLAYER_FORM_NAMES[tier] ?? ''}`, css, 1.3);
+  }
+
+  /** 升级落地时让本体做一次缩放回弹（纯表现，不改判定） */
+  pulsePlayer(): void {
+    this.playerPulseT = PLAYER_PULSE_TIME;
   }
 
   /** 霓虹主题用加色混合做辉光；糖果主题用普通混合，避免浅色底图泛白 */
@@ -490,7 +525,9 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.cameras.main.setBackgroundColor(def.bg);
     this.bg.setTexture(this.tex('grid'));
     this.bgFar.setTexture(this.tex('bgfar'));
-    this.player.setTexture(this.tex('player'));
+    // 换肤后按当前形态重取贴图，不能把进阶形态打回初始贴图
+    this.formTier = -1;
+    this.syncPlayerForm();
     // 所有切换主题的运行时系统集中遍历，新增系统接入同一清单避免漏改
     for (const sys of [this.aura, this.enemySystem, this.weapons, this.loot]) sys.applyTheme();
     this.fx.clearSparks();
@@ -737,6 +774,11 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   private updateEffects(dt: number): void {
     this.fx.update(dt);
     this.weapons.draw(this.lightning, dt);
+    this.syncPlayerForm();
+    this.playerPulseT = Math.max(0, this.playerPulseT - dt);
+    // 正弦半周期：起手 1.0 → 回弹到 1.14 → 收回 1.0
+    const bounce = this.playerPulseT > 0 ? Math.sin((1 - this.playerPulseT / PLAYER_PULSE_TIME) * Math.PI) : 0;
+    this.player.setScale(1 + 0.14 * bounce);
     this.aura.update(dt, this.player.x, this.player.y, this.run.level);
 
     const cam = this.cameras.main;

@@ -55,7 +55,7 @@ npm run build   # tsc --noEmit + vite build
 | `src/game/upgrades.ts`                      | 升级卡池、诅咒 / 吸血 / 进化卡、禁用武器名单                                                                                                                 |
 | `src/game/drops.ts`                         | 掉落物磁吸与特殊掉落判定                                                                                                                                     |
 | `src/game/meta.ts` / `metaUpgrades.ts`      | 本地元进度、成就、钱包、局外升级价格与购买                                                                                                                   |
-| `src/game/balance.ts`                       | 局末 DPS / 清怪曲线分析与武器样本换算（历史记录保留调参建议数据，结算页当前只展示 DPS / 清怪曲线）                                                           |
+| `src/game/balance.ts`                       | 局末 DPS / 清怪曲线统计、武器样本换算与历史记录读写                                                                                                          |
 | `src/game/theme.ts`                         | 四套预设 + 随机主题、调色板、持久化                                                                                                                          |
 | `src/game/hiDpi.ts`                         | 画布按设备像素比渲染：后备缓冲放大到 CSS 尺寸 × min(DPR, 3)，低帧时按 `degradePixelRatio()` 逐档降到底 1.5 保帧率；由 `main.ts` 的 `postBoot` 接入           |
 | `src/game/backdrop.ts`                      | 主题背景规格与绘制：纯色底 + 曲线 / 淡色块 / 小装饰，主层 512 与远层 384 无缝烘焙；`validateBackdrop` 校验对比度与数量上限                                   |
@@ -86,7 +86,7 @@ npm run build   # tsc --noEmit + vite build
 - **TypeScript strict**：不用 `any`、不关类型检查、不写 `@ts-ignore`。
 - **依赖克制**：除 Phaser 外不新增运行时依赖。
 - **零美术资源**：贴图一律在 `BootScene.drawTheme()` 用 `Graphics` 绘制；新贴图同步补 `theme.ts` 调色板，贴纸厚边加 `STICKER_HALO`。贴图统一经 `make()` 按 `TEXTURE_SS = 2` 烘焙、由 `fitLogicalFrame()` 回填逻辑尺寸（2x 细节、逻辑尺寸上屏），新增贴图不要绕过 `make()` 直接 `generateTexture`。
-- **字体**：界面与局内飘字统一用 `src/assets/fusion-pixel.woff2`（缝合像素字体 12px，OFL-1.1），`@font-face` 在 `styles/base.css`，字体族常量 `theme.ts` 的 `UI_FONT`；改字号时注意像素字体是等宽半角拉丁，长文案容易多折一行。
+- **字体**：界面与局内飘字统一用 `src/assets/fusion-pixel.woff2`（缝合像素字体 12px，OFL-1.1），`@font-face` 在 `styles/base.css`，字体族常量 `theme.ts` 的 `UI_FONT`；字体已按当前文案子集化（约 45 KB），新增中文文案后运行 `npm run font:subset`（需 fonttools，未覆盖字符会回退系统字体）；改字号时注意像素字体是等宽半角拉丁，长文案容易多折一行。
 - **字号落在 12px 网格**：像素字体设计尺寸 12px，3 倍屏下只有 4 的整数倍才不发虚，手机端字号统一取 12 / 16 / 20 / 24px（`styles/mobile.css` 的 `@media (max-width: 560px)` 块）；新增手机端字号时不要再写 13/14/15px。
 - **界面尺寸用 rem**：`styles/` 的尺寸统一写 rem，根字号在 `styles/base.css` 顶部按屏幕宽度断点（16 / 15 / 14 / 13px），手机端整体缩放只改这一处；1px 细线、阴影、媒体查询断点与触控最小尺寸（44px）保持 px。
 - **局内 HUD 整体 ×0.8**：手机块里对 `.hud-tl` / `.hud-tr` / `.hud-bl` / `.hud-tc` / `.bossbar` 用 `transform: scale(0.8)`，原点贴各自所在的屏幕角；触控按钮不参与缩放，尺寸单独写物理像素（设置 / 暂停 36px、冲刺 54px）。
@@ -98,7 +98,7 @@ npm run build   # tsc --noEmit + vite build
 - **单局状态集中**：局内数值 / 进度 / 面板状态放 `runState.ts` 的 `RunState`，不要在 `GameScene` 新增散落字段。
 - **贴图按需生成**：启动只生成当前主题，其他主题走 `BootScene.ensureTheme()`；贴图键必须带主题前缀。
 - **中文文案**：界面文本与注释使用中文。
-- **不主动删功能**：简化只做行为不变的重构；关闭武器移入 `src/game/archive/`（按 `disabledWeapons.ts` 注释归档 / 恢复），不删数据与实现。
+- **不主动删功能**：简化只做行为不变的重构；关闭武器移入 `archive/`（按 `disabledWeapons.ts` 注释归档 / 恢复），不删数据与实现。
 - **响应式**：依赖屏幕尺寸的逻辑兼容 `Phaser.Scale.RESIZE` 与 `scale.on('resize')`。
 - **样式分文件**：`src/style.css` 只做 `@import './styles/*.css'` 汇总，顺序即层叠顺序；新增规则写进对应分文件（`base` / `hud` / `overlay` / `alerts` / `upgrade` / `settings` / `start` / `touch` / `mobile` / `chest`），不要直接往 `style.css` 追加规则。
 - **格式门禁**：CI 跑 `npm run format:check`；改动后执行 `npm run format`（Prettier 范围：`src/**/*.{ts,css}`、根目录 json / md、`index.html`）。
@@ -150,4 +150,4 @@ npm run build   # tsc --noEmit + vite build
 | Boss、事件、威胁、复活、连杀、重抽 | `constants.ts` 与 `rules.ts` 对应函数；Boss 牌组在 `bossSkills.ts`                   |
 | 精英词缀                           | `affixes.json`、`eliteAffixChance()`、`ELITE_AFFIX_*`                                |
 | 局外升级 / 开局 / 五选一           | `meta-upgrades.json`、`metaUpgrades.ts`、`startCardDraws()`、`RunState.startPicks`   |
-| 掉落概率 / 平衡建议                | `drops.ts` 的 `specialDrops()`、`balance.ts` 顶部阈值                                |
+| 掉落概率                           | `drops.ts` 的 `specialDrops()`                                                       |

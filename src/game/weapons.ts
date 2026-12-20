@@ -488,6 +488,8 @@ export class WeaponsSystem implements WeaponsCore {
       p.y += p.vy * dt;
       p.spr.setPosition(p.x, p.y);
       if (!p.homing) p.spr.setRotation(p.spr.rotation + p.spin * dt);
+      // 导弹过载：未进化时飞行中每 0.25 秒叠 1 层，命中时按层数加伤；进化后命中直接满层
+      if (p.homing && p.chargeMax && !p.chargeInstant) p.chargeT = (p.chargeT ?? 0) + dt;
 
       const fxK = p.fxK ?? 1;
       p.trailT -= dt;

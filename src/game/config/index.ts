@@ -117,7 +117,6 @@ export const WEAPON_BY_ID = new Map<string, WeaponDef>(WEAPONS.map((w) => [w.id,
 export const RARE_CARD_BY_ID = new Map<string, RareCardDef>(RARE_CARDS.map((r) => [r.id, r]));
 export const ENEMY_BY_ID = new Map(ENEMIES.map((e) => [e.id, e]));
 export const CHARACTER_BY_ID = new Map(CHARACTERS.map((c) => [c.id, c]));
-export const CURSE_BY_ID = new Map(CURSES.map((c) => [c.id, c]));
 export const EVOLUTION_BY_WEAPON = new Map(EVOLUTIONS.map((e) => [e.weaponId, e]));
 export const META_UPGRADE_BY_ID = new Map(META_UPGRADES.map((m) => [m.id, m]));
 export const AFFIX_BY_ID = new Map(AFFIXES.map((a) => [a.id, a]));

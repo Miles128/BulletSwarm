@@ -6,7 +6,6 @@ import {
   availableCurses,
   buildUpgradePool,
   composeCurses,
-  drawSingleOption,
   drawUpgradeOptions,
   findCurse,
   isAutoFlip,
@@ -143,9 +142,8 @@ describe('升级卡池', () => {
     }
   });
 
-  it('即时卡牌单抽不会再给出新武器', () => {
+  it('即时卡牌自动抽取的卡池不含新武器', () => {
     expect(buildUpgradePool(state(), false).some((p) => p.opt.kind === 'new')).toBe(false);
-    expect(drawSingleOption(state(), seq([0.06, 0])).kind).not.toBe('new');
   });
 
   it('属性达到上限后不再出现', () => {
@@ -255,25 +253,6 @@ describe('升级抽卡', () => {
   });
 });
 
-describe('掉落卡牌单抽', () => {
-  it('只出一张卡，且来自当前卡池', () => {
-    const opt = drawSingleOption(state(), seq([0.5]));
-    expect(buildUpgradePool(state()).some((p) => p.opt.id === opt.id && p.opt.kind === opt.kind)).toBe(true);
-    expect(opt.kind).not.toBe('heal');
-  });
-
-  it('5% 概率出诅咒卡', () => {
-    expect(drawSingleOption(state(), seq([0.01])).kind).toBe('curse');
-    expect(drawSingleOption(state(), seq([0.049])).kind).toBe('curse');
-    expect(drawSingleOption(state(), seq([0.06, 0.5])).kind).not.toBe('curse');
-  });
-
-  it('诅咒全部满层时退回普通卡池', () => {
-    const full = new Map(COMPOSED_CURSES.map((c) => [c.id, c.max]));
-    expect(drawSingleOption(state({ curseStacks: full }), seq([0.01, 0.5])).kind).not.toBe('curse');
-  });
-});
-
 describe('诅咒组合', () => {
   it('6 代价 × 6 收益交叉后得到 27 张合法组合', () => {
     expect(CURSE_PARTS.costs).toHaveLength(6);
@@ -331,11 +310,6 @@ describe('诅咒组合', () => {
     expect(findCurse('missing')).toBeUndefined();
   });
 });
-
-function seq(values: number[]): () => number {
-  let i = 0;
-  return () => values[i++] ?? 0;
-}
 
 /** 前 4 次抽普通卡返回 0.5，其余调用固定返回 tail（用于稳定命中诅咒判定） */
 function rollWithTail(tail: number): () => number {

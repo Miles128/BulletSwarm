@@ -99,6 +99,30 @@ describe('EnemySystem 无头集成', () => {
     expect(boss.bossCd).toBeGreaterThan(0);
   });
 
+  it('合围缺口通道：前方敌人被钳在通道两侧，越过玩家后恢复普通追击', () => {
+    const { sys } = makeSystem();
+    const front = sys.spawnEnemy('runner', false, { x: 30, y: -300 });
+    const back = sys.spawnEnemy('runner', false, { x: 30, y: 300 });
+    // 缺口朝上：u = (0,-1)，通道半宽 100（含半径）
+    const tag = { ux: 0, uy: -1, halfWidth: 100, side: 1 };
+    front.surroundGap = { ...tag };
+    back.surroundGap = { ...tag };
+    sys.update(0.01);
+    // 前方通道内的敌人被推到右侧边界，纵向继续逼近玩家
+    expect(front.x).toBeCloseTo(100, 4);
+    expect(front.y).toBeGreaterThan(-300);
+    expect(front.y).toBeLessThan(-250);
+    // 身后的敌人不受通道钳制，只做普通直线追击
+    expect(back.x).toBeLessThan(30);
+    expect(back.x).toBeGreaterThan(20);
+    expect(back.surroundGap).toBeUndefined();
+    // 前方敌人越过玩家所在横线后清除标签
+    front.y = 1;
+    front.x = 100;
+    sys.update(0.001);
+    expect(front.surroundGap).toBeUndefined();
+  });
+
   it('reset 清空敌人、首领与危险区', () => {
     const { sys } = makeSystem();
     sys.spawnEnemy('slime', false, { x: 50, y: 0 });
