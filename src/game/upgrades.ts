@@ -34,6 +34,8 @@ export interface UpgradeState {
   rareStacks: ReadonlyMap<string, number>;
   /** 首次抽卡保底：候选里恰好有一张新武器卡（没有可解锁的新武器时退回普通抽取） */
   guaranteeNewWeapon?: boolean;
+  /** 稀有卡出现概率倍率：默认 1，首领奖励抽卡为 2（击杀 Boss 稀有概率翻倍） */
+  rareChanceMul?: number;
 }
 
 export interface WeightedOption {
@@ -249,7 +251,7 @@ export function buildUpgradePool(state: UpgradeState, includeNewWeapons = true):
   );
   if (rarePool.length > 0) {
     const base = pool.reduce((n, p) => n + p.w, 0);
-    const w = rareWeight(base, rarePool.length);
+    const w = rareWeight(base, rarePool.length, state.rareChanceMul ?? 1);
     for (const card of rarePool) {
       const st = state.rareStacks.get(card.id) ?? 0;
       pool.push({
@@ -306,14 +308,6 @@ export function pickCardCount(bonus: number, roll: () => number = Math.random): 
 
 /** 升级面板把一张普通卡替换为诅咒的概率 */
 export const PANEL_CURSE_CHANCE = 0.05;
-
-/** 卡牌翻面时自动分配（不用玩家选）的概率：其余为玩家自选 */
-export const FLIP_AUTO_CHANCE = 0.8;
-
-/** 卡牌翻面是否自动分配：80% 自动选 1 张，20% 弹出候选面板让玩家选 */
-export function isAutoFlip(roll: () => number = Math.random): boolean {
-  return roll() < FLIP_AUTO_CHANCE;
-}
 
 /** 按权重从卡池取走一张 */
 function takeWeighted(pool: WeightedOption[], roll: () => number): UpgradeOption {

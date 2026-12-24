@@ -79,6 +79,11 @@ describe('稀有卡权重', () => {
     const w = rareWeight(120, 11);
     expect(w / (120 + 11 * w)).toBeCloseTo(RARE_CARD_CHANCE, 6);
   });
+
+  it('概率倍率 ×2 时单张稀有卡概率翻倍为 0.2%', () => {
+    const w = rareWeight(120, 11, 2);
+    expect(w / (120 + 11 * w)).toBeCloseTo(RARE_CARD_CHANCE * 2, 6);
+  });
 });
 
 describe('稀有卡叠层', () => {

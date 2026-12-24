@@ -580,3 +580,52 @@ export const ULT_SANCTUARY_REGEN_RATIO = 0.05;
 export const CURSE_MAX_STACK = 2;
 /** 诅咒回春的独立节拍（秒），与再生的 4 秒节拍分开 */
 export const CURSE_REGEN_INTERVAL = 5;
+
+// ---------------- 场地互动玩法：能量信标 / 可破坏场景物 / 限时追猎 ----------------
+
+/** 能量信标：首次 45 秒出现，之后每 65–90 秒一次；首领存活期间推迟 */
+export const BEACON_FIRST_AT = 45;
+export const BEACON_GAP_MIN = 65;
+export const BEACON_GAP_MAX = 90;
+export const BEACON_RADIUS = 105;
+export const BEACON_SPAWN_DIST = 130;
+export const BEACON_TTL = 34;
+/** 站圈内每秒充能百分比（12.5%/秒 → 站满约 8 秒），圈外每秒衰减百分比 */
+export const BEACON_FILL_PER_SEC = 100 / 8;
+export const BEACON_DECAY_PER_SEC = 2.2;
+/** 玩家远离信标超过该距离时信标消散，避免无限地图下留下回不去的圈 */
+export const BEACON_LOSE_DIST = 540;
+/** 守点期间每隔多少秒在信标周边刷一波围攻小怪与基础数量 */
+export const BEACON_WAVE_GAP = 4.5;
+export const BEACON_WAVE_COUNT = 6;
+
+/** 火药桶：首次 25 秒、之后每 28–40 秒一批，每批 2–3 个；场上最多 4 个 */
+export const BARREL_FIRST_AT = 25;
+export const BARREL_GAP_MIN = 28;
+export const BARREL_GAP_MAX = 40;
+export const BARREL_MAX_ON_SCREEN = 4;
+export const BARREL_SPAWN_MIN = 230;
+export const BARREL_SPAWN_MAX = 420;
+/** 被玩家投射物命中 2 次引爆；冲刺撞击立即引爆；爆炸只伤敌不伤己 */
+export const BARREL_HP = 2;
+export const BARREL_BLAST_RADIUS = 145;
+export const BARREL_BLAST_BASE_DMG = 42;
+export const BARREL_BLAST_DMG_PER_MIN = 32;
+export const BARREL_GONE_DIST = 1250;
+
+/** 补给箱：首次 40 秒、之后每 42–58 秒刷 1 个；玩家触碰或冲刺撞开即掉宝物 */
+export const SUPPLY_BOX_FIRST_AT = 40;
+export const SUPPLY_BOX_GAP_MIN = 42;
+export const SUPPLY_BOX_GAP_MAX = 58;
+export const SUPPLY_BOX_MAX = 2;
+export const SUPPLY_BOX_GONE_DIST = 1200;
+/** 补给箱额外附带一个抽奖宝箱的概率 */
+export const SUPPLY_BOX_CHEST_CHANCE = 0.22;
+
+/** 限时追猎：首次 70 秒、之后每 75–100 秒一只；25 秒内击杀掉大宝箱，超时逃跑不掉落 */
+export const HUNT_FIRST_AT = 70;
+export const HUNT_GAP_MIN = 75;
+export const HUNT_GAP_MAX = 100;
+export const HUNT_DURATION = 25;
+export const HUNT_HP_MUL = 5;
+export const HUNT_GOLD_TINT = 0xffd166;

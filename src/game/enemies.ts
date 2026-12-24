@@ -490,6 +490,11 @@ export class EnemySystem {
       } else if (slowEnded) {
         restoreTint(this, e);
       }
+      // 限时追猎目标：移动由场地玩法接管，不执行普通追击 AI，也不会反咬玩家造成接触伤害
+      if (e.hunted) {
+        e.spr.setPosition(e.x, e.y);
+        continue;
+      }
       const dx = p.x - e.x;
       const dy = p.y - e.y;
       // 高频主循环：平方和开方比 Math.hypot 少一次参数规约，避免精度损失的常规写法

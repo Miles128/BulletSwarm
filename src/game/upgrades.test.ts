@@ -8,7 +8,6 @@ import {
   composeCurses,
   drawUpgradeOptions,
   findCurse,
-  isAutoFlip,
   pickCardCount,
 } from './upgrades';
 
@@ -235,10 +234,22 @@ describe('升级抽卡', () => {
     expect(picks.some((p) => p.kind === 'curse')).toBe(false);
   });
 
-  it('卡牌翻面 80% 自动分配、20% 玩家自选', () => {
-    expect(isAutoFlip(() => 0.79)).toBe(true);
-    expect(isAutoFlip(() => 0.8)).toBe(false);
-    expect(isAutoFlip(() => 0.99)).toBe(false);
+  it('首领奖励 rareChanceMul=2 时稀有卡权重翻倍、普通卡权重不变', () => {
+    const normal = buildUpgradePool(state({ threat: 1 }), true).filter((p) => p.opt.kind === 'rare');
+    const boss = buildUpgradePool(state({ threat: 1, rareChanceMul: 2 }), true).filter((p) => p.opt.kind === 'rare');
+    expect(normal.length).toBeGreaterThan(0);
+    expect(boss.length).toBe(normal.length);
+    const normalRareW = normal[0].w;
+    for (const p of boss) expect(p.w).toBeGreaterThan(normalRareW * 2);
+    const normalNonRare = buildUpgradePool(state({ threat: 1 })).filter((p) => p.opt.kind !== 'rare');
+    const bossNonRare = buildUpgradePool(state({ threat: 1, rareChanceMul: 2 })).filter((p) => p.opt.kind !== 'rare');
+    for (let i = 0; i < normalNonRare.length; i++) expect(bossNonRare[i].w).toBe(normalNonRare[i].w);
+    const normalTotal = buildUpgradePool(state({ threat: 1 })).reduce((n, p) => n + p.w, 0);
+    const bossPool = buildUpgradePool(state({ threat: 1, rareChanceMul: 2 }));
+    const bossTotal = bossPool.reduce((n, p) => n + p.w, 0);
+    const singleNormal = normalRareW / normalTotal;
+    const singleBoss = boss[0].w / bossTotal;
+    expect(singleBoss / singleNormal).toBeCloseTo(2, 6);
   });
 
   it('诅咒达到层数上限后不再出现在候选里', () => {

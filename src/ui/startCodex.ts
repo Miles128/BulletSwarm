@@ -34,7 +34,7 @@ import {
 } from '../game/constants';
 import { BOSS_ULTIMATE_TIERS, BS, bossUnlockedSkillCount } from '../game/bossSkills';
 import { ultProjectileCount } from '../game/rules';
-import { RARE_CARD_CHANCE } from '../game/rareCards';
+import { BOSS_RARE_CHANCE_MUL, RARE_CARD_CHANCE } from '../game/rareCards';
 import type { UltimateDef } from '../game/types';
 import { fmtNum, fmtTime } from './dom';
 import { ULT_ART, WEAPON_ART, spriteSpan } from './sprites';
@@ -314,7 +314,9 @@ export function codexSections(threatLv: number): DocSection[] {
       count: `属性 ${UPGRADES.length} · 稀有 ${RARE_CARDS.length}`,
       note: `升级四选一与抽奖宝箱的 8% 属性卡共用这套属性卡；稀有卡混在普通卡池，单张 ${(
         RARE_CARD_CHANCE * 100
-      ).toFixed(1)}%，完整规则见「基础玩法 · 稀有卡」。`,
+      ).toFixed(1)}%（首领掉落的专属抽卡券开启四选一时翻倍至 ${(RARE_CARD_CHANCE * BOSS_RARE_CHANCE_MUL * 100).toFixed(
+        1
+      )}%），完整规则见「基础玩法 · 稀有卡」。`,
       body: `<h4 class="cdx-h4">属性卡</h4>
         <div class="cdx-grid">${UPGRADES.map(upgradeFold).join('')}</div>
         <h4 class="cdx-h4">稀有卡</h4>

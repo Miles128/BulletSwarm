@@ -63,6 +63,8 @@ export interface PlayerHost {
   /** 阵亡流程留在 GameScene：复活询问与结算都在那里 */
   endRun: () => void;
   updateHud: () => void;
+  /** 冲刺成功钩子：供角色专属机制（如镖客冲刺甩镖）与场地玩法使用 */
+  onDash?: () => void;
   toggleTheme: () => void;
   tex: (key: string) => string;
   blendMode: () => Phaser.BlendModes;
@@ -139,6 +141,7 @@ export class PlayerController {
       this.strikeBolt(this.player.x, this.player.y, eff.dashBoltRadius, eff.dashBoltDmg);
     }
     sfx.play('dash');
+    this.host.onDash?.();
   }
 
   /** 雷电冲刺的单道落雷：半径内的敌人各吃一次基础伤害 */

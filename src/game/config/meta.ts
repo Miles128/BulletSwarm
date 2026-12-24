@@ -6,6 +6,7 @@ import type {
   AchievementMetric,
   AchievementTier,
   CharacterDef,
+  CharacterPerk,
   MetaStat,
   MetaUpgradeDef,
   UltimateDef,
@@ -44,8 +45,127 @@ export function parseCharacters(raw: unknown): CharacterDef[] {
     if (def.cdMul <= 0) fail(`${path}.cdMul`, '必须大于 0');
     if (def.regen < 0) fail(`${path}.regen`, '不能为负数');
     if (o.weaponMods !== undefined) def.weaponMods = parseWeaponMods(o.weaponMods, path);
+    if (o.perk !== undefined) def.perk = parseCharacterPerk(o.perk, `${path}.perk`);
     return def;
   });
+}
+
+/** 角色专属机制参数校验：所有数值字段必须为正，概率与减速比例落在 (0,1] 内 */
+export function parseCharacterPerk(raw: unknown, path: string): CharacterPerk {
+  const o = objOf(raw, path);
+  const kind = strOf(o, 'kind', path);
+  const title = strOf(o, 'title', path);
+  const desc = strOf(o, 'desc', path);
+  const pos = (key: string): number => {
+    const v = numOf(o, key, path);
+    if (v <= 0) fail(`${path}.${key}`, '必须大于 0');
+    return v;
+  };
+  const intPos = (key: string): number => {
+    const v = intOf(o, key, path);
+    if (v <= 0) fail(`${path}.${key}`, '必须是正整数');
+    return v;
+  };
+  switch (kind) {
+    case 'fanVolley':
+      return {
+        kind,
+        title,
+        desc,
+        interval: pos('interval'),
+        count: intPos('count'),
+        spread: pos('spread'),
+        damage: pos('damage'),
+        speed: pos('speed'),
+        pierce: intPos('pierce'),
+      };
+    case 'starRing':
+      return {
+        kind,
+        title,
+        desc,
+        interval: pos('interval'),
+        count: intPos('count'),
+        damage: pos('damage'),
+        speed: pos('speed'),
+        pierce: intPos('pierce'),
+      };
+    case 'chainBolt':
+      return {
+        kind,
+        title,
+        desc,
+        interval: pos('interval'),
+        bounces: intPos('bounces'),
+        range: pos('range'),
+        seekRange: pos('seekRange'),
+        damage: pos('damage'),
+      };
+    case 'airStrike':
+      return {
+        kind,
+        title,
+        desc,
+        interval: pos('interval'),
+        count: intPos('count'),
+        warn: pos('warn'),
+        radius: pos('radius'),
+        damage: pos('damage'),
+        seekRange: pos('seekRange'),
+      };
+    case 'boomerangWave':
+      return {
+        kind,
+        title,
+        desc,
+        interval: pos('interval'),
+        damage: pos('damage'),
+        speed: pos('speed'),
+        flyTime: pos('flyTime'),
+      };
+    case 'emberBlast': {
+      const chance = pos('chance');
+      if (chance > 1) fail(`${path}.chance`, '不能超过 1');
+      return { kind, title, desc, chance, cooldown: pos('cooldown'), radius: pos('radius'), damage: pos('damage') };
+    }
+    case 'heavyShell':
+      return {
+        kind,
+        title,
+        desc,
+        interval: pos('interval'),
+        damage: pos('damage'),
+        radius: pos('radius'),
+        speed: pos('speed'),
+        seekRange: pos('seekRange'),
+      };
+    case 'frostPulse': {
+      const slow = pos('slow');
+      if (slow >= 1) fail(`${path}.slow`, '必须小于 1');
+      return {
+        kind,
+        title,
+        desc,
+        interval: pos('interval'),
+        radius: pos('radius'),
+        damage: pos('damage'),
+        slow,
+        slowDur: pos('slowDur'),
+      };
+    }
+    case 'shieldQuake':
+      return {
+        kind,
+        title,
+        desc,
+        interval: pos('interval'),
+        radius: pos('radius'),
+        damage: pos('damage'),
+        knockback: pos('knockback'),
+      };
+    default:
+      return fail(`${path}.kind`, `未知的角色专属机制 ${kind}`);
+  }
 }
 
 /** 单把武器的专属倍率：键为武器 id，至少给一个倍率字段，武器 id 的存在性在配置汇总处校验 */

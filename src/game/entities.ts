@@ -68,6 +68,8 @@ export interface Enemy {
   auraT: number;
   /** 精英词缀：白板精英为 undefined */
   affix?: AffixId;
+  /** 限时追猎目标：跳过常规追击 AI，移动由场地玩法接管，逃跑时不触发击杀结算 */
+  hunted?: boolean;
   /** Boss 序号（1 起，非 Boss 为 0）：第 2、3 只才使用陨石雨 / 旋光扫射 */
   bossNo: number;
   /** 旋光扫射：起始角、旋转方向与玩家独立命中冷却 */
@@ -296,6 +298,8 @@ export interface Pickup {
   vx: number;
   vy: number;
   t: number;
+  /** 首领掉落的抽卡券：开出四选一时稀有卡概率翻倍 */
+  bossReward?: boolean;
 }
 
 export interface Spark {
