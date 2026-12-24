@@ -57,6 +57,24 @@ describe('LootSystem 无头集成', () => {
     expect(mocks.updateHud).toHaveBeenCalled();
   });
 
+  it('首领掉落的抽卡券带 bossReward 标记，拾取后透传给四选一面板；普通抽卡券不带', () => {
+    const { loot, mocks } = makeLoot();
+    loot.dropPickup(0, 0, 'draw', 0, true);
+    loot.dropPickup(0, 0, 'draw');
+    for (let i = 0; i < 120; i++) loot.updatePickups(0.05);
+    expect(mocks.queueExtraPick).toHaveBeenCalledWith(true);
+    expect(mocks.queueExtraPick).toHaveBeenCalledWith(false);
+  });
+
+  it('首领击杀实际掉落的 1 张抽卡券均标记为首领奖励', () => {
+    const { loot, mocks } = makeLoot();
+    const fakeBoss = { kind: 'boss', x: 0, y: 0 } as Parameters<typeof loot.dropSpecial>[0];
+    loot.dropSpecial(fakeBoss);
+    for (let i = 0; i < 120; i++) loot.updatePickups(0.05);
+    expect(mocks.queueExtraPick).toHaveBeenCalledWith(true);
+    expect(mocks.queueExtraPick).toHaveBeenCalledTimes(1);
+  });
+
   it('掉落物池上限溢出：额外金币直接入账，不堆实体', () => {
     const { loot, run, mocks } = makeLoot();
     loot.dropPickup(0, 0, 'coins', 5);

@@ -58,7 +58,99 @@ export interface WeaponMod {
   cdMul?: number;
 }
 
-/** 可选角色：解锁门槛与被动数值全在 characters.json */
+/** 角色专属机制：数值参数全部在 characters.json 的 perk 字段，运行时与纯规则共用 */
+export type CharacterPerk =
+  | {
+      kind: 'fanVolley';
+      title: string;
+      desc: string;
+      interval: number;
+      count: number;
+      spread: number;
+      damage: number;
+      speed: number;
+      pierce: number;
+    }
+  | {
+      kind: 'starRing';
+      title: string;
+      desc: string;
+      interval: number;
+      count: number;
+      damage: number;
+      speed: number;
+      pierce: number;
+    }
+  | {
+      kind: 'chainBolt';
+      title: string;
+      desc: string;
+      interval: number;
+      bounces: number;
+      range: number;
+      seekRange: number;
+      damage: number;
+    }
+  | {
+      kind: 'airStrike';
+      title: string;
+      desc: string;
+      interval: number;
+      count: number;
+      warn: number;
+      radius: number;
+      damage: number;
+      seekRange: number;
+    }
+  | {
+      kind: 'boomerangWave';
+      title: string;
+      desc: string;
+      interval: number;
+      damage: number;
+      speed: number;
+      flyTime: number;
+    }
+  | {
+      kind: 'emberBlast';
+      title: string;
+      desc: string;
+      chance: number;
+      cooldown: number;
+      radius: number;
+      damage: number;
+    }
+  | {
+      kind: 'heavyShell';
+      title: string;
+      desc: string;
+      interval: number;
+      damage: number;
+      radius: number;
+      speed: number;
+      seekRange: number;
+    }
+  | {
+      kind: 'frostPulse';
+      title: string;
+      desc: string;
+      interval: number;
+      radius: number;
+      damage: number;
+      slow: number;
+      slowDur: number;
+    }
+  | {
+      kind: 'shieldQuake';
+      title: string;
+      desc: string;
+      interval: number;
+      radius: number;
+      damage: number;
+      knockback: number;
+    };
+
+/** 可选角色：解锁门槛、被动数值与专属机制全在 characters.json */
 export interface CharacterDef {
   id: string;
   name: string;
@@ -71,6 +163,8 @@ export interface CharacterDef {
   unlockThreat: number;
   /** 单把武器的专属倍率，键为武器 id */
   weaponMods?: Record<string, WeaponMod>;
+  /** 角色专属自动机制：每个角色一种，随局内时间冷却自动触发 */
+  perk?: CharacterPerk;
   hpMul: number;
   speedMul: number;
   /** 受到伤害倍率，1 为不减免，0.5 表示受到伤害 -50% */

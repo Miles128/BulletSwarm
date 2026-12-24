@@ -199,8 +199,12 @@ export interface RunState {
   /** 本局首次选卡是否已完成：未完成前的抽卡（含重抽）都保底恰好一张新武器 */
   firstPickDone: boolean;
   pendingPicks: number;
-  /** 待翻面结算的即时卡牌数量：每张 80% 自动选 1、20% 弹出候选面板让玩家选 */
+  /** 待玩家自选的即时卡牌数量：小怪即时卡 / 赏金契约 / 抽卡溢出，弹出面板自选 */
   pendingFlips: number;
+  /** 待自动翻面的宝箱牌数量：捡宝箱触发，轮盘动画自动选牌开奖 */
+  pendingChestFlips: number;
+  /** 首领奖励抽卡（Boss 掉落抽卡券）：四选一中稀有卡概率翻倍 */
+  pendingBossPicks: number;
   /** 局外「开局」待弹的开局抽卡次数 */
   startPicks: number;
   settleOpen: boolean;
@@ -309,6 +313,8 @@ export function createRunState(threatPoints: number, threatXpRemainder = 0, infi
     firstPickDone: false,
     pendingPicks: 0,
     pendingFlips: 0,
+    pendingChestFlips: 0,
+    pendingBossPicks: 0,
     startPicks: 0,
     settleOpen: false,
     settlePending: false,

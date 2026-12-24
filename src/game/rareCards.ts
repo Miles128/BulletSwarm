@@ -3,6 +3,9 @@ import type { RareCardDef, RareEffects } from './types';
 /** 单张稀有卡固定出现概率：0.1%，与卡池里其他稀有卡的数量无关 */
 export const RARE_CARD_CHANCE = 0.001;
 
+/** 击杀首领掉落的专属抽卡券：四选一中稀有卡概率翻倍（0.1% → 0.2% / 张） */
+export const BOSS_RARE_CHANCE_MUL = 2;
+
 /** 一局开始时的稀有卡生效参数：全部为 0，表示未持有任何稀有卡 */
 export function emptyRareEffects(): RareEffects {
   return {
@@ -86,9 +89,10 @@ export function applyRareCardEffects(cur: RareEffects, def: RareCardDef): RareEf
  * 稀有卡在卡池中的权重：把「非稀有总权重 × 单张固定概率」换算成权重，
  * 保证每张稀有卡占单次抽卡的概率恒为 0.1%，少一张稀有卡不会改变其他卡的概率。
  */
-export function rareWeight(baseWeight: number, rareCount: number): number {
-  const denom = 1 - rareCount * RARE_CARD_CHANCE;
-  return denom > 0 ? (RARE_CARD_CHANCE * baseWeight) / denom : baseWeight;
+export function rareWeight(baseWeight: number, rareCount: number, chanceMul = 1): number {
+  const chance = RARE_CARD_CHANCE * Math.max(0, chanceMul);
+  const denom = 1 - rareCount * chance;
+  return denom > 0 ? (chance * baseWeight) / denom : baseWeight;
 }
 
 /** 处决者：普通 / 精英生命低于阈值时命中即斩杀（首领不参与） */

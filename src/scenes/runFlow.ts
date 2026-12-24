@@ -47,6 +47,10 @@ export interface RunFlowHost {
   resetRunCounters(): void;
   /** 清空上一局残留的绘制层（闪电 / 弧光） */
   clearRunLayers(): void;
+  /** 重置场地互动与角色专属机制系统（重开时随清场一起执行） */
+  resetFieldSystems?(): void;
+  /** 按当前角色 id 初始化专属机制 */
+  configureCharacterPerks?(characterId: string): void;
   /** 恢复场景并清空按键：暂停期间按下的键不会同步状态，恢复后必须清空避免卡键 */
   resumeScene(): void;
   /** 清空触屏移动方向 */
@@ -73,6 +77,7 @@ function releaseRunObjects(host: RunFlowHost): void {
   host.fx.clear();
   host.weapons.reset();
   host.clearRunLayers();
+  host.resetFieldSystems?.();
 }
 
 /** 局内状态整体重建：新增字段由 RunState 的类型强制给出默认值 */
@@ -108,6 +113,8 @@ function applyRunSetup(host: RunFlowHost): void {
   run.pickBonus = bonus.pick5;
   // 局外「鉴宝」：非首领宝物掉率 +1%/级，与威胁的 -4%/级 形成对冲
   run.dropMul = 1 + bonus.loot;
+  // 角色专属机制随角色初始化（放在 resetFieldSystems 之后，防止被重开清场覆盖）
+  host.configureCharacterPerks?.(ch.id);
 
   // 属性面板的对比基准：角色被动结算完成后的初始值
   run.baseStats.dmgMul = run.dmgMul;

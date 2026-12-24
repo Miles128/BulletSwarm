@@ -58,7 +58,8 @@ export interface LootHost {
   gainXp: (n: number) => void;
   /** 抽奖宝箱与额外抽卡：由 GameScene 的升级面板实现 */
   openChest: () => void;
-  queueExtraPick: () => void;
+  /** bossReward 为 true 表示首领掉落的抽卡券：四选一稀有卡概率翻倍 */
+  queueExtraPick: (bossReward?: boolean) => void;
   /** 属性宝石复用升级卡的定义与结算 */
   applyStatUpgrade: (up: UpgradeDef, fromCard?: boolean) => void;
   updateHud: () => void;
@@ -207,7 +208,8 @@ export class LootSystem {
     const run = this.host.run();
     for (const drop of specialDrops(e.kind, Math.random, run.threat, run.dropMul)) {
       const value = drop.kind === 'coins' ? coinPouchValue(e.kind, run.elapsed) : 0;
-      this.dropPickup(e.x + drop.dx, e.y + drop.dy, drop.kind, value);
+      const bossReward = e.kind === 'boss' && drop.kind === 'draw';
+      this.dropPickup(e.x + drop.dx, e.y + drop.dy, drop.kind, value, bossReward);
     }
   }
 
@@ -222,7 +224,7 @@ export class LootSystem {
     sfx.play('coin');
   }
 
-  dropPickup(x: number, y: number, kind: PickupKind, value = 0): void {
+  dropPickup(x: number, y: number, kind: PickupKind, value = 0, bossReward = false): void {
     if (this.pickups.length > PICKUP_DROP_CAP) {
       // 场上掉落已满：金币直接入账，避免大量怪物同时死亡时丢奖励
       if (kind === 'coins') this.gainPouch(value);
@@ -250,6 +252,7 @@ export class LootSystem {
       vx: Math.cos(a) * s,
       vy: Math.sin(a) * s,
       t: 0,
+      bossReward,
     });
   }
 
@@ -295,7 +298,7 @@ export class LootSystem {
       return;
     }
     if (p.kind === 'draw') {
-      this.host.queueExtraPick();
+      this.host.queueExtraPick(p.bossReward === true);
       return;
     }
     this.applyGemBuff();

@@ -57,6 +57,8 @@ const STICKER_HALO = [
   'chest',
   'coinbag',
   'ticket',
+  'barrel',
+  'supplybox',
 ];
 
 /** 金币类贴图固定金黄色，不随皮肤色相漂移，保证货币一眼可辨 */
@@ -961,6 +963,22 @@ export default class BootScene extends Phaser.Scene {
     g.fillStyle(p.outline, 1).fillRoundedRect(10.5, 9.5, 5, 7, 2);
     g.lineStyle(2.5, p.outline, 1).strokeRoundedRect(2, 3, 22, 20, 5);
     make('chest', 26, 26);
+
+    // 爆破桶：红橙桶身 + 金属箍圈 + 火焰警示标，打爆或冲刺撞爆可清群
+    g.fillStyle(0xe85d3a, 1).fillRoundedRect(2, 3, 20, 24, 5);
+    g.fillStyle(0xff8a5c, 1).fillRoundedRect(4, 5, 5, 20, 2);
+    g.fillStyle(0x7a2a1b, 1).fillRect(1.5, 8, 21, 3).fillRect(1.5, 20, 21, 3);
+    g.fillStyle(0xffd166, 1).fillCircle(12, 15.5, 4.2);
+    g.fillStyle(0xe85d3a, 1).fillCircle(12, 16.8, 2.2);
+    g.lineStyle(2.5, p.outline, 1).strokeRoundedRect(2, 3, 20, 24, 5);
+    make('barrel', 24, 30);
+
+    // 补给箱：青绿箱身 + 白色十字绷带，玩家触碰直接开箱（与抽奖宝箱金色区分）
+    g.fillStyle(0x3aa38a, 1).fillRoundedRect(1.5, 4, 27, 20, 4);
+    g.fillStyle(0x63c9ae, 1).fillRoundedRect(3, 5, 24, 6, 2);
+    g.fillStyle(0xf4f7f5, 1).fillRect(12.5, 8, 5, 13).fillRect(8.5, 12, 13, 5);
+    g.lineStyle(2.5, p.outline, 1).strokeRoundedRect(1.5, 4, 27, 20, 4);
+    make('supplybox', 30, 28);
 
     // 命中火花：四角星（会被 tint 成主题彩纸色）
     const sparkPts = points([

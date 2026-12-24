@@ -193,6 +193,11 @@
   color: #ff5d8f;
 }
 
+.eventbar.beacon,
+.danger.beacon {
+  color: #46d8ff;
+}
+
 .eventbar.special,
 .danger.special {
   color: #ff8a3d;

@@ -4,7 +4,7 @@
     "name": "游侠",
     "icon": "弓",
     "weapon": "dagger",
-    "desc": "无被动加成",
+    "desc": "专属 · 连发飞刀：周期扇形穿透射击",
     "unlock": 0,
     "unlockThreat": 0,
     "hpMul": 1,
@@ -13,14 +13,25 @@
     "dmgMul": 1,
     "critAdd": 0,
     "cdMul": 1,
-    "regen": 0
+    "regen": 0,
+    "perk": {
+      "kind": "fanVolley",
+      "title": "连发飞刀",
+      "desc": "每 2.2 秒朝最近敌人扇形射出 3 把穿透飞刀，可穿透 2 名敌人。",
+      "interval": 2.2,
+      "count": 3,
+      "spread": 0.34,
+      "damage": 15,
+      "speed": 480,
+      "pierce": 2
+    }
   },
   {
     "id": "volley",
     "name": "流星",
     "icon": "星",
     "weapon": "spread",
-    "desc": "移速 +5%",
+    "desc": "移速 +5% · 专属：星环散射",
     "unlock": 150,
     "unlockThreat": 1,
     "hpMul": 1,
@@ -29,14 +40,24 @@
     "dmgMul": 1,
     "critAdd": 0,
     "cdMul": 1,
-    "regen": 0
+    "regen": 0,
+    "perk": {
+      "kind": "starRing",
+      "title": "星环散射",
+      "desc": "每 5.5 秒向四周放射 10 枚穿透星镖，清理近身包围圈。",
+      "interval": 5.5,
+      "count": 10,
+      "damage": 14,
+      "speed": 390,
+      "pierce": 1
+    }
   },
   {
     "id": "warlock",
     "name": "术士",
     "icon": "杖",
     "weapon": "chain",
-    "desc": "生命 -25% · 移速 +10%",
+    "desc": "生命 -25% · 移速 +10% · 专属：连锁雷暴",
     "unlock": 400,
     "unlockThreat": 2,
     "hpMul": 0.75,
@@ -45,14 +66,24 @@
     "dmgMul": 1,
     "critAdd": 0,
     "cdMul": 1,
-    "regen": 0
+    "regen": 0,
+    "perk": {
+      "kind": "chainBolt",
+      "title": "连锁雷暴",
+      "desc": "每 3.4 秒引下一道闪电，在敌人之间弹射 5 次（弹射范围 230）。",
+      "interval": 3.4,
+      "bounces": 5,
+      "range": 230,
+      "seekRange": 440,
+      "damage": 24
+    }
   },
   {
     "id": "machinist",
     "name": "械师",
     "icon": "械",
     "weapon": "drone",
-    "desc": "移速 +10% · 伤害 +10% · 生命 -20%",
+    "desc": "伤害/移速 +10% · 生命 -20% · 专属：机甲轰炸",
     "unlock": 800,
     "unlockThreat": 3,
     "hpMul": 0.8,
@@ -61,14 +92,25 @@
     "dmgMul": 1.1,
     "critAdd": 0,
     "cdMul": 1,
-    "regen": 0
+    "regen": 0,
+    "perk": {
+      "kind": "airStrike",
+      "title": "机甲轰炸",
+      "desc": "每 6.5 秒投下 2 枚轰炸炸弹投向怪群，红圈预警 0.85 秒后爆炸，只伤敌人。",
+      "interval": 6.5,
+      "count": 2,
+      "warn": 0.85,
+      "radius": 118,
+      "damage": 46,
+      "seekRange": 420
+    }
   },
   {
     "id": "huntsman",
     "name": "镖客",
     "icon": "镖",
     "weapon": "boomerang",
-    "desc": "移速 +10% · 攻速 +15% · 受伤 +10%",
+    "desc": "移速 +10% · 攻速 +15% · 受伤 +10% · 专属：巨刃回旋",
     "unlock": 1500,
     "unlockThreat": 4,
     "hpMul": 1,
@@ -77,14 +119,23 @@
     "dmgMul": 1,
     "critAdd": 0,
     "cdMul": 0.85,
-    "regen": 0
+    "regen": 0,
+    "perk": {
+      "kind": "boomerangWave",
+      "title": "巨刃回旋",
+      "desc": "每 4 秒掷出 1 把巨型回旋镖，穿透往返两段都能命中；冲刺会立即补掷一把（重置计时）。",
+      "interval": 4.0,
+      "damage": 23,
+      "speed": 370,
+      "flyTime": 0.72
+    }
   },
   {
     "id": "radiance",
     "name": "炽瞳",
     "icon": "瞳",
     "weapon": "fireball",
-    "desc": "再生 +2 · 攻速 +40% · 伤害 -20%",
+    "desc": "再生 +2 · 攻速 +40% · 伤害 -20% · 专属：余烬爆燃",
     "unlock": 2500,
     "unlockThreat": 5,
     "hpMul": 1,
@@ -93,14 +144,23 @@
     "dmgMul": 0.8,
     "critAdd": 0,
     "cdMul": 0.6,
-    "regen": 2
+    "regen": 2,
+    "perk": {
+      "kind": "emberBlast",
+      "title": "余烬爆燃",
+      "desc": "击杀敌人有 22% 概率引发余烬爆炸，炸伤周围 95 像素内的其他敌人（0.2 秒内最多触发一次）。",
+      "chance": 0.22,
+      "cooldown": 0.2,
+      "radius": 95,
+      "damage": 20
+    }
   },
   {
     "id": "bombardier",
     "name": "炮手",
     "icon": "炮",
     "weapon": "missile",
-    "desc": "暴击 +40% · 生命 -10%",
+    "desc": "暴击 +40% · 生命 -10% · 专属：重装炮击",
     "unlock": 4500,
     "unlockThreat": 6,
     "hpMul": 0.9,
@@ -109,18 +169,31 @@
     "dmgMul": 1,
     "critAdd": 0.4,
     "cdMul": 1,
-    "regen": 0
+    "regen": 0,
+    "perk": {
+      "kind": "heavyShell",
+      "title": "重装炮击",
+      "desc": "每 4.6 秒向最强的敌人（优先精英/首领）轰出一发重炮弹，命中爆炸造成大范围伤害。",
+      "interval": 4.6,
+      "damage": 62,
+      "radius": 132,
+      "speed": 340,
+      "seekRange": 480
+    }
   },
   {
     "id": "frostcaller",
     "name": "霜语",
     "icon": "霜",
     "weapon": "frost",
-    "desc": "伤害 +60% · 攻速 -20% · 冰霜新星间隔 -40% · 冰霜新星伤害 -40%",
+    "desc": "伤害 +60% · 攻速 -20% · 冰新星强化 · 专属：极寒脉冲",
     "unlock": 8000,
     "unlockThreat": 7,
     "weaponMods": {
-      "frost": { "cdMul": 0.6, "dmgMul": 0.6 }
+      "frost": {
+        "cdMul": 0.6,
+        "dmgMul": 0.6
+      }
     },
     "hpMul": 1,
     "speedMul": 1,
@@ -128,14 +201,24 @@
     "dmgMul": 1.6,
     "critAdd": 0,
     "cdMul": 1.2,
-    "regen": 0
+    "regen": 0,
+    "perk": {
+      "kind": "frostPulse",
+      "title": "极寒脉冲",
+      "desc": "每 5.5 秒释放一圈冰环，对 230 范围内敌人造成伤害并减速 60%，持续 2.8 秒。",
+      "interval": 5.5,
+      "radius": 230,
+      "damage": 24,
+      "slow": 0.6,
+      "slowDur": 2.8
+    }
   },
   {
     "id": "guardian",
     "name": "铁卫",
     "icon": "盾",
     "weapon": "orbit",
-    "desc": "受伤 -70% · 生命 +10% · 再生 +2",
+    "desc": "受伤 -70% · 生命 +10% · 再生 +2 · 专属：裂地重击",
     "unlock": 15000,
     "unlockThreat": 8,
     "hpMul": 1.1,
@@ -144,6 +227,15 @@
     "dmgMul": 1,
     "critAdd": 0,
     "cdMul": 1,
-    "regen": 2
+    "regen": 2,
+    "perk": {
+      "kind": "shieldQuake",
+      "title": "裂地重击",
+      "desc": "每 5 秒重击地面，击退周围 195 范围内的敌人并造成伤害。",
+      "interval": 5.0,
+      "radius": 195,
+      "damage": 28,
+      "knockback": 85
+    }
   }
 ]

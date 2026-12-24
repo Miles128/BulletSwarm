@@ -34,6 +34,8 @@ export interface CombatHost {
   damagePlayer(dmg: number): void;
   /** 赏金契约 / 即时卡：弹卡牌翻面队列（实现见 sceneCards.ts） */
   applyInstantCard(): void;
+  /** 角色专属击杀钩子（如炽瞳余烬爆燃），由场景转发给 CharacterPerkSystem */
+  onCharacterKill?: (e: Enemy) => void;
   updateHud(): void;
 }
 
@@ -173,6 +175,7 @@ export function killEnemy(host: CombatHost, e: Enemy): void {
   sfx.play('kill');
   applyLifestealOnKill(host, e);
   applyBountyDrop(host, e);
+  host.onCharacterKill?.(e);
   if (e.kind === 'bomber') explodeBomber(host, e);
   if (e.kind === 'boss') onBossDefeated(host, e);
 }

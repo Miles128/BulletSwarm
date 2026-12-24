@@ -9,3 +9,5 @@ export * from './spawn';
 export * from './forecast';
 export * from './boss';
 export * from './characters';
+export * from './characterPerks';
+export * from './fieldPlay';

@@ -11,6 +11,8 @@ import { WeaponsSystem } from '../game/weapons';
 import { EnemySystem } from '../game/enemies';
 import { PlayerController } from '../game/player';
 import { PlayerAura, PLAYER_FORM_NAMES, TIER_TINT, playerFormTexBase, playerFormTier } from '../game/playerAura';
+import { CharacterPerkSystem } from '../game/characterPerks';
+import { FieldPlaySystem } from '../game/fieldPlay';
 import { LootSystem } from '../game/loot';
 import { sfx } from '../audio/sfx';
 import { checkLiveAchievements, loadMeta } from '../game/meta';
@@ -99,6 +101,10 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   private playerPulseT = 0;
   /** 掉落物（金币合并经验、宝物、空投补给） */
   loot!: LootSystem;
+  /** 角色专属机制：自动冷却触发、特技弹体与空袭预警 */
+  perks!: CharacterPerkSystem;
+  /** 场地互动玩法：能量信标、可破坏爆破桶/补给箱、限时追猎 */
+  fieldPlay!: FieldPlaySystem;
 
   /** 开始页背景的慢速游玩演示（纯表现层，开局即销毁） */
   private demo!: StartDemo;
@@ -357,6 +363,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       endRun: () => this.endRun(),
       updateHud: () => this.updateHud(),
       toggleTheme: () => this.toggleTheme(),
+      onDash: () => this.perks.onDash(),
     });
     this.enemySystem = new EnemySystem(this, {
       ...shared,
@@ -396,9 +403,36 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       run: () => this.run,
       gainXp: (n) => cardsGainXp(this, n),
       openChest: () => cardsOpenChest(this),
-      queueExtraPick: () => cardsQueueExtraPick(this),
+      queueExtraPick: (bossReward) => cardsQueueExtraPick(this, bossReward),
       applyStatUpgrade: (up, fromCard) => cardsApplyStatUpgrade(this, up, fromCard),
       updateHud: () => this.updateHud(),
+    });
+    this.perks = new CharacterPerkSystem(this, {
+      ...shared,
+      now: () => this.time.now,
+      elapsed: () => this.run.elapsed,
+      enemies: () => this.enemySystem.enemies,
+      hash: () => this.enemySystem.hash,
+      dealDamage: (e, base, color, fxK) => this.dealDamage(e, base, color, fxK),
+      banner: (title, sub) => this.ui.showBanner(title, sub),
+    });
+    this.fieldPlay = new FieldPlaySystem(this, {
+      ...shared,
+      playerSpeed: () => BASE_SPEED * this.run.speedMul * this.playerCtl.ultMoveSpeedMul(),
+      dashActive: () => this.run.dashT > 0,
+      elapsed: () => this.run.elapsed,
+      threat: () => this.run.threat,
+      enemies: () => this.enemySystem.enemies,
+      hash: () => this.enemySystem.hash,
+      projs: () => this.weapons.projs,
+      bossAlive: () => this.enemySystem.boss !== null,
+      enemySystem: this.enemySystem,
+      loot: this.loot,
+      banner: (title, sub) => this.ui.showBanner(title, sub),
+      toast: (msg) => this.ui.toast(msg),
+      eventAlert: (kind, title, sub, seconds, icon, color) =>
+        this.ui.showEventAlert(kind, title, sub, seconds, icon, color),
+      dealDamage: (e, base, color, fxK) => this.dealDamage(e, base, color, fxK),
     });
   }
 
@@ -545,7 +579,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.formTier = -1;
     this.syncPlayerForm();
     // 所有切换主题的运行时系统集中遍历，新增系统接入同一清单避免漏改
-    for (const sys of [this.aura, this.enemySystem, this.weapons, this.loot]) sys.applyTheme();
+    for (const sys of [this.aura, this.enemySystem, this.weapons, this.loot, this.perks, this.fieldPlay])
+      sys.applyTheme();
     this.fx.clearSparks();
     this.fx.setTextStroke(def.textStroke);
     this.fx.setFontFamily(def.font);
@@ -640,6 +675,19 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.lightning.clear();
   }
 
+  resetFieldSystems(): void {
+    this.perks.reset();
+    this.fieldPlay.reset();
+  }
+
+  configureCharacterPerks(characterId: string): void {
+    this.perks.configure(characterId);
+  }
+
+  onCharacterKill(e: Enemy): void {
+    this.perks.onKill(e);
+  }
+
   clearTouchInput(): void {
     clearTouch(this);
   }
@@ -689,6 +737,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.playerCtl.updateBurn(dt);
     this.enemySystem.update(dt);
     this.weapons.update(dt);
+    this.perks.update(dt);
+    this.fieldPlay.update(dt);
     this.enemySystem.updateProjectiles(dt);
     this.loot.updateCoins(dt);
     this.loot.updatePickups(dt);

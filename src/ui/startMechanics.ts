@@ -1,6 +1,23 @@
-import { ENEMIES, THREAT_EVENTS, WEAPONS } from '../game/config';
+import { CHARACTERS, ENEMIES, THREAT_EVENTS, WEAPONS } from '../game/config';
 import { eventGapBounds, spawnRate, spawnTuning, threatScaling, threatXpToNext } from '../game/rules';
 import {
+  BARREL_FIRST_AT,
+  BARREL_HP,
+  BARREL_MAX_ON_SCREEN,
+  BEACON_FIRST_AT,
+  BEACON_GAP_MAX,
+  BEACON_GAP_MIN,
+  BEACON_RADIUS,
+  BEACON_TTL,
+  BARREL_BLAST_RADIUS,
+  BARREL_GAP_MAX,
+  BARREL_GAP_MIN,
+  HUNT_DURATION,
+  HUNT_FIRST_AT,
+  HUNT_GAP_MAX,
+  HUNT_GAP_MIN,
+  SUPPLY_BOX_CHEST_CHANCE,
+  SUPPLY_BOX_FIRST_AT,
   BOSS_EVENT_RESUME_GAP,
   BOSS_TIMES,
   COMBO_COIN_GAIN,
@@ -48,7 +65,7 @@ import { BOSS_DROPS } from '../game/drops';
 import type { PickupKind } from '../game/drops';
 import { WALLET_CARRY_RATE } from '../game/meta';
 import { CHEST_DROP_RATE, CHEST_UPGRADE_CHANCE, ELITE_CHEST_RATE } from '../game/constants';
-import { RARE_CARD_CHANCE } from '../game/rareCards';
+import { BOSS_RARE_CHANCE_MUL, RARE_CARD_CHANCE } from '../game/rareCards';
 import { OPTION_COUNT } from '../game/upgrades';
 
 /** 掉落物中文名：机制页的首领掉落文案按 BOSS_DROPS 动态拼装 */
@@ -154,7 +171,15 @@ export function mechanicSections(threat: number): DocSection[] {
         row('进化', `有进化条目的武器在 ${tracks} 条轨合计投入 ${EVO_LEVELS_REQUIRED} 级后自动进化，不占卡牌位。`),
         row(
           '稀有卡',
-          `混在普通卡池，单张 ${(RARE_CARD_CHANCE * 100).toFixed(1)}%；不可叠的卡抽到后永久移出卡池，其他卡的概率不受影响，部分需要威胁等级解锁。`
+          `混在普通卡池，单张 ${(RARE_CARD_CHANCE * 100).toFixed(1)}%；首领奖励抽卡四选一时翻倍至 ${(
+            RARE_CARD_CHANCE *
+            BOSS_RARE_CHANCE_MUL *
+            100
+          ).toFixed(1)}%。不可叠的卡抽到后永久移出卡池，其他卡的概率不受影响，部分需要威胁等级解锁。`
+        ),
+        row(
+          '选牌方式',
+          '平时升级、开局/额外抽卡与小怪掉的即时卡牌全部弹出面板由你自选；只有拾取「抽奖宝箱」开出的牌才走自动轮盘翻面开奖（自动选 1 张且候选不含诅咒）。'
         ),
         row(
           '重抽',
@@ -237,6 +262,42 @@ export function mechanicSections(threat: number): DocSection[] {
       ),
     },
     {
+      id: 'field',
+      group: '机制',
+      title: '场地互动',
+      note: '散落在战场上的可交互目标：给走位一个主动靠近的理由。首领存活期间不刷信标与追猎目标。',
+      body: rows(
+        row(
+          '能量信标',
+          `首次 ${BEACON_FIRST_AT} 秒、之后每 ${BEACON_GAP_MIN}–${BEACON_GAP_MAX} 秒在附近出现青色光圈。站在半径 ${BEACON_RADIUS} 圈内充能（站满约 8 秒充满，圈外缓慢掉进度），限时 ${BEACON_TTL} 秒，充能期间信标外围会定期刷怪围攻。充满掉落首领级抽卡券（稀有概率翻倍）+ 属性宝石 + 金币袋。`
+        ),
+        row(
+          '爆破桶',
+          `首次 ${BARREL_FIRST_AT} 秒起每 ${BARREL_GAP_MIN}–${BARREL_GAP_MAX} 秒一批刷新在周围（场上最多 ${BARREL_MAX_ON_SCREEN} 个）。玩家投射物命中 ${BARREL_HP} 次或冲刺撞上去立即引爆，爆炸半径 ${BARREL_BLAST_RADIUS} 只炸怪不伤己，相邻爆破桶会连环引爆。`
+        ),
+        row(
+          '补给箱',
+          `青绿色补给箱（与金色抽奖宝箱区分），首次 ${SUPPLY_BOX_FIRST_AT} 秒起定期刷新，触碰或冲刺撞开即掉金币袋 + 宝石 / 回血包 / 抽卡券，另有 ${p(
+            SUPPLY_BOX_CHEST_CHANCE
+          )}% 概率附赠 1 个抽奖宝箱。`
+        ),
+        row(
+          '限时追猎',
+          `首次 ${mins(HUNT_FIRST_AT)} 分钟后、之后每 ${HUNT_GAP_MIN}–${HUNT_GAP_MAX} 秒刷出头顶金色倒计时环的逃跑信使（逃跑走位、不咬人）。${HUNT_DURATION} 秒内击杀掉抽奖宝箱 + 属性宝石 + 额外抽卡券；超时化光逃脱，不掉落任何奖励。`
+        )
+      ),
+    },
+    {
+      id: 'charPerk',
+      group: '机制',
+      title: '角色专属机制',
+      count: `${CHARACTERS.filter((c) => c.perk).length} 种`,
+      note: '除武器与被动数值外，每名角色还自带一种自动触发的专属机制（数值参数来自 characters.json）。',
+      body: rows(
+        ...CHARACTERS.filter((c) => c.perk).map((c) => row(`${c.name} · ${c.perk?.title}`, c.perk?.desc ?? ''))
+      ),
+    },
+    {
       id: 'elite',
       group: '机制',
       title: '精英与掉落',
@@ -255,9 +316,13 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '抽奖宝箱',
-          `小怪按掉落等级 ${CHEST_DROP_RATE.map((v) => (v * 100).toFixed(2)).join(' / ')}% 掉落，精英 ${(ELITE_CHEST_RATE * 100).toFixed(1)}%，宝箱虫与首领固定 1 个；每箱独立结算：10% 空箱、60% 给 1 张、20% 给 2 张、6.7% 给 3 张，之后每多 1 张概率 ÷3，另有 ${(CHEST_UPGRADE_CHANCE * 100).toFixed(0)}% 直接给一张局内属性卡。`
+          `小怪按掉落等级 ${CHEST_DROP_RATE.map((v) => (v * 100).toFixed(2)).join(' / ')}% 掉落，精英 ${(ELITE_CHEST_RATE * 100).toFixed(1)}%，宝箱虫与首领固定 1 个；每箱独立结算：10% 空箱、60% 给 1 张、20% 给 2 张、6.7% 给 3 张，之后每多 1 张概率 ÷3，另有 ${(CHEST_UPGRADE_CHANCE * 100).toFixed(0)}% 直接给一张局内属性卡。宝箱抽出的牌走自动轮盘随机分配，惊喜落地。`
         ),
-        row('首领掉落', `首领固定掉落 ${describeDrops(BOSS_DROPS)}，不受威胁掉率衰减影响。`)
+        row(
+          '首领掉落',
+          `首领固定掉落 ${describeDrops(BOSS_DROPS)}，不受威胁掉率衰减影响；其中首领抽卡券开出的四选一面板（含金币重抽）稀有卡概率翻倍，且仅首领掉的抽卡券有此加成，普通怪掉的抽卡券仍为常规概率。`
+        ),
+        row('即时卡牌', '小怪掉落的即时卡牌、赏金契约奖励与抽卡券溢出折算牌，均进入自选面板由玩家挑选，不再随机代选。')
       ),
     },
   ];
