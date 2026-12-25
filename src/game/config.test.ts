@@ -6,6 +6,7 @@ import {
   ENEMIES,
   EVOLUTIONS,
   META_UPGRADES,
+  TERRAIN_FEATURES,
   THREAT_EVENTS,
   WEAPONS,
   parseAchievements,
@@ -13,6 +14,7 @@ import {
   parseEnemies,
   parseMetaUpgrades,
   parseRareCards,
+  parseTerrainFeatures,
   parseThreatEvents,
   parseUpgrades,
   parseWeapons,
@@ -182,6 +184,28 @@ describe('数据配置', () => {
     expect(() =>
       parseAffixes([{ ...base, id: 'swift', speedMul: 1.2, dashCd: 4, dashWindup: 4, dashTime: 0.4, dashMul: 2 }])
     ).toThrow(/affixes\[0\]\.dashWindup/);
+  });
+
+  it('随机地形配置只允许已实现形态且成长参数自洽', () => {
+    expect(TERRAIN_FEATURES.map((f) => f.kind).sort()).toEqual(['pillar', 'roller', 'spike', 'wall']);
+    const pillar = TERRAIN_FEATURES.find((f) => f.kind === 'pillar')!;
+    const wall = TERRAIN_FEATURES.find((f) => f.kind === 'wall')!;
+    const roller = TERRAIN_FEATURES.find((f) => f.kind === 'roller')!;
+    const spike = TERRAIN_FEATURES.find((f) => f.kind === 'spike')!;
+    expect(TERRAIN_FEATURES.find((f) => f.id === 'rock_pillar')?.unlockThreat).toBe(0);
+    expect(TERRAIN_FEATURES.find((f) => f.id === 'slow_wall')?.unlockThreat).toBe(1);
+    expect(TERRAIN_FEATURES.find((f) => f.id === 'rolling_boulder')?.unlockThreat).toBe(2);
+    expect(TERRAIN_FEATURES.find((f) => f.id === 'spike_trap')?.unlockThreat).toBe(3);
+    expect(() => parseTerrainFeatures([{ ...wall, speedMax: 0 }])).toThrow(/terrainFeatures\[0\]\.speedMax/);
+    expect(() => parseTerrainFeatures([{ ...wall, lengthMax: 0 }])).toThrow(/terrainFeatures\[0\]\.lengthMax/);
+    expect(() => parseTerrainFeatures([{ ...pillar, kind: 'lava' }])).toThrow(/terrainFeatures\[0\]\.kind/);
+    expect(() => parseTerrainFeatures([{ ...pillar, intervalMin: 99 }])).toThrow(/terrainFeatures\[0\]\.intervalMin/);
+    expect(() => parseTerrainFeatures([{ ...pillar, maxActiveMax: 0 }])).toThrow(/terrainFeatures\[0\]\.maxActiveMax/);
+    expect(() => parseTerrainFeatures([{ ...roller, speedMax: 1 }])).toThrow(/terrainFeatures\[0\]\.speedMax/);
+    expect(() => parseTerrainFeatures([{ ...spike, cycles: 0 }])).toThrow(/terrainFeatures\[0\]\.cycles/);
+    expect(() => parseTerrainFeatures([{ ...spike, cycleActiveMax: 0 }])).toThrow(
+      /terrainFeatures\[0\]\.cycleActiveMax/
+    );
   });
 
   it('威胁事件只允许已实现的地形形态，地火 / 火墙参数自洽', () => {

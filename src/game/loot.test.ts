@@ -14,15 +14,16 @@ function makeLoot() {
     applyStatUpgrade: vi.fn(),
     updateHud: vi.fn(),
   };
+  const player = { x: 0, y: 0 };
   const host: LootHost = {
     tex: (key) => `t_${key}`,
-    playerPos: () => ({ x: 0, y: 0 }),
+    playerPos: () => player,
     run: () => run,
     fx: fakeFx(),
     ...mocks,
   };
   const loot = new LootSystem(rig.scene, host);
-  return { loot, run, mocks };
+  return { loot, run, mocks, player };
 }
 
 describe('LootSystem 无头集成', () => {
@@ -84,5 +85,33 @@ describe('LootSystem 无头集成', () => {
     loot.dropPickup(10, 10, 'coins', 5);
     expect(run.coins).toBeGreaterThan(before);
     expect(mocks.applyStatUpgrade).not.toHaveBeenCalled();
+  });
+
+  it('宝箱落地不磁吸，玩家走近才开启', () => {
+    const { loot, mocks, player } = makeLoot();
+    loot.dropPickup(200, 0, 'chest');
+    for (let i = 0; i < 120; i++) loot.updatePickups(0.05);
+    expect(mocks.openChest).not.toHaveBeenCalled();
+    player.x = 190;
+    loot.updatePickups(0.05);
+    expect(mocks.openChest).toHaveBeenCalledTimes(1);
+  });
+
+  it('回血包落地不磁吸，玩家走近才回血', () => {
+    const { loot, run, player } = makeLoot();
+    run.hp = 20;
+    loot.dropPickup(200, 0, 'heal');
+    for (let i = 0; i < 120; i++) loot.updatePickups(0.05);
+    expect(run.hp).toBe(20);
+    player.x = 190;
+    loot.updatePickups(0.05);
+    expect(run.hp).toBeGreaterThan(20);
+  });
+
+  it('属性宝石仍会被磁吸拾取', () => {
+    const { loot, mocks } = makeLoot();
+    loot.dropPickup(200, 0, 'gem');
+    for (let i = 0; i < 120; i++) loot.updatePickups(0.05);
+    expect(mocks.applyStatUpgrade).toHaveBeenCalledTimes(1);
   });
 });

@@ -172,7 +172,7 @@ export class Panels {
     const panelCls = options.length > 5 ? ' wider' : options.length > 4 ? ' wide' : '';
     const cardsCls = options.length > 5 ? ' many' : options.length > 4 ? ' five' : '';
     this.overlay.element.innerHTML = `
-      <div class="panel${panelCls}">
+      <div class="panel festive-wheel${panelCls}">
         <h2>${title}</h2>
         <p class="sub">正在从 ${options.length} 张候选中自动选择 1 张…</p>
         <div class="cards auto${cardsCls}">

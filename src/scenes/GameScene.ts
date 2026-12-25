@@ -13,6 +13,7 @@ import { PlayerController } from '../game/player';
 import { PlayerAura, PLAYER_FORM_NAMES, TIER_TINT, playerFormTexBase, playerFormTier } from '../game/playerAura';
 import { CharacterPerkSystem } from '../game/characterPerks';
 import { FieldPlaySystem } from '../game/fieldPlay';
+import { TerrainFieldSystem } from '../game/terrainField';
 import { LootSystem } from '../game/loot';
 import { sfx } from '../audio/sfx';
 import { checkLiveAchievements, loadMeta } from '../game/meta';
@@ -37,7 +38,7 @@ import {
   syncDocumentTheme,
 } from '../game/theme';
 import type { ThemeId } from '../game/theme';
-import { backdropScrollFactor, backdropTileScale } from '../game/backdrop';
+import { backdropTileScale } from '../game/backdrop';
 import { BackdropMotes } from '../game/backdropMotes';
 import { clampViewZoom, loadViewZoom, saveViewZoom } from '../game/prefs';
 import { renderPixelRatio } from '../game/hiDpi';
@@ -109,6 +110,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   perks!: CharacterPerkSystem;
   /** 场地互动玩法：能量信标、可破坏爆破桶/补给箱、限时追猎 */
   fieldPlay!: FieldPlaySystem;
+  /** 随机地形：阻挡岩柱、随机滚石与地刺机关（随威胁等级成长） */
+  terrainField!: TerrainFieldSystem;
 
   /** 开始页背景的慢速游玩演示（纯表现层，开局即销毁） */
   private demo!: StartDemo;
@@ -382,6 +385,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       updateHud: () => this.updateHud(),
       toggleTheme: () => this.toggleTheme(),
       onDash: () => this.perks.onDash(),
+      blockBody: (body, radius) => this.terrainField.collidePoint(body, radius),
     });
     this.enemySystem = new EnemySystem(this, {
       ...shared,
@@ -400,6 +404,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
         this.ui.showEventAlert(kind, title, sub, seconds, icon, color),
       supplyDrop: (x, y) => this.loot.dropSupply(x, y),
       bossWarning: (kind, seconds) => this.ui.showBossWarning(kind, seconds),
+      blockBody: (body, radius) => this.terrainField.collidePoint(body, radius),
+      blockShot: (x, y, radius) => this.terrainField.blockedAt(x, y, radius),
     });
     this.weapons = new WeaponsSystem(this, {
       ...shared,
@@ -415,6 +421,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       weaponMod: (id) => this.run.weaponMods[id],
       bonusPierce: () => this.run.bonusPierce,
       now: () => this.time.now,
+      blockedAt: (x, y, radius) => this.terrainField.blockedAt(x, y, radius),
     });
     this.loot = new LootSystem(this, {
       ...shared,
@@ -451,6 +458,19 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
       eventAlert: (kind, title, sub, seconds, icon, color) =>
         this.ui.showEventAlert(kind, title, sub, seconds, icon, color),
       dealDamage: (e, base, color, fxK) => this.dealDamage(e, base, color, fxK),
+    });
+    this.terrainField = new TerrainFieldSystem(this, {
+      playerPos: shared.playerPos,
+      playerInvulnerable: () => this.run.iframeT > 0,
+      damagePlayer: (dmg) => this.playerCtl.damagePlayer(dmg),
+      hash: () => this.enemySystem.hash,
+      dealDamage: (e, base, color, fxK) => this.dealDamage(e, base, color, fxK),
+      hazards: this.enemySystem.hazards,
+      threat: () => this.run.threat,
+      fx: this.fx,
+      banner: (title, sub) => this.ui.showBanner(title, sub),
+      width: () => this.cameras.main.worldView.width,
+      height: () => this.cameras.main.worldView.height,
     });
   }
 
@@ -697,6 +717,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   resetFieldSystems(): void {
     this.perks.reset();
     this.fieldPlay.reset();
+    this.terrainField.reset();
   }
 
   configureCharacterPerks(characterId: string): void {
@@ -760,6 +781,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.weapons.update(dt);
     this.perks.update(dt);
     this.fieldPlay.update(dt);
+    this.terrainField.update(dt);
     this.enemySystem.updateProjectiles(dt);
     this.loot.updateCoins(dt);
     this.loot.updatePickups(dt);
@@ -874,14 +896,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     const bounce = this.playerPulseT > 0 ? Math.sin((1 - this.playerPulseT / PLAYER_PULSE_TIME) * Math.PI) : 0;
     this.player.setScale(1 + 0.14 * bounce);
     this.aura.update(dt, this.player.x, this.player.y, this.run.level);
-
-    const cam = this.cameras.main;
-    // TileSprite 的 tilePosition 按贴图像素计：逻辑滚动量 × 该层换算倍率，两层视差速度保持不变
-    this.bg.setTilePosition(cam.scrollX * backdropScrollFactor('near'), cam.scrollY * backdropScrollFactor('near'));
-    this.bgFar.setTilePosition(
-      cam.scrollX * 0.35 * backdropScrollFactor('far'),
-      cam.scrollY * 0.35 * backdropScrollFactor('far')
-    );
+    // 背景固定不随相机滚动：两层 TileSprite 的 scrollFactor 为 0 且不更新 tilePosition
   }
 
   updateHud(): void {

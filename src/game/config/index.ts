@@ -7,6 +7,7 @@ import enemiesJson from '../../data/enemies.json';
 import evolutionsJson from '../../data/evolutions.json';
 import metaUpgradesJson from '../../data/meta-upgrades.json';
 import rareCardsJson from '../../data/rare-cards.json';
+import terrainFeaturesJson from '../../data/terrain-features.json';
 import threatEventsJson from '../../data/threat-events.json';
 import ultimatesJson from '../../data/ultimates.json';
 import upgradesJson from '../../data/upgrades.json';
@@ -23,6 +24,7 @@ import type {
   EvolutionDef,
   MetaUpgradeDef,
   RareCardDef,
+  TerrainFeatureDef,
   ThreatEventDef,
   UltimateDef,
   UpgradeDef,
@@ -31,6 +33,7 @@ import type {
 import { parseCurses, parseCurseParts, parseEvolutions, parseRareCards, parseUpgrades, parseWeapons } from './combat';
 import { parseAffixes, parseEnemies, parseThreatEvents } from './enemy';
 import { parseAchievements, parseCharacters, parseMetaUpgrades, parseUltimates } from './meta';
+import { parseTerrainFeatures } from './terrain';
 
 export { parseCurses, parseCurseParts, parseEvolutions, parseRareCards, parseUpgrades, parseWeapons } from './combat';
 export {
@@ -47,6 +50,7 @@ export {
   parseZap,
 } from './enemy';
 export { parseAchievements, parseCharacters, parseMetaUpgrades, parseUltimates } from './meta';
+export { parseTerrainFeatures } from './terrain';
 
 export const WEAPONS: WeaponDef[] = parseWeapons(weaponsJson);
 export const UPGRADES: UpgradeDef[] = parseUpgrades(upgradesJson);
@@ -59,6 +63,7 @@ export const EVOLUTIONS: EvolutionDef[] = parseEvolutions(evolutionsJson);
 export const META_UPGRADES: MetaUpgradeDef[] = parseMetaUpgrades(metaUpgradesJson);
 export const AFFIXES: AffixDef[] = parseAffixes(affixesJson);
 export const THREAT_EVENTS: ThreatEventDef[] = parseThreatEvents(threatEventsJson);
+export const TERRAIN_FEATURES: TerrainFeatureDef[] = parseTerrainFeatures(terrainFeaturesJson);
 export const ULTIMATES: UltimateDef[] = parseUltimates(ultimatesJson);
 export const ACHIEVEMENTS: AchievementDef[] = parseAchievements(achievementsJson);
 
@@ -82,6 +87,7 @@ uniqueBy(EVOLUTIONS, (e) => e.weaponId, 'evolutions');
 uniqueBy(META_UPGRADES, (m) => m.id, 'metaUpgrades');
 uniqueBy(AFFIXES, (a) => a.id, 'affixes');
 uniqueBy(THREAT_EVENTS, (t) => t.id, 'threatEvents');
+uniqueBy(TERRAIN_FEATURES, (f) => f.id, 'terrainFeatures');
 uniqueBy(ULTIMATES, (u) => u.id, 'ultimates');
 uniqueBy(ACHIEVEMENTS, (a) => a.id, 'achievements');
 
@@ -121,6 +127,7 @@ export const EVOLUTION_BY_WEAPON = new Map(EVOLUTIONS.map((e) => [e.weaponId, e]
 export const META_UPGRADE_BY_ID = new Map(META_UPGRADES.map((m) => [m.id, m]));
 export const AFFIX_BY_ID = new Map(AFFIXES.map((a) => [a.id, a]));
 export const THREAT_EVENT_BY_ID = new Map(THREAT_EVENTS.map((t) => [t.id, t]));
+export const TERRAIN_FEATURE_BY_ID = new Map(TERRAIN_FEATURES.map((f) => [f.id, f]));
 export const ULTIMATE_BY_ID = new Map<string, UltimateDef>(ULTIMATES.map((u) => [u.id, u]));
 
 // 成就的超级版口径必须指向真实存在的进化配置，避免配出一条永远解不开的成就

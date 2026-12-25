@@ -41,7 +41,9 @@ import {
   FIRST_EVENT_AT_FLOOR,
   FIRST_EVENT_AT_STEP,
   SPAWN_BASE,
-  SPAWN_LINEAR_PER_MIN,
+  SPAWN_MAX_INTERVAL,
+  SPAWN_STEP,
+  SPAWN_STEP_SECONDS,
   SURROUND_GAP_MAX,
   SURROUND_GAP_MIN,
   SURROUND_GAP_SPACING,
@@ -160,15 +162,15 @@ export interface SpawnTuning {
 }
 
 /**
- * 每秒刷怪数量：按分钟线性增长。
- * 开局 SPAWN_BASE 为 0.5 只/秒，每分钟 +SPAWN_LINEAR_PER_MIN（0.2），
- * 10 分钟 2.5 只/秒。
+ * 每秒刷怪数量：按 10 秒一档阶梯增长。
+ * 开局 SPAWN_BASE 为 0.5 只/秒，每 SPAWN_STEP_SECONDS（10 秒）+SPAWN_STEP（0.08），
+ * 10 分钟 5.3 只/秒。
  * 威胁等级每级 ×1.1 累乘（1.1^等级），整条曲线同倍率放大。
  */
 export function spawnRate(elapsed: number, threat = 0): number {
   const t = Math.max(0, elapsed);
   const lv = Math.max(0, threat);
-  const base = SPAWN_BASE + (SPAWN_LINEAR_PER_MIN * t) / 60;
+  const base = SPAWN_BASE + SPAWN_STEP * Math.floor(t / SPAWN_STEP_SECONDS);
   return base * Math.pow(1 + THREAT_HP, lv);
 }
 
@@ -248,9 +250,11 @@ export function spawnTuning(elapsed: number, threat = 0): SpawnTuning {
   const wave = Math.min(1.8, Math.max(0.55, breath));
   // 威胁每级直接抬高硬顶，开局仍由 70 的上限曲线控制，避免前 20 秒直接压满
   const capCeil = ENEMY_CAP_BASE + lv * THREAT_SPAWN_CAP;
+  // 不含呼吸波的基础间隔最长 2 秒（每 2 秒至少刷 1 只），呼吸波再在此基础上快慢波动
+  const baseInterval = Math.min(SPAWN_MAX_INTERVAL, 1 / spawnRate(elapsed, lv));
   return {
     tier,
-    interval: 1 / (spawnRate(elapsed, lv) * wave),
+    interval: baseInterval / wave,
     // 同屏上限同样改为随时间的平滑曲线，避免每 20 秒跳一档
     cap: Math.min(capCeil, Math.round(70 + elapsed * 0.6)),
     // 小怪血量按 ENEMY_HP_PER_MIN（≈1.2^0.9）每分钟等比累乘；

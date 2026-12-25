@@ -46,7 +46,7 @@ export class ChestReveal {
       </div>`
     ).join('');
 
-    el.className = `chest-reveal ${tone}`;
+    el.className = `chest-reveal festive ${tone}`;
     el.innerHTML = `<div class="chest-stage">
       <div class="chest-kicker">鉴 宝</div>
       <div class="chest-reel">${cards}</div>

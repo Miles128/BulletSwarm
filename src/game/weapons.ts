@@ -139,6 +139,8 @@ export interface WeaponsHost {
   bonusPierce: () => number;
   /** 毫秒时间戳 */
   now: () => number;
+  /** 随机地形阻挡：弹体是否撞上岩柱 */
+  blockedAt?: (x: number, y: number, radius: number) => boolean;
 }
 
 /**
@@ -535,6 +537,14 @@ export class WeaponsSystem implements WeaponsCore {
 
       // 落点弹体只等飞行时间，途中不触发接触爆炸
       if (p.ground) continue;
+
+      // 岩柱阻挡：弹体撞上随机地形立即碎裂
+      if (this.host.blockedAt?.(p.x, p.y, p.radius)) {
+        this.host.fx.spark(p.x, p.y, p.color, 0.8, 0.22);
+        this.projPool.release(p.spr);
+        this.projs.splice(i, 1);
+        continue;
+      }
 
       if (this.resolveProjectileHit(p)) {
         this.projPool.release(p.spr);

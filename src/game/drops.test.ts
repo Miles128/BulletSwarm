@@ -52,6 +52,19 @@ describe('掉落物运动', () => {
     stepDrop(item, 0.1, { x: 0, y: 0 }, { ...baseCfg, speedMul: 2 });
     expect(item.x).toBeCloseTo(1000 - 44);
   });
+
+  it('magnet 为 false 时不磁吸，远离目标始终不拾取', () => {
+    const item = body({ x: 200 });
+    for (let i = 0; i < 100; i++) {
+      expect(stepDrop(item, 0.1, { x: 0, y: 0 }, { ...baseCfg, magnet: false })).toBe(false);
+    }
+    // 只有自由漂移的阻尼位移，不会飞向玩家
+    expect(item.x).toBeGreaterThan(190);
+  });
+
+  it('magnet 为 false 时进入拾取距离仍可拾取', () => {
+    expect(stepDrop(body({ x: 10 }), 0.1, { x: 0, y: 0 }, { ...baseCfg, magnet: false })).toBe(true);
+  });
 });
 
 describe('掉落构成', () => {
@@ -97,17 +110,21 @@ describe('抽奖宝箱', () => {
   });
 
   it('宝箱掉率随怪物档位提高，精英另计', () => {
-    // 普通宝物判定落空，但宝箱判定命中（0.0004 < 0.0005）
-    expect(specialDrops('slime', seq([0.009, 0.0004]), 0)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
-    expect(specialDrops('elite', seq([0.5, 0.03]), 0)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
+    // 普通宝物判定落空，但宝箱判定命中（0.0002 < 万分之 3 = 0.0003）
+    expect(specialDrops('slime', seq([0.009, 0.0002]), 0)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
+    // 原 0.0005 砍半后不再命中
+    expect(specialDrops('slime', seq([0.009, 0.0004]), 0)).toEqual([]);
+    expect(specialDrops('elite', seq([0.5, 0.01]), 0)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
+    // 精英原 4.2% 砍半为 2.1%（万分之 210），0.03 不再命中
+    expect(specialDrops('elite', seq([0.5, 0.03]), 0)).toEqual([]);
   });
 
   it('鉴宝的掉率倍率同时作用于普通宝物与宝箱，首领不变', () => {
     // 0.015 超过基准总掉率 0.008，乘 2 后才命中
     expect(specialDrops('slime', seq([0.015, 0.1, 0.5]), 0, 2)).toHaveLength(1);
     expect(specialDrops('slime', seq([0.015, 0.1, 0.5]), 0, 1)).toHaveLength(0);
-    // 精英：普通宝物判定落空（0.7 > 0.6），宝箱判定命中（0.05 < 0.084）
-    expect(specialDrops('elite', seq([0.7, 0.05]), 0, 2)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
+    // 精英：普通宝物判定落空（0.7 > 0.6），宝箱判定命中（0.03 < 4.2%）
+    expect(specialDrops('elite', seq([0.7, 0.03]), 0, 2)).toEqual([{ kind: 'chest', dx: 0, dy: 0 }]);
     expect(specialDrops('boss', Math.random, 0, 2)).toHaveLength(6);
   });
 });

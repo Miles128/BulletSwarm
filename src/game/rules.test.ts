@@ -372,16 +372,19 @@ describe('刷怪规则', () => {
     expect(hp(600) / hp(0)).toBeCloseTo(1.15 ** 10, 5);
   });
 
-  it('出怪速度按分钟线性增长，没有阶段跳变', () => {
-    // 线性曲线：每分钟固定 +0.2 只，最后一分钟增量就是 0.2
-    expect(spawnRate(600) - spawnRate(540)).toBeGreaterThan(0.19);
-    expect(spawnRate(600) - spawnRate(540)).toBeLessThan(0.21);
-    // 逐秒增幅随速率上升而递减，开局最大约 0.67%，之后一路变小
-    let prev = spawnRate(0);
-    for (let t = 1; t <= 600; t += 1) {
-      const cur = spawnRate(t);
-      expect(cur / prev).toBeLessThan(1.02);
-      prev = cur;
+  it('出怪速度按 10 秒一档阶梯增长，档内不变、每档 +0.08', () => {
+    expect(spawnRate(0)).toBeCloseTo(0.5, 6);
+    expect(spawnRate(9.99)).toBeCloseTo(0.5, 6);
+    expect(spawnRate(10)).toBeCloseTo(0.58, 6);
+    expect(spawnRate(19.99)).toBeCloseTo(0.58, 6);
+    // 10 分钟共 60 档
+    expect(spawnRate(600)).toBeCloseTo(5.3, 6);
+    expect(spawnTuning(600).interval).toBeGreaterThan(0);
+  });
+
+  it('不计呼吸波时基础间隔最长 2 秒，每 2 秒至少刷 1 只', () => {
+    for (let t = 0; t <= 1200; t += 5) {
+      expect(1 / spawnRate(t)).toBeLessThanOrEqual(2 + 1e-9);
     }
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
   });
@@ -398,25 +401,20 @@ describe('刷怪规则', () => {
     expect(spawnTuning(600).interval).toBeGreaterThan(0);
   });
 
-  it('开局刷怪速率 0.5 只/秒，之后按分钟线性增长，10 分钟 2.5 只/秒', () => {
+  it('开局刷怪速率 0.5 只/秒，每 10 秒 +0.08，10 分钟 5.3 只/秒', () => {
     expect(spawnRate(0)).toBeCloseTo(0.5, 6);
-    // 每分钟 +0.2，整条曲线无开局压低项
-    expect(spawnRate(600)).toBeCloseTo(2.5, 6);
-    expect(spawnRate(120)).toBeCloseTo(0.9, 6);
+    expect(spawnRate(600)).toBeCloseTo(5.3, 6);
+    // 2 分钟 = 12 档
+    expect(spawnRate(120)).toBeCloseTo(1.46, 6);
     expect(spawnRate(0, 0)).toBeCloseTo(0.5, 6);
-  });
-
-  it('10 分钟常规刷怪速率 2.5 只/秒', () => {
-    expect(spawnRate(600)).toBeCloseTo(2.5, 6);
-    expect(spawnRate(120)).toBeCloseTo(0.9, 6);
   });
 
   it('威胁与生命同倍率放大整条刷怪曲线（开局与增长一起，每级 ×1.1 累乘）', () => {
     // 开局速率 = 基准 0.5 × 1.1^等级
     expect(spawnRate(0, 1)).toBeCloseTo(0.5 * 1.1, 6);
     expect(spawnRate(0, 20)).toBeCloseTo(0.5 * 1.1 ** 20, 6);
-    // 10 分钟整条曲线同倍率
-    expect(spawnRate(600, 10)).toBeCloseTo(spawnRate(600, 0) * 1.1 ** 10, 6);
+    // 10 分钟整条曲线同倍率（5.3 只/秒为威胁 0 基准）
+    expect(spawnRate(600, 10)).toBeCloseTo(5.3 * 1.1 ** 10, 6);
     expect(spawnRate(600, 20)).toBeCloseTo(spawnRate(600, 0) * 1.1 ** 20, 6);
   });
 

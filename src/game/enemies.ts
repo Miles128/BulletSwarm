@@ -96,6 +96,10 @@ export interface EnemyHost {
   supplyDrop: (x: number, y: number) => void;
   /** Boss 前摇屏幕脉冲：kind 为空表示立即收起 */
   bossWarning: (kind: string, seconds: number) => void;
+  /** 随机地形阻挡：把敌人圆形碰撞体推出岩柱（Boss 无视阻挡） */
+  blockBody?: (body: { x: number; y: number }, radius: number) => void;
+  /** 随机地形阻挡：敌方弹体是否撞上岩柱 */
+  blockShot?: (x: number, y: number, radius: number) => boolean;
 }
 
 /**
@@ -582,6 +586,7 @@ export class EnemySystem {
           }
         }
       }
+      if (e.kind !== 'boss') this.host.blockBody?.(e, e.radius);
       e.spr.setPosition(e.x, e.y);
       if (behavior.facePlayer) e.spr.setRotation(Math.atan2(dy, dx));
       if (behavior.faceChargeDir) {
@@ -713,6 +718,13 @@ export class EnemySystem {
       proj.x += proj.vx * dt * slow;
       proj.y += proj.vy * dt * slow;
       proj.spr.setPosition(proj.x, proj.y).setRotation(proj.spr.rotation + 3 * dt);
+
+      if (this.host.blockShot?.(proj.x, proj.y, proj.radius)) {
+        this.host.fx.spark(proj.x, proj.y, 0xc04dff, 0.8, 0.2);
+        this.enemyProjPool.release(proj.spr);
+        this.enemyProjs.splice(i, 1);
+        continue;
+      }
 
       const rr = proj.radius + 16;
       if ((p.x - proj.x) ** 2 + (p.y - proj.y) ** 2 < rr * rr) {

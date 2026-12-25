@@ -11,6 +11,7 @@ import {
   CONTACT_CD,
   CONTACT_PAD,
   HIT_COOLDOWN,
+  PLAYER_BLOCK_RADIUS,
   REGEN_INTERVAL,
   THORN_KNOCKBACK,
   ULT_GUARD_HEAL,
@@ -65,6 +66,8 @@ export interface PlayerHost {
   updateHud: () => void;
   /** 冲刺成功钩子：供角色专属机制（如镖客冲刺甩镖）与场地玩法使用 */
   onDash?: () => void;
+  /** 随机地形阻挡：把玩家圆形碰撞体推出岩柱 */
+  blockBody?: (body: { x: number; y: number }, radius: number) => void;
   toggleTheme: () => void;
   tex: (key: string) => string;
   blendMode: () => Phaser.BlendModes;
@@ -213,6 +216,7 @@ export class PlayerController {
     const speed = BASE_SPEED * run.speedMul * this.ultMoveSpeedMul() * (run.dashT > 0 ? dashMul : 1);
     this.player.x += ix * speed * dt;
     this.player.y += iy * speed * dt;
+    this.host.blockBody?.(this.player, PLAYER_BLOCK_RADIUS);
     this.player.setRotation(run.facing);
 
     // 静如止水：有输入或正在冲刺都算移动，静止计时立刻清零

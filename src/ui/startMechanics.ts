@@ -1,5 +1,16 @@
-import { CHARACTERS, ENEMIES, THREAT_EVENTS, WEAPONS } from '../game/config';
-import { eventGapBounds, spawnRate, spawnTuning, threatScaling, threatXpToNext } from '../game/rules';
+import { CHARACTERS, ENEMIES, TERRAIN_FEATURES, THREAT_EVENTS, WEAPONS } from '../game/config';
+import {
+  eventGapBounds,
+  spawnRate,
+  spawnTuning,
+  terrainFeatureCount,
+  terrainFeatureDamage,
+  terrainFeatureInterval,
+  terrainFeatureRadius,
+  terrainFeatureSpawnChance,
+  threatScaling,
+  threatXpToNext,
+} from '../game/rules';
 import {
   BARREL_FIRST_AT,
   BARREL_HP,
@@ -18,6 +29,10 @@ import {
   HUNT_GAP_MIN,
   SUPPLY_BOX_CHEST_CHANCE,
   SUPPLY_BOX_FIRST_AT,
+  SUPPLY_LOOT_WEIGHTS,
+  CHEST_DROP_RATE_PERMYRIAD,
+  CHEST_UPGRADE_CHANCE_PERMYRIAD,
+  ELITE_CHEST_RATE_PERMYRIAD,
   BOSS_EVENT_RESUME_GAP,
   BOSS_TIMES,
   COMBO_COIN_GAIN,
@@ -49,7 +64,14 @@ import {
   REVIVE_HEAL,
   REVIVE_IFRAME,
   REVIVE_MAX,
-  SPAWN_LINEAR_PER_MIN,
+  SPAWN_STEP,
+  SPAWN_STEP_SECONDS,
+  TERRAIN_FEATURE_CHANCE_BASE,
+  TERRAIN_FEATURE_CHANCE_MAX,
+  TERRAIN_FEATURE_CHANCE_STEP,
+  TERRAIN_FEATURE_FIRST_MIN,
+  TERRAIN_FEATURE_FIRST_STEP,
+  TERRAIN_FEATURE_GLOBAL_GAP,
   TERRAIN_THREAT_COUNT,
   TERRAIN_THREAT_DMG,
   TERRAIN_THREAT_DMG_MAX,
@@ -64,7 +86,6 @@ import {
 import { BOSS_DROPS } from '../game/drops';
 import type { PickupKind } from '../game/drops';
 import { WALLET_CARRY_RATE } from '../game/meta';
-import { CHEST_DROP_RATE, CHEST_UPGRADE_CHANCE, ELITE_CHEST_RATE } from '../game/constants';
 import { BOSS_RARE_CHANCE_MUL, RARE_CARD_CHANCE } from '../game/rareCards';
 import { OPTION_COUNT } from '../game/upgrades';
 
@@ -212,7 +233,7 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '刷怪节奏',
-          `开局 ${spawnRate(0).toFixed(2)} 只/秒，每分钟 +${SPAWN_LINEAR_PER_MIN} 只，10 分钟约 ${spawnRate(600).toFixed(1)} 只/秒；当前威胁开局约 ${spawnRate(0, threat).toFixed(2)} 只/秒。`
+          `开局 ${spawnRate(0).toFixed(2)} 只/秒，每 ${SPAWN_STEP_SECONDS} 秒 +${SPAWN_STEP} 只，10 分钟约 ${spawnRate(600).toFixed(1)} 只/秒；当前威胁开局约 ${spawnRate(0, threat).toFixed(2)} 只/秒。`
         ),
         row(
           '刷怪预算',
@@ -262,6 +283,36 @@ export function mechanicSections(threat: number): DocSection[] {
       ),
     },
     {
+      id: 'terrain',
+      group: '机制',
+      title: '随机地形',
+      count: `${TERRAIN_FEATURES.length} 种 · 随威胁成长`,
+      note: '战场会按概率低频生成阻挡岩柱、滚石与机关陷阱，低威胁时非常少见，数量、频率、尺寸与伤害随威胁逐级提升。',
+      body: rows(
+        ...TERRAIN_FEATURES.map((def) =>
+          row(
+            def.name,
+            `${def.sub}（${def.unlockThreat === 0 ? '开局即出现' : `威胁 ${def.unlockThreat} 级解锁`}；当前威胁 ${threat} 级每波 ${terrainFeatureCount(
+              def,
+              threat
+            )} 个 · 同种冷却 ${terrainFeatureInterval(def, threat).toFixed(1)} 秒 · 半径 ${Math.round(
+              terrainFeatureRadius(def, threat)
+            )}${def.kind === 'roller' || def.kind === 'spike' ? ` · 伤害 ${terrainFeatureDamage(def, threat)}` : ''}）`
+          )
+        ),
+        row(
+          '威胁成长',
+          `全局每 ${TERRAIN_FEATURE_GLOBAL_GAP} 秒判定一次出现，任意两次随机地形至少间隔 ${TERRAIN_FEATURE_GLOBAL_GAP} 秒，同种地形需等自身冷却结束；判定通过后从就绪地形中依次选 1 种。出现概率从威胁 0 的 ${p(
+            TERRAIN_FEATURE_CHANCE_BASE
+          )}% 每级 +${p(TERRAIN_FEATURE_CHANCE_STEP)}% 提升至 ${p(TERRAIN_FEATURE_CHANCE_MAX)}%（当前威胁 ${threat} 级为 ${p(
+            terrainFeatureSpawnChance(threat)
+          )}%）；首次出现每级提前 ${TERRAIN_FEATURE_FIRST_STEP} 秒（最低 ${TERRAIN_FEATURE_FIRST_MIN} 秒），数量、尺寸、持续与伤害逐级成长，伤害沿用地形事件倍率（每级 +${p(
+            TERRAIN_THREAT_DMG
+          )}%，上限 +${p(TERRAIN_THREAT_DMG_MAX)}%）。岩柱与缓行石墙阻挡双方移动与弹道（Boss 无视），地刺同时伤害范围内的敌人；每次出现的方位、方向与冷却带随机波动。`
+        )
+      ),
+    },
+    {
       id: 'field',
       group: '机制',
       title: '场地互动',
@@ -277,7 +328,7 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '补给箱',
-          `青绿色补给箱（与金色抽奖宝箱区分），首次 ${SUPPLY_BOX_FIRST_AT} 秒起定期刷新，触碰或冲刺撞开即掉金币袋 + 宝石 / 回血包 / 抽卡券，另有 ${p(
+          `青绿色补给箱（与金色抽奖宝箱区分），首次 ${SUPPLY_BOX_FIRST_AT} 秒起定期刷新，触碰或冲刺撞开必掉金币袋 + 随机宝物（宝石 ${SUPPLY_LOOT_WEIGHTS.gem}% / 回血包 ${SUPPLY_LOOT_WEIGHTS.heal}% / 抽卡券 ${SUPPLY_LOOT_WEIGHTS.draw}%），另有 ${p(
             SUPPLY_BOX_CHEST_CHANCE
           )}% 概率附赠 1 个抽奖宝箱。`
         ),
@@ -316,7 +367,7 @@ export function mechanicSections(threat: number): DocSection[] {
         ),
         row(
           '抽奖宝箱',
-          `小怪按掉落等级 ${CHEST_DROP_RATE.map((v) => (v * 100).toFixed(2)).join(' / ')}% 掉落，精英 ${(ELITE_CHEST_RATE * 100).toFixed(1)}%，宝箱虫与首领固定 1 个；每箱独立结算：10% 空箱、60% 给 1 张、20% 给 2 张、6.7% 给 3 张，之后每多 1 张概率 ÷3，另有 ${(CHEST_UPGRADE_CHANCE * 100).toFixed(0)}% 直接给一张局内属性卡。宝箱抽出的牌走自动轮盘随机分配，惊喜落地。`
+          `小怪按掉落等级万分之 ${CHEST_DROP_RATE_PERMYRIAD.join(' / ')} 掉落，精英万分之 ${ELITE_CHEST_RATE_PERMYRIAD}（${ELITE_CHEST_RATE_PERMYRIAD / 100}%），宝箱虫与首领固定 1 个；每箱独立结算：10% 空箱、60% 给 1 张、20% 给 2 张、6.7% 给 3 张，之后每多 1 张概率 ÷3，另有 ${CHEST_UPGRADE_CHANCE_PERMYRIAD / 100}% 直接给一张局内属性卡。宝箱抽出的牌走自动轮盘随机分配，惊喜落地。`
         ),
         row(
           '首领掉落',

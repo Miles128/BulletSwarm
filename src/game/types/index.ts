@@ -5,3 +5,4 @@
 export * from './combat';
 export * from './enemy';
 export * from './meta';
+export * from './terrain';

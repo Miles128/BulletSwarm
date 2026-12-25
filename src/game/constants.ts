@@ -226,11 +226,16 @@ export interface DropWeights {
   draw: number;
 }
 
+/** 概率换算：1 万分比 = 1/10000（掉落概率统一按万分之一取整数倍） */
+const PERMYRIAD = 1 / 10000;
+
 /**
  * 普通怪按掉落等级的总掉宝率：等级越高（基础生命与收益越大）掉率越高。
  * Lv1 疾行者 / 史莱姆、Lv2 自爆虫 / 冲锋兽、Lv3 法师兽 / 投弹兽 / 重甲虫、Lv4 铁甲兽。
+ * 万分比整数：80 / 140 / 220 / 350（即 0.8% / 1.4% / 2.2% / 3.5%）。
  */
-export const LEVEL_DROP_RATE: readonly number[] = [0.008, 0.014, 0.022, 0.035];
+export const LEVEL_DROP_RATE_PERMYRIAD: readonly number[] = [80, 140, 220, 350];
+export const LEVEL_DROP_RATE: readonly number[] = LEVEL_DROP_RATE_PERMYRIAD.map((v) => v * PERMYRIAD);
 
 /**
  * 各等级的条件掉落权重：即时卡牌改为独立的抽奖宝箱掉率后，
@@ -245,8 +250,9 @@ export const LEVEL_DROP_WEIGHTS: readonly DropWeights[] = [
   { heal: 23.0, gem: 44.8, coin: 21.4, draw: 10.7 },
 ];
 
-/** 精英（任意怪的精英变体）固定掉率与条件权重 */
-export const ELITE_DROP_RATE = 0.3;
+/** 精英（任意怪的精英变体）固定掉率 30% 与条件权重 */
+export const ELITE_DROP_RATE_PERMYRIAD = 3000;
+export const ELITE_DROP_RATE = ELITE_DROP_RATE_PERMYRIAD * PERMYRIAD;
 export const ELITE_DROP_WEIGHTS: DropWeights = {
   heal: 29.0,
   gem: 40.7,
@@ -263,13 +269,17 @@ export const TREASURE_DROP_WEIGHTS: DropWeights = {
 };
 
 /**
- * 抽奖宝箱：独立于权重表的低概率掉落，按普通怪掉落等级 1-4。
- * 小怪 0.05%，等级越高略升；精英另计，宝箱虫与首领固定各给 1 个。
+ * 抽奖宝箱：独立于权重表的低概率掉落，按普通怪掉落等级 1-4，万分比均为整数。
+ * 小怪 3 / 6 / 14 / 29（即 0.03% / 0.06% / 0.14% / 0.29%）；
+ * 精英 210（2.1%）；宝箱虫与首领固定各给 1 个。
  */
-export const CHEST_DROP_RATE: readonly number[] = [0.0005, 0.0012, 0.0028, 0.0058];
-export const ELITE_CHEST_RATE = 0.042;
+export const CHEST_DROP_RATE_PERMYRIAD: readonly number[] = [3, 6, 14, 29];
+export const CHEST_DROP_RATE: readonly number[] = CHEST_DROP_RATE_PERMYRIAD.map((v) => v * PERMYRIAD);
+export const ELITE_CHEST_RATE_PERMYRIAD = 210;
+export const ELITE_CHEST_RATE = ELITE_CHEST_RATE_PERMYRIAD * PERMYRIAD;
 /** 宝箱里有 8% 直接给一张局内属性卡，其余掷空箱与张数（每箱独立） */
-export const CHEST_UPGRADE_CHANCE = 0.08;
+export const CHEST_UPGRADE_CHANCE_PERMYRIAD = 800;
+export const CHEST_UPGRADE_CHANCE = CHEST_UPGRADE_CHANCE_PERMYRIAD * PERMYRIAD;
 /** 非属性卡分支：cards = floor(log(2.7 / (1 - r)) / log(3))，一个随机数直接出张数 */
 export const CHEST_CARD_NUM = 2.7;
 export const CHEST_CARD_LOG_BASE = 3;
@@ -311,17 +321,21 @@ export const SPAWN_BIAS_SPREAD_START = 0.9;
 export const SPAWN_BIAS_SPREAD_END = 0.55;
 
 /**
- * 刷怪速率按分钟线性增长：开局 0.5 只/秒，每分钟 +0.2 只，
- * 10 分钟 2.5 只/秒、20 分钟 4.5 只/秒。
+ * 刷怪速率按 10 秒一档阶梯增长：开局 0.5 只/秒，每 10 秒 +0.08 只，
+ * 1 分钟 0.98 只/秒、10 分钟 5.3 只/秒。
  * 威胁等级每级 ×1.1 累乘（1.1^等级）。
  */
-export const SPAWN_LINEAR_PER_MIN = 0.2;
+export const SPAWN_STEP = 0.08;
+export const SPAWN_STEP_SECONDS = 10;
 
 /**
  * 开局刷怪速率：基础 0.5 只/秒，乘威胁的刷怪倍率（1.1^等级），
  * 因此威胁 0 的开局速率就是 0.5 只/秒，威胁每级 ×1.1 累乘。
  */
 export const SPAWN_BASE = 0.5;
+
+/** 不含呼吸波的基础刷怪间隔上限（秒）：每 2 秒至少刷 1 只 */
+export const SPAWN_MAX_INTERVAL = 2;
 
 /** 同屏上限基准：常规刷怪共用，威胁等级在此基础上每级继续抬升 */
 export const ENEMY_CAP_BASE = 500;
@@ -413,6 +427,26 @@ export const TERRAIN_THREAT_DMG_MAX = 0.5;
  */
 export const TERRAIN_THREAT_SIZE = 0.05;
 export const TERRAIN_THREAT_COUNT = 0.05;
+/**
+ * 随机地形系统（岩柱 / 随机滚石 / 地刺机关）：
+ * 首次出现时间每级威胁提前 0.5 秒（最低 4 秒），各类地形自身的数量、频率、
+ * 尺寸、持续与伤害成长参数在 src/data/terrain-features.json 中逐项配置。
+ */
+export const TERRAIN_FEATURE_FIRST_STEP = 0.5;
+export const TERRAIN_FEATURE_FIRST_MIN = 4;
+/** 随机地形全局间隔（秒）：任意两次随机地形出现至少相隔该时长，也是出现概率的判定间隔 */
+export const TERRAIN_FEATURE_GLOBAL_GAP = 25;
+/** 随机地形每次判定的基础出现概率（威胁 0），随威胁逐级提升并封顶，保证低威胁低频 */
+export const TERRAIN_FEATURE_CHANCE_BASE = 0.35;
+export const TERRAIN_FEATURE_CHANCE_STEP = 0.04;
+export const TERRAIN_FEATURE_CHANCE_MAX = 0.9;
+/** 玩家与岩柱碰撞的判定半径 */
+export const PLAYER_BLOCK_RADIUS = 16;
+/** 岩柱离玩家超过该距离直接回收，避免无限地图留下永久拒马 */
+export const TERRAIN_PILLAR_GONE_DIST = 1500;
+/** 地刺机关生成环带：避开玩家脚下保证有预警逃跑窗口 */
+export const TERRAIN_TRAP_SPAWN_MIN = 90;
+export const TERRAIN_TRAP_SPAWN_MAX = 330;
 /**
  * 多落点地形事件的间距系数：火墙等落点间距整体 +50%，
  * 避免多段危险区挤在一起互相覆盖。
@@ -619,8 +653,11 @@ export const SUPPLY_BOX_GAP_MIN = 42;
 export const SUPPLY_BOX_GAP_MAX = 58;
 export const SUPPLY_BOX_MAX = 2;
 export const SUPPLY_BOX_GONE_DIST = 1200;
-/** 补给箱额外附带一个抽奖宝箱的概率 */
-export const SUPPLY_BOX_CHEST_CHANCE = 0.22;
+/** 补给箱随机宝物条件权重：宝石 45% / 回血包 35% / 抽卡券 20% */
+export const SUPPLY_LOOT_WEIGHTS = { gem: 45, heal: 35, draw: 20 } as const;
+/** 补给箱额外附带一个抽奖宝箱的概率：万分之 1100（11%） */
+export const SUPPLY_BOX_CHEST_CHANCE_PERMYRIAD = 1100;
+export const SUPPLY_BOX_CHEST_CHANCE = SUPPLY_BOX_CHEST_CHANCE_PERMYRIAD * PERMYRIAD;
 
 /** 限时追猎：首次 70 秒、之后每 75–100 秒一只；25 秒内击杀掉大宝箱，超时逃跑不掉落 */
 export const HUNT_FIRST_AT = 70;
