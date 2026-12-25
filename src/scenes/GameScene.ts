@@ -37,6 +37,8 @@ import {
   syncDocumentTheme,
 } from '../game/theme';
 import type { ThemeId } from '../game/theme';
+import { backdropScrollFactor, backdropTileScale } from '../game/backdrop';
+import { BackdropMotes } from '../game/backdropMotes';
 import { clampViewZoom, loadViewZoom, saveViewZoom } from '../game/prefs';
 import { renderPixelRatio } from '../game/hiDpi';
 import { clearSpriteCache } from '../ui/sprites';
@@ -85,8 +87,10 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   ui!: Ui;
   player!: Phaser.GameObjects.Image;
   private bg!: Phaser.GameObjects.TileSprite;
-  /** 背景远层：只铺大色块与极少点缀，按相机 0.35 倍速滚动做纵深 */
+  /** 背景远层：不透明纯色底 + 大色块 / 晕染，按 0.35 倍速滚动做纵深 */
   private bgFar!: Phaser.GameObjects.TileSprite;
+  /** 背景浮尘：缓慢漂浮 / 闪烁的微光，给抽象画底添呼吸感 */
+  private motes!: BackdropMotes;
   private lightning!: Phaser.GameObjects.Graphics;
   weapons!: WeaponsSystem;
   /** 敌人与刷怪系统（对象池 / Boss / 事件波 / 血条 / 空间哈希） */
@@ -185,9 +189,20 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.onDash = () => this.playerCtl.tryDash();
     this.ui.setPaused(false);
 
-    this.bgFar = this.add.tileSprite(0, 0, 1, 1, this.tex('bgfar')).setOrigin(0.5).setScrollFactor(0).setDepth(-30);
+    // 背景贴图按 BACKDROP_TEX_SS 倍烘焙：tileScale 把方形贴图还原成该层逻辑平铺周期（近 512 / 远 384）
+    this.bgFar = this.add
+      .tileSprite(0, 0, 1, 1, this.tex('bgfar'))
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(-30)
+      .setTileScale(backdropTileScale('far'));
 
-    this.bg = this.add.tileSprite(0, 0, 1, 1, this.tex('grid')).setOrigin(0.5).setScrollFactor(0).setDepth(-20);
+    this.bg = this.add
+      .tileSprite(0, 0, 1, 1, this.tex('grid'))
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(-20)
+      .setTileScale(backdropTileScale('near'));
     this.layoutBackdrop(this.scale.width, this.scale.height);
 
     this.player = this.add.image(0, 0, this.tex('player')).setDepth(10);
@@ -202,6 +217,9 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
 
     syncDocumentTheme(this.theme);
     this.ui.setTheme(this.theme);
+    // 悬浮微光挂在背景之上、玩法层之下；切肤 / 重开都复用同一批精灵
+    this.motes = new BackdropMotes(this, (base) => this.tex(base));
+    this.motes.applyTheme(THEME_BY_ID[this.theme], this.blendMode());
 
     this.makePools();
     this.fx.setTextStroke(THEME_BY_ID[this.theme].textStroke);
@@ -587,6 +605,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.ui.setTheme(id);
     // 演示层贴在画布上，切肤后要按新主题重铺一遍
     this.demo.refresh();
+    this.motes.applyTheme(def, def.addBlend ? Phaser.BlendModes.ADD : Phaser.BlendModes.NORMAL);
     this.ui.toast(`皮肤 · ${def.name}`);
   }
 
@@ -693,6 +712,8 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   }
 
   update(_time: number, delta: number): void {
+    // 背景浮尘是纯氛围层：开始页 / 暂停 / 结算时也能继续缓慢漂浮
+    this.motes.update(Math.min(delta, 40) / 1000);
     // 还没开局：画布交给演示层（自动走位躲怪、固定节奏刷怪）
     if (!this.running) {
       this.aura.setVisible(false);
@@ -855,8 +876,12 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.aura.update(dt, this.player.x, this.player.y, this.run.level);
 
     const cam = this.cameras.main;
-    this.bg.setTilePosition(cam.scrollX, cam.scrollY);
-    this.bgFar.setTilePosition(cam.scrollX * 0.35, cam.scrollY * 0.35);
+    // TileSprite 的 tilePosition 按贴图像素计：逻辑滚动量 × 该层换算倍率，两层视差速度保持不变
+    this.bg.setTilePosition(cam.scrollX * backdropScrollFactor('near'), cam.scrollY * backdropScrollFactor('near'));
+    this.bgFar.setTilePosition(
+      cam.scrollX * 0.35 * backdropScrollFactor('far'),
+      cam.scrollY * 0.35 * backdropScrollFactor('far')
+    );
   }
 
   updateHud(): void {

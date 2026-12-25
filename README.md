@@ -76,7 +76,7 @@ npm run font:subset  # 新增中文文案后重裁像素字体（需 fonttools�
 - **Vite 6**：开发服务器与构建。
 - **Vitest**：纯规则与无头集成测试——规则、升级、掉落、对象池、数据校验、空间哈希、主题、元进度、稀有卡、大招、Boss 技能状态机、地形事件、单局状态、平衡分析，以及 EnemySystem / LootSystem / PlayerController / runFlow 的无头集成测试。
 - **ESLint + Prettier**：代码检查与格式化；GitHub Actions 在 push / PR 时跑测试与构建。
-- **零美术资源**：所有贴图都由 `BootScene` 在运行时用 `Graphics.generateTexture` 生成；启动只生成当前主题，切换到未加载主题时再按需补齐。
+- **零美术资源**：所有贴图都由 `BootScene` 在运行时用 `Graphics.generateTexture` 生成；启动只生成当前主题，切换到未加载主题时再按需补齐。主题背景是程序化抽象画：`backdropPaint.ts` 用 Canvas 2D 画水彩晕染、干笔笔触、流体飘带、半调网点、颜料飞溅、剪纸拼贴与像素块，并叠纸纹 / 织纹 / 纤维 / 扫描线；远层（不透明底 + 大色块）与近景层（透明底细节）按 2 倍分辨率烘焙成 1024 贴图、以 0.35× 与 1× 视差平铺，再由 `backdropMotes.ts` 叠一层缓慢漂浮 / 闪烁的浮尘微光。
 - **零音频资源**：音效由 WebAudio 程序化合成。
 - **零后端**：纯单机，元进度、皮肤偏好、音效开关与平衡记录存在 `localStorage`。
 - **字体子集化**：`fusion-pixel.woff2` 按当前界面文案裁剪（约 45 KB），新增中文文案后运行 `npm run font:subset` 重裁；未覆盖字符回退系统字体。
@@ -129,6 +129,9 @@ BulletSwarm/
 │   │   ├── metaAchievements.ts # 成就定义、层级与奖励结算
 │   │   ├── metaUpgrades.ts # 局外升级价格曲线与购买
 │   │   ├── balance.ts      # 局末统计：武器 DPS、清怪曲线与历史记录
+│   │   ├── backdrop.ts      # 背景抽象画规格：元素类型、对比度 / 数量 / 质感校验与漂移
+│   │   ├── backdropPaint.ts # 背景 Canvas 2D 绘画：晕染 / 笔触 / 流体 / 网点 / 飞溅 / 剪纸 + 纸纹颗粒
+│   │   ├── backdropMotes.ts # 背景浮尘：按主题生成的柔光尘 / 像素星点，预分配精灵逐帧漂移
 │   │   ├── theme.ts        # 四套预设皮肤 + 随机主题、色相漂移与持久化
 │   │   └── *.test.ts       # 规则 / 升级 / 掉落 / 对象池 / 数据 / 空间 / 主题 / 元进度 / Boss 技能 / 单局状态 / 平衡测试
 │   ├── scenes/

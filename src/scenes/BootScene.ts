@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { paintBackdrop } from '../game/backdrop';
+import { BACKDROP_SIZE, BACKDROP_TEX_SS, paintBackdrop } from '../game/backdrop';
 import { THEME_BY_ID, WEAPON_FX, loadTheme, stickerShadow } from '../game/theme';
 import type { Palette, ThemeDef, ThemeId } from '../game/theme';
 import { TIER_TINT } from '../game/playerAura';
@@ -1117,24 +1117,26 @@ export default class BootScene extends Phaser.Scene {
   }
 
   /**
-   * 主题背景：主层 512（全部元素，1:1 滚动）与远层 384（只留大色块与极少点缀，0.35 倍速滚动）。
-   * 两张都是纯色底，无缝平铺；绘制逻辑与校验在 src/game/backdrop.ts。
+   * 主题背景：远层逻辑平铺周期 384（不透明纯色底 + 大色块与晕染，按 0.35 倍速滚动）、
+   * 近景层周期 512（透明底上只留笔触、流体、网点与星点，1:1 滚动），两层叠出视差纵深。
+   * 两张贴图都按 BACKDROP_SIZE × BACKDROP_TEX_SS 的方形 2 倍烘焙，场景里用
+   * backdropTileScale(layer) / backdropScrollFactor(layer) 换算平铺尺寸与滚动倍率；
+   * 绘制逻辑与校验在 src/game/backdrop.ts、backdropPaint.ts。
    */
   private static makeBackdrop(scene: Phaser.Scene, theme: ThemeDef): void {
-    BootScene.paintBackdropTexture(scene, `${theme.id}_grid`, 512, theme, 'near');
-    BootScene.paintBackdropTexture(scene, `${theme.id}_bgfar`, 384, theme, 'far');
+    BootScene.paintBackdropTexture(scene, `${theme.id}_grid`, theme, 'near');
+    BootScene.paintBackdropTexture(scene, `${theme.id}_bgfar`, theme, 'far');
   }
 
-  private static paintBackdropTexture(
-    scene: Phaser.Scene,
-    key: string,
-    size: number,
-    theme: ThemeDef,
-    layer: 'near' | 'far'
-  ): void {
-    const tex = scene.textures.createCanvas(key, size, size);
+  private static paintBackdropTexture(scene: Phaser.Scene, key: string, theme: ThemeDef, layer: 'near' | 'far'): void {
+    // 两层都烘焙成同样的方形高分辨率贴图，平铺周期差异交给 TileSprite 的 tileScale
+    const physical = BACKDROP_SIZE * BACKDROP_TEX_SS;
+    const tex = scene.textures.createCanvas(key, physical, physical);
     if (!tex) return;
-    paintBackdrop(tex.getContext(), theme.backdrop, theme.bg, layer, size);
+    paintBackdrop(tex.getContext(), theme.backdrop, theme.bg, layer, physical, {
+      // 远层铺不透明底，近景层保持透明叠在远层之上
+      transparentBase: layer === 'near',
+    });
     tex.refresh();
   }
 }
