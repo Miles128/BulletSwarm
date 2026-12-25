@@ -38,7 +38,7 @@ import {
   syncDocumentTheme,
 } from '../game/theme';
 import type { ThemeId } from '../game/theme';
-import { backdropTileScale } from '../game/backdrop';
+import { backdropScrollFactor, backdropTileScale } from '../game/backdrop';
 import { BackdropMotes } from '../game/backdropMotes';
 import { clampViewZoom, loadViewZoom, saveViewZoom } from '../game/prefs';
 import { renderPixelRatio } from '../game/hiDpi';
@@ -896,7 +896,14 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     const bounce = this.playerPulseT > 0 ? Math.sin((1 - this.playerPulseT / PLAYER_PULSE_TIME) * Math.PI) : 0;
     this.player.setScale(1 + 0.14 * bounce);
     this.aura.update(dt, this.player.x, this.player.y, this.run.level);
-    // 背景固定不随相机滚动：两层 TileSprite 的 scrollFactor 为 0 且不更新 tilePosition
+
+    const cam = this.cameras.main;
+    // TileSprite 的 tilePosition 按贴图像素计：逻辑滚动量 × 该层换算倍率，两层视差速度保持不变
+    this.bg.setTilePosition(cam.scrollX * backdropScrollFactor('near'), cam.scrollY * backdropScrollFactor('near'));
+    this.bgFar.setTilePosition(
+      cam.scrollX * 0.35 * backdropScrollFactor('far'),
+      cam.scrollY * 0.35 * backdropScrollFactor('far')
+    );
   }
 
   updateHud(): void {
