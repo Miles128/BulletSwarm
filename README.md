@@ -76,7 +76,7 @@ npm run font:subset  # 新增中文文案后重裁像素字体（需 fonttools�
 - **Vite 6**：开发服务器与构建。
 - **Vitest**：纯规则与无头集成测试——规则、升级、掉落、对象池、数据校验、空间哈希、主题、元进度、稀有卡、大招、Boss 技能状态机、地形事件、单局状态、平衡分析，以及 EnemySystem / LootSystem / PlayerController / runFlow 的无头集成测试。
 - **ESLint + Prettier**：代码检查与格式化；GitHub Actions 在 push / PR 时跑测试与构建。
-- **零美术资源**：所有贴图都由 `BootScene` 在运行时用 `Graphics.generateTexture` 生成；启动只生成当前主题，切换到未加载主题时再按需补齐。主题背景是程序化抽象画：`backdropPaint.ts` 用 Canvas 2D 画水彩晕染、干笔笔触、流体飘带、半调网点、颜料飞溅、剪纸拼贴与像素块，并叠纸纹 / 织纹 / 纤维 / 扫描线；远层（不透明底 + 大色块）与近景层（透明底细节）按 2 倍分辨率烘焙成 1024 贴图、以 0.35× 与 1× 视差平铺，再由 `backdropMotes.ts` 叠一层缓慢漂浮 / 闪烁的浮尘微光。
+- **零美术资源**：所有贴图都由 `BootScene` 在运行时用 `Graphics.generateTexture` 生成；启动只生成当前主题，切换到未加载主题时再按需补齐。主题背景是程序化抽象画：`backdropPaint.ts` 用 Canvas 2D 画水彩晕染、干笔笔触、流体飘带、半调网点、颜料飞溅、剪纸拼贴与像素块，并叠纸纹 / 织纹 / 纤维 / 扫描线；远层（不透明底 + 大色块）与近景层（透明底细节）按 2 倍分辨率烘焙成 1024 贴图、以同速反向平铺滚动，再由 `backdropMotes.ts` 叠一层缓慢漂浮 / 闪烁的浮尘微光。
 - **零音频资源**：音效由 WebAudio 程序化合成。
 - **零后端**：纯单机，元进度、皮肤偏好、音效开关与平衡记录存在 `localStorage`。
 - **字体子集化**：`fusion-pixel.woff2` 按当前界面文案裁剪（约 45 KB），新增中文文案后运行 `npm run font:subset` 重裁；未覆盖字符回退系统字体。

@@ -1,7 +1,7 @@
 /**
  * 主题背景（Backdrop）规格与校验：
  * 每套主题由远层（不透明画面底 + 大色块）与近景层（透明底上的笔触 / 细部）叠成，
- * 两层各自平铺并随相机做不同速度的视差滚动，像一幅会跟着走的抽象画。
+ * 两层各自平铺并随相机同速反向滚动，像一幅会跟着走的抽象画。
  *
  * 硬性约束（见 validateBackdrop）：
  * - 除像素主题外禁止出现方框（block / speck 只在像素主题里合法）；
@@ -188,9 +188,9 @@ export interface BackdropAtmosphere {
 }
 
 export interface BackdropSpec {
-  /** 近景层：透明底上的笔触与细部，随相机 1:1 滚动 */
+  /** 近景层：透明底上的笔触与细部，随相机反向滚动 */
   near: BackdropShape[];
-  /** 远层：不透明纯色底 + 大色块与大面积晕染，按 0.35 倍速滚动做纵深 */
+  /** 远层：不透明纯色底 + 大色块与大面积晕染，与近景同速反向滚动 */
   far: BackdropShape[];
   /** 整层画布质感，两层共用；省略时是干净纯色底 */
   atmosphere?: BackdropAtmosphere;

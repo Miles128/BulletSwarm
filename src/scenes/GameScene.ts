@@ -88,7 +88,7 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
   ui!: Ui;
   player!: Phaser.GameObjects.Image;
   private bg!: Phaser.GameObjects.TileSprite;
-  /** 背景远层：不透明纯色底 + 大色块 / 晕染，按 0.35 倍速滚动做纵深 */
+  /** 背景远层：不透明纯色底 + 大色块 / 晕染，与近景同速反向滚动 */
   private bgFar!: Phaser.GameObjects.TileSprite;
   /** 背景浮尘：缓慢漂浮 / 闪烁的微光，给抽象画底添呼吸感 */
   private motes!: BackdropMotes;
@@ -898,12 +898,9 @@ export default class GameScene extends Phaser.Scene implements InputHost, RunFlo
     this.aura.update(dt, this.player.x, this.player.y, this.run.level);
 
     const cam = this.cameras.main;
-    // TileSprite 的 tilePosition 按贴图像素计：逻辑滚动量 × 该层换算倍率，两层视差速度保持不变
+    // TileSprite 的 tilePosition 按贴图像素计：逻辑滚动量 × 该层换算倍率，两层同速滚动
     this.bg.setTilePosition(cam.scrollX * backdropScrollFactor('near'), cam.scrollY * backdropScrollFactor('near'));
-    this.bgFar.setTilePosition(
-      cam.scrollX * 0.35 * backdropScrollFactor('far'),
-      cam.scrollY * 0.35 * backdropScrollFactor('far')
-    );
+    this.bgFar.setTilePosition(cam.scrollX * backdropScrollFactor('far'), cam.scrollY * backdropScrollFactor('far'));
   }
 
   updateHud(): void {
