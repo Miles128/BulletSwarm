@@ -10,7 +10,7 @@ export const BACKDROP_SIZE = 512;
  */
 export const BACKDROP_TEX_SS = 2;
 
-/** 逻辑平铺周期（CSS 像素）：近景 512、远层 384（远层更密更慢，配合视差显出纵深） */
+/** 逻辑平铺周期（CSS 像素）：近景 512、远层 384 */
 export const BACKDROP_TILE = { near: 512, far: 384 } as const;
 
 /** TileSprite 贴图缩放：把 BACKDROP_SIZE × BACKDROP_TEX_SS 的方形贴图还原到该层的逻辑平铺周期 */
@@ -24,7 +24,7 @@ export function backdropScrollFactor(layer: 'near' | 'far'): number {
 }
 
 export interface PaintBackdropOptions {
-  /** 透明底：近景层只画笔触与色块，透出远层，形成真正的双层视差 */
+  /** 透明底：近景层只画笔触与色块，透出远层 */
   transparentBase?: boolean;
 }
 
