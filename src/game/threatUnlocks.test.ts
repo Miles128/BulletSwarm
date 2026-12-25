@@ -37,4 +37,10 @@ describe('威胁升级解锁', () => {
     expect(items.some((s) => s.startsWith('地形事件 · '))).toBe(true);
     expect(items.some((s) => s.startsWith('稀有卡 · '))).toBe(true);
   });
+
+  it('随机地形随威胁等级解锁并在升级提示中列出', () => {
+    expect(flat(threatUnlocks(0, 1))).toContain('随机地形 · 缓行石墙');
+    expect(flat(threatUnlocks(1, 2))).toContain('随机地形 · 随机滚石');
+    expect(flat(threatUnlocks(2, 3))).toContain('随机地形 · 地刺机关');
+  });
 });

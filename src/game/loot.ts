@@ -30,6 +30,16 @@ const PICKUP_ATTRACT: AttractConfig = {
   pickRadius: 24,
 };
 
+/** 宝箱与回血包：直接落在地图上不磁吸，需要玩家走近拾取 */
+const GROUND_ATTRACT: AttractConfig = {
+  magnet: false,
+  magnetAfter: 0,
+  radius: 0,
+  baseSpeed: 0,
+  speedGain: 0,
+  pickRadius: 30,
+};
+
 /** 场上金币上限，超过后直接结算，避免合并后成型也堆满屏幕 */
 const COIN_DROP_CAP = 500;
 
@@ -77,6 +87,7 @@ export class LootSystem {
   /** 磁吸参数按实例各存一份：稀有卡「拾荒者」会放大半径，不能改模块常量 */
   private readonly coinAttract: AttractConfig = { ...COIN_ATTRACT };
   private readonly pickupAttract: AttractConfig = { ...PICKUP_ATTRACT };
+  private readonly groundAttract: AttractConfig = { ...GROUND_ATTRACT };
 
   constructor(
     scene: Phaser.Scene,
@@ -86,11 +97,12 @@ export class LootSystem {
     this.pickupPool = new ObjectPool(() => scene.add.image(0, 0, host.tex('medkit')), hideSprite);
   }
 
-  /** 稀有卡拾取范围：每帧把磁吸半径刷成当前倍率，避免新建配置对象 */
+  /** 稀有卡拾取范围：每帧把磁吸半径 / 落地拾取距离刷成当前倍率，避免新建配置对象 */
   private applyPickupRange(): void {
     const mul = this.host.run().rareEffects.pickupRangeMul;
     this.coinAttract.radius = COIN_ATTRACT.radius * mul;
     this.pickupAttract.radius = PICKUP_ATTRACT.radius * mul;
+    this.groundAttract.pickRadius = GROUND_ATTRACT.pickRadius * mul;
   }
 
   /** 重开一局：全部掉落物归还对象池 */
@@ -264,7 +276,8 @@ export class LootSystem {
       // 本帧已因升级 / 卡牌弹出面板，剩余的掉落物留到恢复后处理
       if (run.levelUpOpen) break;
       const p = this.pickups[i];
-      const picked = stepDrop(p, dt, player, this.pickupAttract);
+      const ground = p.kind === 'heal' || p.kind === 'chest';
+      const picked = stepDrop(p, dt, player, ground ? this.groundAttract : this.pickupAttract);
 
       p.spr.setPosition(p.x, p.y).setScale(p.scale * (1 + Math.sin(p.t * 8) * 0.1));
       if (picked) {

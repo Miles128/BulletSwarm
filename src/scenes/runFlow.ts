@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { CHARACTER_BY_ID, CHARACTERS, THREAT_EVENTS } from '../game/config';
+import { CHARACTER_BY_ID, CHARACTERS, TERRAIN_FEATURES, THREAT_EVENTS } from '../game/config';
 import type { AchievementDef, CharacterDef, UltimateKindId } from '../game/types';
 import type { FxSystem } from '../game/fx';
 import type { EnemySystem } from '../game/enemies';
@@ -155,9 +155,10 @@ export function announceThreat(host: RunFlowHost): void {
     return;
   }
   if (run.threat <= 0) return;
-  const unlocked = THREAT_EVENTS.filter((e) => e.unlockThreat <= run.threat)
-    .map((e) => e.label.split(' · ').pop() ?? e.label)
-    .join('、');
+  const unlocked = [
+    ...THREAT_EVENTS.filter((e) => e.unlockThreat <= run.threat).map((e) => e.label.split(' · ').pop() ?? e.label),
+    ...TERRAIN_FEATURES.filter((f) => f.unlockThreat > 0 && f.unlockThreat <= run.threat).map((f) => f.name),
+  ].join('、');
   const sub = unlocked
     ? `刷怪速度、敌人生命与伤害提高，宝物掉落率下降；${unlocked}已解锁`
     : '刷怪速度、敌人生命与伤害提高，宝物掉落率下降';

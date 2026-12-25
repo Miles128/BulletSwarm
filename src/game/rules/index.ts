@@ -11,3 +11,4 @@ export * from './boss';
 export * from './characters';
 export * from './characterPerks';
 export * from './fieldPlay';
+export * from './terrain';

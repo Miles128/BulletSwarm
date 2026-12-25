@@ -484,6 +484,171 @@
   }
 }
 
+/* ---------- 抽奖宝箱转盘：红金喜庆舞台，高亮更亮、落地更隆重 ---------- */
+.panel.festive-wheel {
+  position: relative;
+  padding: 1rem 1.25rem 1.25rem;
+  border: 3px solid #ffd166;
+  border-radius: 1.375rem;
+  background:
+    radial-gradient(circle at 50% -10%, rgba(255, 224, 138, 0.34), transparent 56%),
+    linear-gradient(160deg, #c81e2b 0%, #8e1220 54%, #560a13 100%);
+  box-shadow:
+    0 12px 0 rgba(46, 4, 10, 0.55),
+    0 0 0 2px rgba(255, 224, 138, 0.25),
+    0 0 46px rgba(255, 90, 70, 0.58),
+    inset 0 0 48px rgba(255, 224, 138, 0.15);
+  animation:
+    pop 0.16s ease-out,
+    wheelFestiveGlow 1.5s ease-in-out infinite;
+}
+
+/* 角落的金色光点，随轮盘转动闪烁 */
+.panel.festive-wheel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 4% 10%, #ffe9a8 0 3px, transparent 4px),
+    radial-gradient(circle at 96% 12%, #ffe9a8 0 3px, transparent 4px),
+    radial-gradient(circle at 6% 90%, #ffd166 0 3px, transparent 4px),
+    radial-gradient(circle at 94% 88%, #ffd166 0 3px, transparent 4px);
+  animation: wheelFestiveTwinkle 0.9s steps(2, end) infinite;
+}
+
+.panel.festive-wheel > * {
+  position: relative;
+  z-index: 1;
+}
+
+.panel.festive-wheel h2 {
+  color: #ffe08a;
+  text-shadow:
+    0 2px 0 rgba(80, 8, 16, 0.9),
+    0 0 20px rgba(255, 209, 102, 0.78);
+  letter-spacing: 0.0625rem;
+}
+
+.panel.festive-wheel .sub {
+  color: #ffe3c2;
+}
+
+.panel.festive-wheel .card {
+  background: linear-gradient(170deg, rgba(94, 16, 26, 0.96), rgba(57, 8, 16, 0.96));
+  box-shadow: inset 0 0 0 1px rgba(255, 209, 102, 0.28);
+}
+
+.panel.festive-wheel .card .tag {
+  background: rgba(255, 209, 102, 0.16);
+  color: #ffe08a;
+}
+
+.panel.festive-wheel .card .icon {
+  background: rgba(255, 209, 102, 0.12);
+  color: #ffe08a;
+}
+
+.panel.festive-wheel .card .desc,
+.panel.festive-wheel .card .meta {
+  color: #f3c9b3;
+}
+
+.panel.festive-wheel .cards.auto .card {
+  opacity: 0.46;
+}
+
+.panel.festive-wheel .cards.auto .card.active {
+  opacity: 1;
+  transform: translateY(-6px) scale(1.05);
+  background: linear-gradient(170deg, #dd2f3d, #8f1322);
+  box-shadow:
+    0 0 0 3px #ffe08a,
+    0 0 34px 2px rgba(255, 209, 102, 0.82),
+    inset 0 0 22px rgba(255, 224, 138, 0.24);
+}
+
+.panel.festive-wheel .cards.auto .card.active .tag,
+.panel.festive-wheel .cards.auto .card.active .icon {
+  background: rgba(255, 224, 138, 0.2);
+  color: #fff3c4;
+}
+
+.panel.festive-wheel .cards.auto .card.active .desc,
+.panel.festive-wheel .cards.auto .card.active .meta {
+  color: #ffe9d2;
+}
+
+.panel.festive-wheel .cards.auto .card.picked {
+  opacity: 1;
+  transform: translateY(-6px) scale(1.08);
+  background: linear-gradient(170deg, #ffe9a8, #ffc247);
+  color: #4a0912;
+  box-shadow:
+    0 0 0 4px #fff3c4,
+    0 0 48px 6px rgba(255, 209, 102, 0.95),
+    0 0 86px rgba(255, 90, 70, 0.62);
+  animation: wheelFestiveLand 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+.panel.festive-wheel .cards.auto .card.picked .tag,
+.panel.festive-wheel .cards.auto .card.picked .icon {
+  background: rgba(74, 9, 18, 0.12);
+  color: #7a0c18;
+}
+
+.panel.festive-wheel .cards.auto .card.picked .desc,
+.panel.festive-wheel .cards.auto .card.picked .meta {
+  color: #5e0a14;
+}
+
+@keyframes wheelFestiveGlow {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.1);
+  }
+}
+
+@keyframes wheelFestiveTwinkle {
+  0% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes wheelFestiveLand {
+  0% {
+    transform: translateY(-6px) scale(1.05);
+  }
+  55% {
+    transform: translateY(-12px) scale(1.14);
+  }
+  100% {
+    transform: translateY(-6px) scale(1.08);
+  }
+}
+
+@media (max-width: 560px) {
+  .panel.festive-wheel {
+    padding: 0.75rem;
+    border-width: 2px;
+    border-radius: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel.festive-wheel,
+  .panel.festive-wheel::before {
+    animation: none;
+  }
+}
+
 .hint {
   margin-top: 1rem;
   font-size: 0.875rem;

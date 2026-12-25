@@ -35,11 +35,14 @@ export interface AttractConfig {
   pickRadius: number;
   /** 磁吸速度倍率（金币与经验已合并为同一件掉落） */
   speedMul?: number;
+  /** 是否会被磁吸，默认 true；false 时落地后留在原地，只能走近拾取 */
+  magnet?: boolean;
 }
 
 /**
  * 推进一个掉落物的运动，返回是否进入拾取距离。
- * 在 magnetAfter 秒内自由漂移并阻尼，之后或进入磁吸范围时飞向目标。
+ * 在 magnetAfter 秒内自由漂移并阻尼，之后或进入磁吸范围时飞向目标；
+ * magnet 为 false 的掉落物不磁吸，只判定拾取距离。
  */
 export function stepDrop(item: DropBody, dt: number, target: { x: number; y: number }, cfg: AttractConfig): boolean {
   item.t += dt;
@@ -47,7 +50,7 @@ export function stepDrop(item: DropBody, dt: number, target: { x: number; y: num
   const dy = target.y - item.y;
   const d = Math.hypot(dx, dy) || 1;
 
-  if (item.t > cfg.magnetAfter || d < cfg.radius) {
+  if (cfg.magnet !== false && (item.t > cfg.magnetAfter || d < cfg.radius)) {
     const speed = (cfg.baseSpeed + (cfg.radius - Math.min(cfg.radius, d)) * cfg.speedGain) * (cfg.speedMul ?? 1);
     item.x += (dx / d) * speed * dt;
     item.y += (dy / d) * speed * dt;
@@ -124,7 +127,7 @@ export function dropChanceMul(threat = 0): number {
 /**
  * 掉落决策（不含普通金币 / 经验）：
  * - 普通怪按掉落等级走总掉率与条件权重，并额外掷一次抽奖宝箱
- * - 精英 30% 掉一件，另掷 4.2% 宝箱
+ * - 精英 30% 掉一件，另掷 2.1% 宝箱
  * - 宝箱虫必掉：1 宝石 + 1 抽奖宝箱 + 2 次额外抽取
  * - 首领必掉 6 件固定组合
  * 非首领怪物的整体掉率随威胁等级累乘下降（首领不受影响）。

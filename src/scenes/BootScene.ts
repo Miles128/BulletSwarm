@@ -1117,10 +1117,10 @@ export default class BootScene extends Phaser.Scene {
   }
 
   /**
-   * 主题背景：远层逻辑平铺周期 384（不透明纯色底 + 大色块与晕染，按 0.35 倍速滚动）、
-   * 近景层周期 512（透明底上只留笔触、流体、网点与星点，1:1 滚动），两层叠出视差纵深。
+   * 主题背景：远层逻辑平铺周期 384（不透明纯色底 + 大色块与晕染）、
+   * 近景层周期 512（透明底上只留笔触、流体、网点与星点），两层固定在屏幕上不随相机滚动。
    * 两张贴图都按 BACKDROP_SIZE × BACKDROP_TEX_SS 的方形 2 倍烘焙，场景里用
-   * backdropTileScale(layer) / backdropScrollFactor(layer) 换算平铺尺寸与滚动倍率；
+   * backdropTileScale(layer) 换算平铺尺寸；
    * 绘制逻辑与校验在 src/game/backdrop.ts、backdropPaint.ts。
    */
   private static makeBackdrop(scene: Phaser.Scene, theme: ThemeDef): void {

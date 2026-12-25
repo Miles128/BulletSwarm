@@ -1,4 +1,10 @@
-import { BEACON_DECAY_PER_SEC, BEACON_FILL_PER_SEC, HUNT_DURATION, SUPPLY_BOX_CHEST_CHANCE } from '../constants';
+import {
+  BEACON_DECAY_PER_SEC,
+  BEACON_FILL_PER_SEC,
+  HUNT_DURATION,
+  SUPPLY_BOX_CHEST_CHANCE,
+  SUPPLY_LOOT_WEIGHTS,
+} from '../constants';
 import type { PickupKind } from '../drops';
 
 /** 场地互动计时器：分别控制信标、火药桶批、补给箱与限时追猎的出场间隔 */
@@ -85,10 +91,11 @@ export function huntSecondsLeft(t: number): number {
   return Math.max(0, Math.ceil(Math.min(HUNT_DURATION, t)));
 }
 
-/** 补给箱主奖励：1 个金币袋必掉，另按权重给宝石 / 回血包 / 抽卡券；独立概率附赠抽奖宝箱 */
+/** 补给箱主奖励：1 个金币袋必掉，另按整数权重给宝石 45% / 回血包 35% / 抽卡券 20%；独立 11% 附赠抽奖宝箱 */
 export function rollSupplyLoot(roll: () => number = Math.random, chestRoll: () => number = Math.random): PickupKind[] {
-  const r = roll();
-  const second: PickupKind = r < 0.45 ? 'gem' : r < 0.8 ? 'heal' : 'draw';
+  const r = roll() * 100;
+  const second: PickupKind =
+    r < SUPPLY_LOOT_WEIGHTS.gem ? 'gem' : r < SUPPLY_LOOT_WEIGHTS.gem + SUPPLY_LOOT_WEIGHTS.heal ? 'heal' : 'draw';
   return chestRoll() < SUPPLY_BOX_CHEST_CHANCE ? ['coins', second, 'chest'] : ['coins', second];
 }
 

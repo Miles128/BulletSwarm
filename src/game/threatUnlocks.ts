@@ -1,4 +1,4 @@
-import { RARE_CARDS, THREAT_EVENTS, WEAPONS } from './config';
+import { RARE_CARDS, TERRAIN_FEATURES, THREAT_EVENTS, WEAPONS } from './config';
 
 /** 一次威胁升级解锁的内容：等级 + 该级新增的条目 */
 export interface ThreatUnlockGroup {
@@ -22,6 +22,9 @@ export function threatUnlocks(from: number, to: number): ThreatUnlockGroup[] {
     }
     for (const ev of THREAT_EVENTS) {
       if (ev.unlockThreat === level) items.push(`地形事件 · ${ev.label}`);
+    }
+    for (const feat of TERRAIN_FEATURES) {
+      if (feat.unlockThreat === level) items.push(`随机地形 · ${feat.name}`);
     }
     for (const card of RARE_CARDS) {
       if (card.unlockThreat === level) items.push(`稀有卡 · ${card.name}`);

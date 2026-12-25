@@ -102,6 +102,38 @@ describe('场地玩法纯规则', () => {
     );
     expect(withChest).toContain('chest');
     expect(withChest).toContain('gem');
+    // 附赠宝箱概率已砍半：原 0.22 档的 0.2 不再命中
+    expect(
+      rollSupplyLoot(
+        () => 0.1,
+        () => 0.2
+      )
+    ).not.toContain('chest');
+    // 第二件整数权重：宝石 45% / 回血包 35% / 抽卡券 20%
+    expect(
+      rollSupplyLoot(
+        () => 0.44,
+        () => 0.99
+      )[1]
+    ).toBe('gem');
+    expect(
+      rollSupplyLoot(
+        () => 0.46,
+        () => 0.99
+      )[1]
+    ).toBe('heal');
+    expect(
+      rollSupplyLoot(
+        () => 0.79,
+        () => 0.99
+      )[1]
+    ).toBe('heal');
+    expect(
+      rollSupplyLoot(
+        () => 0.81,
+        () => 0.99
+      )[1]
+    ).toBe('draw');
   });
 
   it('火药桶伤害随分钟成长，计时器间隔落在区间内', () => {
